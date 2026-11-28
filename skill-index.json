@@ -1,6 +1,6 @@
 {
   "kind": "skill",
-  "count": 361,
+  "count": 362,
   "skills": {
     "ab-testing": {
       "file": "ab-testing/SKILL.md",
@@ -2334,6 +2334,15 @@
         "فعاليات"
       ],
       "sha256": "076276ea7f9bc82e1658ddc3d0a08195e84ae5f52c0cd4a026884cb3b0491e35"
+    },
+    "executable-skill-contract": {
+      "file": "executable-skill-contract.md",
+      "description": "Contract for executable scripts bundled inside skills — flags, exit codes, determinism, honesty",
+      "invoke": "auto",
+      "triggers": [
+        "executable skill contract"
+      ],
+      "sha256": "e9cf5d2989abaad5da2906acc51b9264a66cbee32eef7389d774347660a69152"
     },
     "filament-performance-lord": {
       "file": "filament-performance-lord/SKILL.md",

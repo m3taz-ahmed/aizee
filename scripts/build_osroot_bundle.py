@@ -62,6 +62,7 @@ _SKIP_SUFFIX = {".pyc", ".pyo", ".log", ".db", ".sqlite", ".sqlite3"}
 # theme-factory workflow requires it.
 sys.path.insert(0, str(ROOT))
 
+from runtime.gitignore import ignored_paths as _ignored_paths  # noqa: E402
 from runtime.skill_media import MEDIA_KEEP as _KEEP_NAMES  # noqa: E402
 from runtime.skill_media import MEDIA_SUFFIXES as _MEDIA_SUFFIXES  # noqa: E402
 
@@ -95,6 +96,11 @@ def _iter_files() -> list[Path]:
         p = ROOT / rel
         if p.is_file():
             files.append(p)
+    # The bundle must cover exactly what git covers: gitignored content is
+    # local-only (absent on clones) and must never ship — licensed or not.
+    ignored = _ignored_paths(ROOT, files)
+    if ignored:
+        files = [f for f in files if f not in ignored]
     return files
 
 

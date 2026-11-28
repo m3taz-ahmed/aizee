@@ -314,13 +314,20 @@ def build_discovery_index(skills_root: Path, *, kind: str = "skill") -> dict[str
     Metadata comes from ``build_catalog_from_directory`` so the index and
     the catalog never disagree on names, triggers, or invoke class.
     """
+    from runtime.gitignore import ignored_paths
     from runtime.service_catalog import build_catalog_from_directory
 
     root = Path(skills_root)
     catalog = build_catalog_from_directory(root, kind=kind)
+    # The index is a committed artifact — it must describe the shipped set.
+    # Gitignored skills are local-only (absent on fresh clones), so they are
+    # excluded here while live discovery (``aizee find``) still sees them.
+    ignored = ignored_paths(root.parent, (Path(d.file_path) for d in catalog.all()))
     entries: dict[str, Any] = {}
     for desc in sorted(catalog.all(), key=lambda d: d.name):
         path = Path(desc.file_path)
+        if path in ignored:
+            continue
         try:
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
         except OSError:

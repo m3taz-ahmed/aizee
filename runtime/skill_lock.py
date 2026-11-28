@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from runtime.gitignore import ignored_paths
 from runtime.skill_media import MEDIA_KEEP, MEDIA_SUFFIXES
 
 LOCK_VERSION = 1
@@ -162,37 +163,56 @@ class SkillLock:
         """Rebuild the lock from every local skill on disk (flat + dir).
 
         Entries whose recorded path no longer exists are pruned, so
-        renames/deletes don't leave ghost locks.
+        renames/deletes don't leave ghost locks. Gitignored skills are
+        local-only — absent on fresh clones — so they are neither recorded
+        nor reported as extras, keeping the lock identical to what a clone
+        can verify.
         """
         skills_dir = skills_dir or self.root / "skills"
         data = self._read()
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        for name in list(data["skills"]):
-            rec_path = data["skills"][name].get("path", "")
-            if rec_path and not (self.root / rec_path).exists():
-                del data["skills"][name]
+        skills = data["skills"]
+        check_map: dict[str, Path] = {}
+        for name, e in skills.items():
+            if not isinstance(e, dict):
+                continue
+            rec = str(e.get("path", ""))
+            if not rec:
+                continue
+            p = self.root / rec
+            check_map[name] = (p / "SKILL.md") if p.is_dir() else p
+        ignored = ignored_paths(self.root, check_map.values())
+        for name in list(skills):
+            e = skills[name]
+            if not isinstance(e, dict):
+                continue
+            rec = str(e.get("path", ""))
+            if not rec:
+                continue
+            if not (self.root / rec).exists() or check_map[name] in ignored:
+                del skills[name]
+        planned: list[tuple[str, Path, Path]] = []
         if skills_dir.is_dir():
             for p in sorted(skills_dir.glob("*.md")):
                 if p.name in ("README.md", "index.json"):
                     continue
-                data["skills"][p.stem] = LockEntry(
-                    name=p.stem,
-                    path=str(p.relative_to(self.root)).replace("\\", "/"),
-                    hash=folder_hash(p),
-                    source="local",
-                    installed=now,
-                ).to_dict()
+                planned.append((p.stem, p, p))
             for d in sorted(skills_dir.iterdir()):
                 if d.is_dir() and (d / "SKILL.md").exists():
-                    data["skills"][d.name] = LockEntry(
-                        name=d.name,
-                        path=str(d.relative_to(self.root)).replace("\\", "/"),
-                        hash=folder_hash(d),
-                        source="local",
-                        installed=now,
-                    ).to_dict()
-        self._write(data["skills"])
-        return len(data["skills"])
+                    planned.append((d.name, d, d / "SKILL.md"))
+        ignored_disk = ignored_paths(self.root, [chk for _, _, chk in planned])
+        for name, path, chk in planned:
+            if chk in ignored_disk:
+                continue
+            skills[name] = LockEntry(
+                name=name,
+                path=str(path.relative_to(self.root)).replace("\\", "/"),
+                hash=folder_hash(path),
+                source="local",
+                installed=now,
+            ).to_dict()
+        self._write(skills)
+        return len(skills)
 
     def check(self) -> LockReport:
         """Recompute hashes; report changed/missing/extra skills."""
@@ -209,16 +229,19 @@ class SkillLock:
                 report.changed.append(name)
         skills_dir = self.root / "skills"
         if skills_dir.is_dir():
+            extra_cands: list[tuple[str, Path]] = []
             for p in sorted(skills_dir.glob("*.md")):
                 if p.name in ("README.md", "index.json"):
                     continue
                 rel = str(p.relative_to(self.root)).replace("\\", "/")
                 if rel not in disk_paths:
-                    report.extra.append(p.stem)
+                    extra_cands.append((p.stem, p))
             for d in sorted(skills_dir.iterdir()):
                 if d.is_dir() and (d / "SKILL.md").exists():
                     rel = str(d.relative_to(self.root)).replace("\\", "/")
                     if rel not in disk_paths:
-                        report.extra.append(d.name)
+                        extra_cands.append((d.name, d / "SKILL.md"))
+            ignored = ignored_paths(self.root, [chk for _, chk in extra_cands])
+            report.extra.extend(label for label, chk in extra_cands if chk not in ignored)
         report.ok = not (report.changed or report.missing)
         return report

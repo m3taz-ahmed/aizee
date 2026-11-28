@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -254,3 +256,32 @@ def test_install_auto_missing_skill(tmp_path):
     skills.mkdir()
     result = install_auto(skills, "ghost", home=home)
     assert not result["ok"] and result["installed"] == 0
+
+
+# ---------------------------------------------------------------------------
+# build_discovery_index — committed index covers the shipped (git-covered) set
+# ---------------------------------------------------------------------------
+
+
+def test_discovery_index_skills_root_non_repo(tmp_path: Path) -> None:
+    from runtime.harness_exporter import build_discovery_index
+
+    _skill_with_fm(tmp_path / "skills", "solo", "d")
+    idx = build_discovery_index(tmp_path / "skills")
+    assert idx["count"] == 1 and "solo" in idx["skills"]
+
+
+def test_discovery_index_skips_gitignored(tmp_path: Path) -> None:
+    from runtime.harness_exporter import build_discovery_index
+
+    if shutil.which("git") is None:
+        pytest.skip("git not available")
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    skills = tmp_path / "skills"
+    _skill_with_fm(skills, "visible", "shipped")
+    _skill_with_fm(skills, "hidden", "local-only")
+    (tmp_path / ".gitignore").write_text("skills/hidden/\n", encoding="utf-8")
+    idx = build_discovery_index(skills)
+    assert "visible" in idx["skills"]
+    assert "hidden" not in idx["skills"]
+    assert idx["count"] == 1

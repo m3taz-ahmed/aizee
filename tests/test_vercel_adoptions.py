@@ -4,8 +4,12 @@ models_catalog, and the error scope/code/public contract."""
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from runtime.doc_links import (
     check_links,
@@ -95,6 +99,40 @@ class TestSkillLock:
         assert "extra-dir" in report.extra
         d2 = lock.check().to_dict()
         assert "extra" in d2 and "changed" in d2
+
+    def _git_repo(self, tmp: Path) -> None:
+        if shutil.which("git") is None:
+            pytest.skip("git not available")
+        subprocess.run(["git", "init"], cwd=tmp, check=True, capture_output=True)
+
+    def test_gitignored_flat_skill_is_local_only(self, tmp_path: Path) -> None:
+        self._git_repo(tmp_path)
+        self._tree(tmp_path)
+        (tmp_path / ".gitignore").write_text("skills/beta.md\n", encoding="utf-8")
+        lock = SkillLock(tmp_path)
+        assert lock.record_all_local() == 2
+        assert set(lock.entries()) == {"alpha", "dir-skill"}
+        report = lock.check()
+        assert report.ok and report.extra == []
+
+    def test_gitignored_dir_skill_is_local_only(self, tmp_path: Path) -> None:
+        self._git_repo(tmp_path)
+        self._tree(tmp_path)
+        (tmp_path / ".gitignore").write_text("skills/dir-skill/\n", encoding="utf-8")
+        lock = SkillLock(tmp_path)
+        assert lock.record_all_local() == 2
+        assert set(lock.entries()) == {"alpha", "beta"}
+        report = lock.check()
+        assert report.ok and report.extra == []
+
+    def test_record_all_prunes_newly_ignored(self, tmp_path: Path) -> None:
+        self._git_repo(tmp_path)
+        self._tree(tmp_path)
+        lock = SkillLock(tmp_path)
+        assert lock.record_all_local() == 3
+        (tmp_path / ".gitignore").write_text("skills/alpha.md\n", encoding="utf-8")
+        assert lock.record_all_local() == 2
+        assert "alpha" not in lock.entries()
 
     def test_corrupt_and_absent_lock(self, tmp_path: Path) -> None:
         lock = SkillLock(tmp_path)
