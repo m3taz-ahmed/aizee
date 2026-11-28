@@ -11,10 +11,19 @@ import sys
 
 
 def discover_root() -> str:
-    """Discover the aiZee root directory."""
+    """Discover the aiZee root directory.
+
+    ``AIZEE_ROOT`` wins so a source-checkout wrapper still launches the
+    configured deployment mirror when one is set. Without that override,
+    the checkout containing this script is the reliable fallback (the MCP
+    host's cwd is usually an unrelated project workspace).
+    """
     root = os.environ.get("AIZEE_ROOT")
     if root and pathlib.Path(root).is_dir():
-        return root
+        return str(pathlib.Path(root).resolve())
+    script_root = pathlib.Path(__file__).resolve().parent.parent
+    if (script_root / "config.py").exists():
+        return str(script_root)
     cwd = pathlib.Path.cwd()
     if (cwd / "config.py").exists():
         return str(cwd)
@@ -53,7 +62,9 @@ def main() -> None:
         load_env()
     except Exception as exc:  # secrets are optional — never block server launch
         print(f"[aizee-mcp-wrapper] secrets load skipped: {exc}", file=sys.stderr)
-    subprocess.run([sys.executable, "-m", "aizee_mcp.aizee_server"], cwd=root)
+    completed = subprocess.run([sys.executable, "-m", "aizee_mcp.aizee_server"], cwd=root)
+    if completed.returncode != 0:
+        raise SystemExit(completed.returncode)
 
 
 if __name__ == "__main__":

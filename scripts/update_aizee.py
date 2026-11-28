@@ -27,12 +27,14 @@ import shutil
 import sys
 from pathlib import Path
 
-EXCLUDE_DIRS = {
+ROOT_EXCLUDE_DIRS = {"tools"}
+ANYWHERE_EXCLUDE_DIRS = {
     ".git", ".ai", "temp", "state", "brain", "backups", "graphify-out",
     "htmlcov", ".mypy_cache", ".pytest_cache", ".ruff_cache", "__pycache__",
     "node_modules", ".venv", "venv", "abstracts", ".idea", ".claude",
-    ".devin", "tools", "archives",
+    ".devin", "archives",
 }
+EXCLUDE_DIRS = ROOT_EXCLUDE_DIRS | ANYWHERE_EXCLUDE_DIRS
 EXCLUDE_FILES = {
     ".env", ".coverage", ".aizee-version", "settings.json",
     "settings.local.json", "mcp_config.local.json", "config.local.json",
@@ -57,7 +59,9 @@ def _excluded_dir(rel: Path) -> bool:
     # never descend into junction'd skill mirrors under .agents/skills
     if parts[:2] == (".agents", "skills"):
         return True
-    return any(part in EXCLUDE_DIRS for part in parts)
+    if len(parts) == 1 and parts[0] in ROOT_EXCLUDE_DIRS:
+        return True
+    return any(part in ANYWHERE_EXCLUDE_DIRS for part in parts)
 
 
 def _excluded_file(name: str, extra: set[str]) -> bool:
@@ -71,7 +75,7 @@ def mirror(src: Path, dst: Path, *, dry_run: bool, extra_files: set[str] | None 
            exclude_dirs: set[str] | None = None) -> dict[str, int]:
     """Robocopy /MIR equivalent: copy changed, delete extras."""
     stats = {"copied": 0, "removed": 0, "skipped": 0}
-    skip_dirs = (exclude_dirs or EXCLUDE_DIRS)
+    skip_dirs = exclude_dirs or set()
     skip_files = extra_files or set()
     seen: set[str] = set()
 
