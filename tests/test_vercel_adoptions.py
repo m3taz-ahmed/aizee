@@ -134,6 +134,26 @@ class TestSkillLock:
         assert lock.record_all_local() == 2
         assert "alpha" not in lock.entries()
 
+    def test_record_all_skips_malformed_lock_entries(self, tmp_path: Path) -> None:
+        """Corrupt lock entries (non-dict / missing path) are skipped, not fatal."""
+        self._tree(tmp_path)
+        lock = SkillLock(tmp_path)
+        lock.path.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "skills": {
+                        "stray": "oops",
+                        "nopath": {},
+                        "ok": {"path": "skills/alpha.md", "hash": "x"},
+                    },
+                }
+            )
+        )
+        n = lock.record_all_local()
+        assert n == 6  # 3 disk skills + surviving "ok" + 2 malformed preserved
+        assert {"alpha", "beta", "dir-skill", "ok"} <= set(lock.entries())
+
     def test_corrupt_and_absent_lock(self, tmp_path: Path) -> None:
         lock = SkillLock(tmp_path)
         assert lock.entries() == {}
