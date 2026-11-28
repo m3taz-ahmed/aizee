@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -77,6 +79,17 @@ class TestGatherCounts:
         assert counts["skills"] == 2  # dir + flat
         assert counts["numbered"] == 2
         assert counts["stack"] == 1
+
+    def test_gitignored_skill_not_counted(self, mini_root: Path) -> None:
+        """Gitignored skills are local-only — excluded from the shipped count."""
+        if shutil.which("git") is None:
+            pytest.skip("git not available")
+        ghost = mini_root / "skills" / "ghost"
+        ghost.mkdir()
+        (ghost / "SKILL.md").write_text("x", encoding="utf-8")
+        (mini_root / ".gitignore").write_text("skills/ghost/\n", encoding="utf-8")
+        subprocess.run(["git", "init"], cwd=mini_root, check=True, capture_output=True)
+        assert gather_counts(mini_root)["skills"] == 2
 
 
 class TestDescribeWorkflow:

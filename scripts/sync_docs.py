@@ -26,6 +26,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 
+sys.path.insert(0, str(ROOT))
+
+from runtime.gitignore import ignored_paths  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Counting
@@ -42,13 +45,20 @@ def count_runtime_modules(root: Path) -> int:
 
 
 def count_skills(root: Path) -> int:
-    """Skill units: directories with SKILL.md + flat <name>.md files."""
+    """Skill units: directories with SKILL.md + flat <name>.md files.
+
+    Gitignored skills are local-only — absent on fresh clones — so the
+    documented count covers the shipped set only, matching
+    ``skill-index.json`` / ``skills-lock.json`` / the release bundle.
+    """
     skills = root / "skills"
     if not skills.exists():
         return 0
     dirs = [p for p in skills.iterdir() if p.is_dir() and (p / "SKILL.md").exists()]
     flats = [p for p in skills.glob("*.md") if p.name not in ("README.md", "EVAL.md")]
-    return len(dirs) + len(flats)
+    candidates = [d / "SKILL.md" for d in dirs] + flats
+    ignored = ignored_paths(root, candidates)
+    return sum(1 for c in candidates if c not in ignored)
 
 
 def numbered_workflows(root: Path) -> list[Path]:
