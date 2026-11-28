@@ -1,6 +1,13 @@
 # Changelog
 
 
+## [6.17.1] - 2026-11-28 (gitignore-scoped shipped artifacts + deployment sync hardening)
+
+- **Shipped artifacts respect .gitignore** — new `runtime/gitignore.py` (batched `git check-ignore`, fail-open outside work trees) is now the single source of truth for what ships: `scripts/build_osroot_bundle.py` packs exactly the git-covered file set (a gitignored `skills/scrolltide-ai-studio/` vendored pack with license-restricted builds would previously have shipped inside the PyPI wheel), `harness_exporter.build_discovery_index` writes `skill-index.json` for the shipped set only, and `SkillLock.record_all_local`/`check` keep `skills-lock.json` consistent across clones — gitignored skills stay on disk and findable via `aizee find` but are neither locked nor reported as extras.
+- **Deployment sync scoping** — `scripts/update_aizee.py`/`.bat`: the bare `tools/` exclusion matched directories at any depth and silently dropped `aizee_mcp/tools/` from the deployment mirror; exclusion is now anchored to the repo root (same anchoring class as the `.gitignore` `/tools/` fix in 6.17.0).
+- **MCP wrapper hardening** — `scripts/aizee_mcp_wrapper.py`: `AIZEE_ROOT` resolution falls back to the checkout containing the script when env/cwd discovery fails, and the wrapped MCP server's exit code propagates instead of always exiting 0.
+- **Release tooling fix** — `scripts/release.py` `_bump_changelog`: the `## [Unreleased]` promote-match is now line-anchored (a historical entry quoting the literal heading inline is no longer rewritten) and the insert path is CRLF-safe.
+
 ## [6.17.0] - 2026-11-28 (code mode MCP surface + skills-over-MCP + governed tunnels)
 
 - **Code Mode MCP surface** — the previously CLI-only `runtime/codemode` sandbox is now a governed MCP capability. New tools: `execute_code` (subprocess-isolated Python snippets composing MCP tools through the enforcement pipeline — strict fail-closed result enforcement, correlation ids, sha256-only code logging, full audit) and `search_tools` (progressive tool discovery with name/description/schema detail levels and schema integrity hashes). aiZee's own tools dispatch in-process through the same RBAC-wrapped callables; external servers go through the governed MCP client; recursion into `execute_code`/`run_mcp_plan` is blocked. Progressive typed adapters: `runtime/codemode/adapters.py` + `aizee codemode --adapters [--server X]` generate a per-tool wrapper tree under `state/codemode/servers/` with per-schema sha256 — the model reads only the adapters it needs instead of loading every schema.
