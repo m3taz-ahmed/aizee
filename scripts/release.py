@@ -76,17 +76,22 @@ def _bump_markdown(path: Path, new: str, dry_run: bool) -> bool:
 
 def _bump_changelog(path: Path, new: str, title: str, today: str, dry_run: bool) -> bool:
     text = path.read_text(encoding="utf-8")
-    if f"## [{new}]" in text:
+    if re.search(rf"^## \[{re.escape(new)}\]", text, re.MULTILINE):
         return False
+    heading = f"## [{new}] - {today} ({title})"
     # An "## [Unreleased]" section carries entries written incrementally —
     # promote it to the new version heading instead of inserting an empty one.
-    if "## [Unreleased]" in text:
-        updated = text.replace("## [Unreleased]", f"## [{new}] - {today} ({title})", 1)
+    # The match must be line-anchored: historical entries quote the literal
+    # "## [Unreleased]" inline and must not be rewritten.
+    unreleased = re.search(r"^## \[Unreleased\][ \t]*\r?$", text, re.MULTILINE)
+    if unreleased:
+        updated = text[: unreleased.start()] + heading + text[unreleased.end() :]
     else:
-        entry = f"\n\n## [{new}] - {today} ({title})\n"
-        updated = text.replace("# Changelog\n", f"# Changelog\n{entry}\n", 1)
-    if updated == text:
-        sys.exit("[release] ERROR: '# Changelog' header not found in CHANGELOG.md")
+        entry = f"\n\n{heading}\n"
+        header = re.search(r"^# Changelog[ \t]*\r?\n", text, re.MULTILINE)
+        if not header:
+            sys.exit("[release] ERROR: '# Changelog' header not found in CHANGELOG.md")
+        updated = text[: header.end()] + entry + "\n" + text[header.end() :]
     if not dry_run:
         path.write_text(updated, encoding="utf-8")
     return True
