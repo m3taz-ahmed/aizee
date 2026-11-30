@@ -10,9 +10,9 @@ The **Global Bootloader** is the entry point that every AI agent (Claude, Cursor
 │  ┌───────────────────────────────────────────────────────────┐  │
 │  │  1. Read AGENTS.md (this file's source)                   │  │
 │  │  2. Set AIZEE_ROOT (env or config.discover_root())     │  │
-│  │  3. Read global-roles.md + global-workflow.md + Memory.md │  │
-│  │  4. Detect personas: aizee persona detect --multi         │  │
-│  │  5. Load returned skills/ before acting                   │  │
+│  │  3. Read Memory.md (hot file); roles/workflows on-demand  │  │
+│  │  4. Pick persona semantically (Persona Menu, AGENTS.md)    │  │
+│  │  5. Load primary skills/<skill>.md before acting          │  │
 │  │  6. If project has spec.md, read it                       │  │
 │  └───────────────────────────────────────────────────────────┘  │
 │                              ▼                                   │
@@ -57,9 +57,10 @@ The bootloader discovers the OS root via (in order):
 2. `config.discover_root()` (walks up from CWD looking for `config.py`)
 3. Fallback: current working directory
 
-### 2. Persona Detection
+### 2. Persona Selection
+Personas are picked **semantically** from the Persona Menu in `AGENTS.md` — no CLI call on the default path. The keyword-ranked detect command remains for explicit verification (`#redetect --cli`) and audits only; it is weaker on non-English text:
 ```bash
-aizee persona detect --multi "your task description"
+aizee persona detect --multi "your task description"   # fallback: --cli / audit
 ```
 Returns top-N personas + skills to load. Example:
 ```json
