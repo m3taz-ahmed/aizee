@@ -44,7 +44,7 @@ Date: 2026-11-10. Scope: `runtime/persona.py`, `runtime/personas.yaml`, `runtime
 ## 3. Merged architecture (implemented)
 
 ```
-Input  → aizee persona detect --multi   (AR/EN keyword scoring → persona set + skills + lords)
+Input  → semantic persona pick (AGENTS.md Persona Menu; detect --multi = --cli/audit fallback)
 Route  → SkillResolver (project .ai/skills first; flat+dir; frontmatter conditions)
 Execute→ BMAD agents/workflows for lifecycle depth (tickets, templates, handoffs)
 Govern → aiZee kernel gates (probity→guardian→policy→loop→budget→audit)
