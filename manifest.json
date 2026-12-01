@@ -1,8 +1,8 @@
 {
   "_meta": {
-    "version": "6.17.1",
+    "version": "6.18.0",
     "description": "Machine-readable trigger->workflow/file routing map for aiZee.",
-    "updated": "2026-11-28"
+    "updated": "2026-12-01"
   },
   "triggers": {
     "/prompt": "workflows/00-prompt-architecting.md",
@@ -582,5 +582,5 @@
     "anti-patterns": "rules/anti-patterns.md",
     "behavioral": "rules/core-behavioral-compact.md"
   },
-  "version": "6.17.1"
+  "version": "6.18.0"
 }

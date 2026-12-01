@@ -1,6 +1,6 @@
 spec_version: 0.1.0
 name: aizee
-version: 6.17.1
+version: 6.18.0
 description: Sovereign AI engineering control plane — governed CLI + MCP tools that enforce policy, budget,
   guardrails, and audit on agent actions.
 license: MIT
