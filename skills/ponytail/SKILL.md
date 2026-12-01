@@ -13,8 +13,9 @@ description: >
   dependencies. Do not use for audit, debt, gain, help or review workflows —
   use `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-help` or
   `ponytail-review` instead.
-argument-hint: "[lite|full|ultra]"
 license: MIT
+metadata:
+  argument-hint: "[lite|full|ultra]"
 triggers:
   - ponytail
   - lazy mode

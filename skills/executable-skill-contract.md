@@ -1,5 +1,10 @@
 ---
-description: Contract for executable scripts bundled inside skills — flags, exit codes, determinism, honesty
+name: executable-skill-contract
+description: Contract for executable scripts bundled inside skills — flags, exit codes, determinism, honesty. Use when authoring or reviewing a skill that ships scripts/, bin/, detectors, or analyzers.
+triggers:
+  - executable skill contract
+  - skill script contract
+  - skill scripts
 ---
 
 # Executable Skill Contract

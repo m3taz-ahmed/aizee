@@ -1,6 +1,6 @@
 {
   "kind": "skill",
-  "count": 362,
+  "count": 369,
   "skills": {
     "ab-testing": {
       "file": "ab-testing/SKILL.md",
@@ -123,6 +123,19 @@
         "توجيه الوكلاء"
       ],
       "sha256": "bb0943975db0d37b923f0511aab6cb2f748d45b3affacc1f7a7a6f5848cf3399"
+    },
+    "agentic-code-review": {
+      "file": "agentic-code-review.md",
+      "description": "Confidence-gated automated code review — severity ladder, false-positive screens, pre-report self-check, and verbatim-quote evidence requirements. Adopted from affaan-m/ECC's code-reviewer agent metho",
+      "invoke": "auto",
+      "triggers": [
+        "agentic code review",
+        "code review verdict",
+        "confidence review",
+        "review findings",
+        "severity triage"
+      ],
+      "sha256": "742e5b16e2f30966aefd3f60084710ee0ae999a7def7295a92717454bbc513d9"
     },
     "ai-agents-architect": {
       "file": "ai-agents-architect.md",
@@ -1928,6 +1941,23 @@
       ],
       "sha256": "bf59c1cee5dfddc4a2b65d4b4eebf2737560023f91e532c17ebb348a538aa7a4"
     },
+    "defi-evm-security": {
+      "file": "defi-evm-security.md",
+      "description": "EVM/DeFi contract and integration review — token decimals, approvals, AMM math, oracle manipulation, and x402-style payment rails. Adopted from affaan-m/ECC's DeFi/Web3 packs. Do not use for general S",
+      "invoke": "auto",
+      "triggers": [
+        "amm",
+        "defi",
+        "defi evm security",
+        "evm",
+        "smart contract review",
+        "solidity security",
+        "token approval",
+        "web3 security",
+        "x402"
+      ],
+      "sha256": "55a9c2f804169efa16ae6fc68004b22b8c21f08889c212e96571a82fb8c38e94"
+    },
     "design-innovation-lord": {
       "file": "design-innovation-lord/SKILL.md",
       "description": "Lord skill for innovative/generative design — creating NEW design directions (not just extracting references), signature moments, divergent-convergent exploration, award-tier quality bar, novelty scor",
@@ -2197,6 +2227,21 @@
       ],
       "sha256": "a387b5aae7b0848e782bb9e2ff0dc4d1aafaf8361deccac7e2ec66cfde14cebb"
     },
+    "e2e-testing-playwright": {
+      "file": "e2e-testing-playwright.md",
+      "description": "Playwright end-to-end test authoring and flake-hunting — locators, waits, auth state, network control, and CI stability. Adopted from affaan-m/ECC's e2e-runner methodology. Do not use for unit/compone",
+      "invoke": "auto",
+      "triggers": [
+        "browser test",
+        "e2e test",
+        "e2e testing playwright",
+        "e2e-runner",
+        "end to end testing",
+        "flaky e2e",
+        "playwright"
+      ],
+      "sha256": "d5ce93d5aa6bf2d23c456c42cf4df47ebabec280fe36a346efa35ae253181a4e"
+    },
     "ecu-tuning": {
       "file": "ecu-tuning.md",
       "description": "Open engine-management firmware (rusEFI/Speeduino/HaniCore/hellen-one), tuning software (LibreTune/TunerStudio INI ecosystem), flasher hardware, locked-bootloader reality, and engine simulators. Load ",
@@ -2337,12 +2382,14 @@
     },
     "executable-skill-contract": {
       "file": "executable-skill-contract.md",
-      "description": "Contract for executable scripts bundled inside skills — flags, exit codes, determinism, honesty",
+      "description": "Contract for executable scripts bundled inside skills — flags, exit codes, determinism, honesty. Use when authoring or reviewing a skill that ships scripts/, bin/, detectors, or analyzers.",
       "invoke": "auto",
       "triggers": [
-        "executable skill contract"
+        "executable skill contract",
+        "skill script contract",
+        "skill scripts"
       ],
-      "sha256": "e9cf5d2989abaad5da2906acc51b9264a66cbee32eef7389d774347660a69152"
+      "sha256": "b468e591ebe5c0ad4843a027c83e6354e06e8e3313a03a45df71f8b1eb26eabb"
     },
     "filament-performance-lord": {
       "file": "filament-performance-lord/SKILL.md",
@@ -2522,6 +2569,20 @@
         "frontend ui expert"
       ],
       "sha256": "382c067754f9ec16e25cd8feee1c8e90f02ee35e0667c04bdc9c59eb66b36ba2"
+    },
+    "fsharp-patterns": {
+      "file": "fsharp-patterns.md",
+      "description": "F# idioms — discriminated unions, computation expressions, pipe-first style, async/task correctness, and interop boundaries. Adopted from affaan-m/ECC's F# packs. Do not use for C#/.NET general work —",
+      "invoke": "auto",
+      "triggers": [
+        "computation expression",
+        "discriminated union",
+        "dotnet functional",
+        "f#",
+        "fsharp",
+        "fsharp patterns"
+      ],
+      "sha256": "03e0fc4ee7b141c5da3fb86e8aad386702188ab3b38f1b881378a50377a44323"
     },
     "fullstack-optimizer": {
       "file": "fullstack-optimizer.md",
@@ -3530,6 +3591,21 @@
       ],
       "sha256": "9480791f22e99ea010d04cec740f61694bc426d008efd03de5a81797db77e8b4"
     },
+    "network-diagnostics": {
+      "file": "network-diagnostics.md",
+      "description": "OSI-layer network diagnosis — connectivity, routing, BGP sanity, DNS, and device config review for Cisco/Juniper/homelab gear. Adopted from affaan-m/ECC's networking packs. Do not use for network arch",
+      "invoke": "auto",
+      "triggers": [
+        "bgp",
+        "cisco config",
+        "connectivity problem",
+        "dns not resolving",
+        "network diagnostics",
+        "network troubleshoot",
+        "routing issue"
+      ],
+      "sha256": "ed80f7df6217b73f03f909b60c0b5b5f4557fc135c14fc9b393ac0b68255544f"
+    },
     "novelist-longform": {
       "file": "novelist-longform/SKILL.md",
       "description": "当用户要求写小说、创作故事、分章节写作、连续剧情、长篇小说，或需要续写/校验未完成的小说项目时使用。支持悬疑/言情/奇幻/科幻/历史等全题材中文创作。",
@@ -3963,6 +4039,20 @@
       ],
       "sha256": "07427eda422da8e9552193eb3354297e1abf94a4d7d0bafef9db4583b6c7b3a9"
     },
+    "perl-patterns": {
+      "file": "perl-patterns.md",
+      "description": "Modern Perl 5 — strict/warnings hygiene, signatures, context traps, regex safety, and CPAN-era conventions that still hold. Adopted from affaan-m/ECC's Perl packs. Do not use for Perl6/Raku — differen",
+      "invoke": "auto",
+      "triggers": [
+        "cpan",
+        "mojolicious",
+        "perl",
+        "perl patterns",
+        "perl script",
+        "perl5"
+      ],
+      "sha256": "a66c8d6fa3da1b8d10ea3ed3e58766c0211679919ab21888b4fdc598f174c2be"
+    },
     "personal-branding": {
       "file": "personal-branding/SKILL.md",
       "description": "Personal branding strategist — build authority across X, YouTube, blog, and speaking. Pillar content, thought leadership, and consistent voice.",
@@ -4014,7 +4104,7 @@
         "simplest solution",
         "yagni"
       ],
-      "sha256": "acf131aabfe6333e2ef7074f79c49119c9fc9f6bd32874c56a18f756bb181142"
+      "sha256": "943adda64ade162d8ea9231b0aef98675339985b66ff11cb77ee3576683e0aed"
     },
     "ponytail-audit": {
       "file": "ponytail-audit/SKILL.md",
@@ -4489,6 +4579,20 @@
         "systematic"
       ],
       "sha256": "9c5f936a3fa6a3e211e5ad0e7c6419bef9772e41c47feb71c0495d7d381e703d"
+    },
+    "rails-patterns": {
+      "file": "rails-patterns.md",
+      "description": "Ruby on Rails idioms — convention over configuration, ActiveRecord correctness, migrations, security defaults, and fat-model/thin-controller boundaries. Adopted from affaan-m/ECC's Rails packs. Do not",
+      "invoke": "auto",
+      "triggers": [
+        "activerecord",
+        "rails",
+        "rails migration",
+        "rails patterns",
+        "rspec rails",
+        "ruby on rails"
+      ],
+      "sha256": "3994881a6c4fee975d6b8a02d76b10e6a312e440e79ae24a5d0f6f9221ba9ffb"
     },
     "referrals": {
       "file": "referrals/SKILL.md",
