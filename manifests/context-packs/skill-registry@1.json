@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "registry": "aizee.context-registry.v1",
+  "source": "skills/",
+  "description": "Canonical skill inventory binding for context profiles. Each skill is owned by exactly one module; 'core-skills' is the single wildcard catch-all. overrides declare explicit dependency/resource edges — prose references are never promoted into dependencies.",
+  "modules": {
+    "os-self-knowledge": {
+      "description": "Skills an agent needs to navigate aiZee itself (discovery, plans, integrity).",
+      "skills": [
+        "skill-finder",
+        "context-compressor",
+        "inert-plan-runner",
+        "skill-lock-integrity",
+        "docs-drift-check",
+        "mcp-surface-integrity",
+        "docs-guard",
+        "executable-skill-contract",
+        "writing-skills",
+        "writing-plans"
+      ]
+    },
+    "core-skills": {
+      "description": "Wildcard catch-all — every skill not explicitly claimed lands here.",
+      "skills": ["*"]
+    }
+  },
+  "overrides": {}
+}

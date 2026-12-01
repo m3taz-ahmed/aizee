@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "profile": "full@1",
+  "description": "Full skill projection over the canonical inventory. Budget is report-only — full is a ceiling inspection, not a recommended startup scope.",
+  "required": [
+    "skill:skill-finder",
+    "skill:context-compressor",
+    "skill:inert-plan-runner"
+  ],
+  "select": "all",
+  "selection": "manual",
+  "budget": {
+    "surface": "skill-discovery-metadata",
+    "method": "utf8-bytes-div-4@1",
+    "maxTokens": 8000,
+    "mode": "report"
+  }
+}

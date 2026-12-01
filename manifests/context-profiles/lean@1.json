@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "profile": "lean@1",
+  "description": "Minimal discovery surface: only the skills needed to find and run other skills. Everything else stays 'routed' — discoverable on demand, not in context.",
+  "required": [
+    "skill:skill-finder",
+    "skill:context-compressor",
+    "skill:inert-plan-runner"
+  ],
+  "select": "required",
+  "selection": "manual",
+  "budget": {
+    "surface": "skill-discovery-metadata",
+    "method": "utf8-bytes-div-4@1",
+    "maxTokens": 8000,
+    "mode": "enforce"
+  }
+}

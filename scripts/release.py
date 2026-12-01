@@ -216,6 +216,15 @@ def main() -> int:
         _err("osroot bundle rebuild failed — release aborted")
         return 1
 
+    # Regenerate the gitagent manifest — it embeds config.VERSION and must
+    # ship in the release commit, not as a post-release dirty file.
+    from runtime.gitagent import write_manifest
+
+    manifest_path = ROOT / "agent.yaml"
+    write_manifest(ROOT, manifest_path)
+    if manifest_path.exists() and "agent.yaml" not in touched:
+        touched.append("agent.yaml")
+
     # Build per-skill media packs from this source tree. Skill media is
     # gitignored — only a media-bearing maintainer tree produces packs;
     # media-less machines print a warning and the upload step is skipped.

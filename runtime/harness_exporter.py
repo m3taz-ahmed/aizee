@@ -101,11 +101,14 @@ def install_auto(
     name: str,
     force: bool = False,
     home: Path | None = None,
+    dry_run: bool = False,
 ) -> dict[str, Any]:
     """Install one skill into every detected harness. Returns per-harness results."""
     scan = detect_installed(home)
     results = [
-        install_skill(skills_root, name, harness, force=force, home=home).to_dict()
+        install_skill(
+            skills_root, name, harness, force=force, home=home, dry_run=dry_run
+        ).to_dict()
         for harness in sorted(scan["detected"])
     ]
     # ``results`` is never empty: the shared ``agents`` target is always
@@ -162,12 +165,15 @@ def install_skill(
     dest: str = "",
     force: bool = False,
     home: Path | None = None,
+    dry_run: bool = False,
 ) -> InstallResult:
     """Install one skill into a harness directory.
 
     Directory skills copy recursively; flat `<name>.md` skills copy the
     single file as `<dest>/<name>.md`. Returns an InstallResult; never
     raises for missing skills (FileNotFoundError -> result.error).
+    ``dry_run`` computes the same result (dest, file list, overwrite
+    detection) without writing anything — adopted from ECC's preflight.
     """
     result = InstallResult(skill=name, harness=harness)
     try:
@@ -180,24 +186,35 @@ def install_skill(
                     result.error = f"'{target}' exists — pass --force to overwrite"
                     result.dest = str(target)
                     return result
-                shutil.rmtree(target)
+                if not dry_run:
+                    shutil.rmtree(target)
                 result.overwritten = True
-            shutil.copytree(src, target)
-            result.files = [
-                str(p.relative_to(target))
-                for p in sorted(target.rglob("*"))
-                if p.is_file()
-            ]
+            if dry_run:
+                result.files = [
+                    str(p.relative_to(src))
+                    for p in sorted(src.rglob("*"))
+                    if p.is_file()
+                ]
+            else:
+                shutil.copytree(src, target)
+                result.files = [
+                    str(p.relative_to(target))
+                    for p in sorted(target.rglob("*"))
+                    if p.is_file()
+                ]
         else:
-            target_base.mkdir(parents=True, exist_ok=True)
             target = target_base / src.name
             if target.exists() and not force:
                 result.error = f"'{target}' exists — pass --force to overwrite"
                 result.dest = str(target)
                 return result
             result.overwritten = target.exists()
-            shutil.copy2(src, target)
-            result.files = [src.name]
+            if dry_run:
+                result.files = [src.name]
+            else:
+                target_base.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, target)
+                result.files = [src.name]
         result.dest = str(target)
         result.ok = True
         return result

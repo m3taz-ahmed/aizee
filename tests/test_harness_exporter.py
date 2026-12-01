@@ -70,6 +70,56 @@ def test_install_missing_skill_errors(skills_root: Path, tmp_path: Path) -> None
     assert not r.ok and "not found" in r.error
 
 
+# --- dry_run (ECC preflight adoption) ---------------------------------------
+
+
+def test_dry_run_dir_skill_writes_nothing(skills_root: Path, tmp_path: Path) -> None:
+    dest = tmp_path / "out"
+    r = install_skill(skills_root, "dirskill", "path", str(dest), dry_run=True)
+    assert r.ok and set(r.files) == {"SKILL.md", "extra.txt"}
+    assert not dest.exists()
+    assert r.dest == str(dest / "dirskill")
+
+
+def test_dry_run_flat_skill(skills_root: Path, tmp_path: Path) -> None:
+    dest = tmp_path / "out"
+    r = install_skill(skills_root, "flatskill", "path", str(dest), dry_run=True)
+    assert r.ok and r.files == ["flatskill.md"]
+    assert not dest.exists()
+
+
+def test_dry_run_reports_overwrite_conflict(skills_root: Path, tmp_path: Path) -> None:
+    dest = str(tmp_path / "out")
+    install_skill(skills_root, "dirskill", "path", dest)
+    r = install_skill(skills_root, "dirskill", "path", dest, dry_run=True)
+    assert not r.ok and "force" in r.error
+    r2 = install_skill(skills_root, "dirskill", "path", dest, force=True, dry_run=True)
+    assert r2.ok and r2.overwritten
+    assert (Path(r2.dest) / "SKILL.md").exists()  # previous install untouched
+
+
+def test_dry_run_flat_existing_needs_force(skills_root: Path, tmp_path: Path) -> None:
+    dest = str(tmp_path / "out")
+    install_skill(skills_root, "flatskill", "path", dest)
+    r = install_skill(skills_root, "flatskill", "path", dest, dry_run=True)
+    assert not r.ok and "force" in r.error
+    r2 = install_skill(skills_root, "flatskill", "path", dest, force=True, dry_run=True)
+    assert r2.ok and r2.overwritten
+
+
+def test_install_auto_dry_run(tmp_path):
+    from runtime.harness_exporter import install_auto
+
+    home = tmp_path / "home"
+    (home / ".cursor").mkdir(parents=True)
+    skills = tmp_path / "skills"
+    (skills / "demo").mkdir(parents=True)
+    (skills / "demo" / "SKILL.md").write_text("# demo\n", encoding="utf-8")
+    result = install_auto(skills, "demo", home=home, dry_run=True)
+    assert result["ok"] and result["installed"] == 2
+    assert not (home / ".cursor" / "skills" / "demo").exists()
+
+
 def test_main_list_outputs_json(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
     from runtime.harness_exporter import main
 
@@ -269,6 +319,17 @@ def test_discovery_index_skills_root_non_repo(tmp_path: Path) -> None:
     _skill_with_fm(tmp_path / "skills", "solo", "d")
     idx = build_discovery_index(tmp_path / "skills")
     assert idx["count"] == 1 and "solo" in idx["skills"]
+
+
+def test_discovery_index_unreadable_skill(tmp_path: Path) -> None:
+    from runtime.harness_exporter import build_discovery_index
+
+    skills = tmp_path / "skills"
+    # A directory whose name ends in .md is discovered but unreadable.
+    (skills / "sneak.md").mkdir(parents=True)
+    _skill_with_fm(skills, "real", "d")
+    idx = build_discovery_index(skills)
+    assert idx["skills"]["sneak"]["sha256"] == ""
 
 
 def test_discovery_index_skips_gitignored(tmp_path: Path) -> None:

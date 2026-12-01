@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -1595,6 +1597,21 @@ def cmd_agent(args: argparse.Namespace) -> int:
         print(json.dumps(k.pool.list_agents(), indent=2, default=str))
     elif args.subcommand == "sync":
         print(json.dumps(k.pool.synchronize(), indent=2, default=str))
+    elif args.subcommand == "manifest":
+        import yaml as _yaml
+
+        from runtime.gitagent import build_manifest, write_manifest
+
+        if args.write or args.out:
+            out = Path(args.out) if args.out else None
+            written = write_manifest(k.root, out)
+            console.print(f"[green]manifest written:[/green] {written}")
+        else:
+            print(
+                _yaml.safe_dump(
+                    build_manifest(k.root), sort_keys=False, allow_unicode=True, width=100
+                )
+            )
     return 0
 
 
@@ -1676,27 +1693,136 @@ def cmd_skill(args: argparse.Namespace) -> int:
         return 0 if report.ok else 1
     elif args.skill_subcommand == "install":
         from runtime.harness_exporter import install_auto, install_skill
+        from runtime.install_state import InstallState
 
         if args.harness == "auto":
-            result = install_auto(k.root / "skills", args.name, force=args.force)
+            result = install_auto(
+                k.root / "skills", args.name, force=args.force, dry_run=args.dry_run
+            )
             if args.json:
                 print(json.dumps(result, indent=2, ensure_ascii=False))
             else:
+                verb = "Would install" if args.dry_run else "Auto-installed"
+                color = "cyan" if args.dry_run else "green"
                 console.print(
-                    f"[green]Auto-installed[/green] {result['skill']} -> "
+                    f"[{color}]{verb}[/{color}] {result['skill']} -> "
                     f"{result['installed']} harnesses (skipped: {', '.join(result['skipped_harnesses']) or 'none'})"
                 )
             return 0 if result["ok"] else 1
         r = install_skill(
-            k.root / "skills", args.name, args.harness, args.dest, args.force
+            k.root / "skills",
+            args.name,
+            args.harness,
+            args.dest,
+            args.force,
+            dry_run=args.dry_run,
         )
+        if r.ok and not args.dry_run:
+            InstallState(k.root).record(args.name, args.harness, Path(r.dest), r.files)
         if args.json:
             print(json.dumps(r.to_dict(), indent=2, ensure_ascii=False))
         elif r.ok:
-            console.print(f"[green]Installed[/green] {r.skill} -> {r.dest} ({len(r.files)} files)")
+            verb = "Would install" if args.dry_run else "Installed"
+            color = "cyan" if args.dry_run else "green"
+            console.print(
+                f"[{color}]{verb}[/{color}] {r.skill} -> {r.dest} ({len(r.files)} files)"
+            )
         else:
             console.print(f"[red]Failed[/red] {r.skill}: {r.error}")
         return 0 if r.ok else 1
+    elif args.skill_subcommand == "uninstall":
+        from runtime.install_state import InstallState
+
+        state = InstallState(k.root)
+        records = state.find(args.name, args.harness or None)
+        if not records:
+            console.print(
+                f"[red]No recorded install of '{args.name}'"
+                f"{' on ' + args.harness if args.harness else ''} — "
+                f"run 'aizee skill install-status' to see the ledger[/red]"
+            )
+            return 1
+        if not args.yes:
+            for rec in records:
+                console.print(f"  would remove [{rec.harness}] {rec.dest} ({len(rec.files)} files)")
+            console.print("[yellow]Dry run[/yellow] — pass --yes to delete the recorded files")
+            return 0
+        failures = 0
+        for rec in records:
+            try:
+                dest = Path(rec.dest)
+                # dir skills: files are relative to dest; flat skills: dest IS
+                # the file and files are relative to its parent dir.
+                base = dest if dest.is_dir() else dest.parent
+                for rel in rec.files:
+                    fp = base / rel
+                    if fp.is_file():
+                        fp.unlink()
+                if dest.is_dir():
+                    for d in sorted(
+                        (p for p in dest.rglob("*") if p.is_dir()),
+                        key=lambda p: len(p.parts),
+                        reverse=True,
+                    ):
+                        with contextlib.suppress(OSError):
+                            d.rmdir()
+                    dest.rmdir()
+                console.print(f"[green]Removed[/green] {rec.harness}: {rec.dest}")
+            except OSError as exc:
+                failures += 1
+                console.print(f"[red]Failed[/red] {rec.dest}: {exc}")
+        if not failures:
+            state.remove(args.name, args.harness or None)
+        return 0 if failures == 0 else 1
+    elif args.skill_subcommand == "install-status":
+        from runtime.install_state import InstallState
+
+        state = InstallState(k.root)
+        entries = state.entries()
+        drift = state.check()
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "installs": {kk: v.to_dict() for kk, v in entries.items()},
+                        "drift": drift.to_dict(),
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+            return 0 if drift.ok else 1
+        if not entries:
+            console.print("[dim]No recorded harness installs[/dim]")
+        for key, rec in sorted(entries.items()):
+            console.print(f"  [cyan]{key}[/cyan] -> {rec.dest} ({len(rec.files)} files)")
+        for m in drift.missing:
+            console.print(f"  [red]missing[/red] {m}")
+        for c in drift.changed:
+            console.print(f"  [yellow]changed[/yellow] {c}")
+        if drift.ok and entries:
+            console.print(f"[green]{drift.entries} installs verified[/green]")
+        return 0 if drift.ok else 1
+    elif args.skill_subcommand == "compat":
+        from runtime.skill_host_compat import scan_skills
+
+        names = list(args.names) if args.names else None
+        compat_report = scan_skills(_root(args), names)
+        if args.json:
+            print(json.dumps(compat_report.to_dict(), indent=2, ensure_ascii=False))
+            return 0 if compat_report.ok else 1
+        for finding in compat_report.findings:
+            color = "red" if finding.level == "error" else "yellow"
+            loc = f":{finding.line}" if finding.line else ""
+            console.print(
+                f"[{color}]{finding.level}[/{color}] {finding.skill}{loc} "
+                f"[{finding.rule}] {finding.message}"
+            )
+        verdict = "green]PASS" if compat_report.ok else "red]FAIL"
+        console.print(
+            f"[{verdict}[/] — {compat_report.skills} skills, {compat_report.errors} errors, {compat_report.warnings} warnings"
+        )
+        return 0 if compat_report.ok else 1
     elif args.skill_subcommand == "emit-openai":
         from runtime.harness_exporter import emit_openai_binding
 
@@ -1830,6 +1956,154 @@ def cmd_skill(args: argparse.Namespace) -> int:
     elif args.skill_subcommand == "efficacy":
         return _cmd_skill_efficacy(k, args)
     return 0
+
+
+def cmd_profile(args: argparse.Namespace) -> int:
+    """aizee profile — versioned context profiles over the skill index."""
+    from runtime.context_profiles import (
+        BudgetExceededError,
+        ContextProfileError,
+        compile_profile,
+        explain,
+        list_profiles,
+        load_profile,
+    )
+
+    root = _root(args)
+    try:
+        if args.profile_action == "show":
+            if not args.profile_id:
+                for pid in list_profiles(root):
+                    console.print(f"[cyan]{pid}[/cyan]")
+                return 0
+            p = load_profile(root, args.profile_id)
+            if args.json:
+                print(
+                    json.dumps(
+                        {
+                            "id": p.id,
+                            "description": p.description,
+                            "required": list(p.required),
+                            "select_all": p.select_all,
+                            "selection": p.selection,
+                            "budget_tokens": p.budget_tokens,
+                            "budget_mode": p.budget_mode,
+                            "source_digest": p.source_digest,
+                        },
+                        indent=2,
+                        ensure_ascii=False,
+                    )
+                )
+            else:
+                console.print(
+                    Panel(
+                        f"[cyan]{p.id}[/cyan]\n\n{p.description}\n\n"
+                        f"required: {', '.join(p.required) or '—'}\n"
+                        f"select: {'all' if p.select_all else 'required'}   selection: {p.selection}\n"
+                        f"budget: {p.budget_tokens} tokens ({p.budget_mode})\n"
+                        f"digest: {p.source_digest[:16]}…",
+                        title="Context Profile",
+                    )
+                )
+        elif args.profile_action == "preview":
+            plan = compile_profile(
+                root,
+                args.profile_id,
+                selection=args.selection or None,
+                include=tuple(args.include or []),
+                exclude=tuple(args.exclude or []),
+                harness=args.harness,
+            )
+            _print_plan(plan, args.json)
+        elif args.profile_action == "explain":
+            info = explain(root, args.entry_id, harness=args.harness)
+            if args.json:
+                print(json.dumps(info, indent=2, ensure_ascii=False))
+            else:
+                console.print(
+                    Panel(
+                        f"[cyan]{info['id']}[/cyan]\n\n{info['description']}\n\n"
+                        f"module: {info['module']}   file: {info['file']}\n"
+                        f"triggers: {', '.join(info['triggers']) or '—'}\n"
+                        f"digest: {info['contentDigest'][:16]}…   ~{info['estimate']['tokens']} tokens",
+                        title="Registry Entry",
+                    )
+                )
+        return 0
+    except BudgetExceededError as exc:
+        _print_plan(exc.plan, args.json, prefix="[red]BUDGET EXCEEDED[/red] ")
+        console.print(f"[red]{exc.message}[/red]")
+        return 1
+    except ContextProfileError as exc:
+        console.print(f"[red]{exc.message}[/red]")
+        return 1
+
+
+def _print_plan(plan: dict[str, Any], as_json: bool, prefix: str = "") -> None:
+    if as_json:
+        print(json.dumps(plan, indent=2, ensure_ascii=False))
+        return
+    s = plan["summary"]
+    est = plan["estimate"]
+    status_color = "yellow" if plan["status"] == "warning" else "green"
+    console.print(
+        f"{prefix}[cyan]{plan['profile']}[/cyan] [{status_color}]{plan['status']}[/{status_color}] "
+        f"({plan['disposition']})"
+    )
+    console.print(
+        f"  selected: {s['selected']}/{s['registryEntries']} entries   "
+        f"required: {s['required']}   +{s['included']} -{s['excluded']}   "
+        f"~{est['usedTokens']} metadata tokens (budget {est['maxTokens']}, {est['mode']})"
+    )
+    console.print(f"  planDigest: {plan['provenance']['planDigest'][:16]}…")
+
+
+def cmd_hookify(args: argparse.Namespace) -> int:
+    """aizee hookify — natural-language-style hook rules as md+frontmatter."""
+    from runtime.hookify import evaluate, load_rules
+
+    root = _root(args)
+    rules, errors = load_rules(root)
+    if args.hookify_action == "list":
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "rules": [r.to_dict() for r in rules],
+                        "errors": errors,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+        else:
+            for r in rules:
+                state = "[green]on[/green]" if r.enabled else "[dim]off[/dim]"
+                console.print(
+                    f"{state} [cyan]{r.name}[/cyan] ({r.event}/{r.action}) — {r.source}"
+                )
+            for e in errors:
+                console.print(f"  [red]error[/red] {e}")
+        return 0 if not errors else 1
+    payload = _load_json(args.payload, "--payload")
+    verdicts = evaluate(args.event, payload, rules)
+    if args.json:
+        print(
+            json.dumps(
+                {"verdicts": [v.to_dict() for v in verdicts], "errors": errors},
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+    else:
+        for v in verdicts:
+            color = "red" if v.action == "block" else "yellow"
+            console.print(
+                f"[{color}]{v.action}[/{color}] [{escape(v.rule)}] {escape(v.message)}"
+            )
+        for e in errors:
+            console.print(f"  [red]error[/red] {e}")
+    return 2 if any(v.action == "block" for v in verdicts) else 0
 
 
 def _cmd_skill_media_fetch(args: argparse.Namespace) -> int:
@@ -3539,6 +3813,32 @@ def main(argv: list[str] | None = None) -> int:
     p_inventory.add_argument("--report", action="store_true", help="Full report (bank names included)")
     p_inventory.add_argument("--json", action="store_true", help="Machine-readable output")
 
+    p_profile = sub.add_parser("profile", help="Context profiles: versioned skill-selection plans over the skill index")
+    sp_profile = p_profile.add_subparsers(dest="profile_action", required=True)
+    p_profile_show = sp_profile.add_parser("show", help="List profiles or show one manifest")
+    p_profile_show.add_argument("profile_id", nargs="?", default="", help="Profile id (e.g. lean@1); omit to list all")
+    p_profile_show.add_argument("--json", action="store_true", help="Machine-readable output")
+    p_profile_preview = sp_profile.add_parser("preview", help="Compile a profile into a deterministic read-only plan")
+    p_profile_preview.add_argument("profile_id", help="Profile id (e.g. lean@1, full@1)")
+    p_profile_preview.add_argument("--selection", default="", choices=["", "manual", "suggest", "auto"], help="Selection intent recorded on the plan")
+    p_profile_preview.add_argument("--include", action="append", default=[], help="Add an entry id (skill:<name>); repeatable")
+    p_profile_preview.add_argument("--exclude", action="append", default=[], help="Drop an entry id; repeatable")
+    p_profile_preview.add_argument("--harness", default="generic", help="Harness label baked into estimate lines")
+    p_profile_preview.add_argument("--json", action="store_true", help="Machine-readable output")
+    p_profile_explain = sp_profile.add_parser("explain", help="Explain one registry entry (module, digest, triggers)")
+    p_profile_explain.add_argument("entry_id", help="Entry id, e.g. skill:context-compressor")
+    p_profile_explain.add_argument("--harness", default="generic")
+    p_profile_explain.add_argument("--json", action="store_true", help="Machine-readable output")
+
+    p_hookify = sub.add_parser("hookify", help="Hookify rules: md-frontmatter guardrails evaluated at hook time")
+    sp_hookify = p_hookify.add_subparsers(dest="hookify_action", required=True)
+    p_hookify_list = sp_hookify.add_parser("list", help="List loaded rules from .aizee/hookify + .claude + ~/.aizee/hookify")
+    p_hookify_list.add_argument("--json", action="store_true", help="Machine-readable output")
+    p_hookify_eval = sp_hookify.add_parser("eval", help="Evaluate rules against a hook event + JSON payload")
+    p_hookify_eval.add_argument("--event", required=True, help="bash|file|prompt|stop|tool")
+    p_hookify_eval.add_argument("--payload", default="{}", help="JSON payload fields, e.g. '{\"command\": \"rm -rf /\"}'")
+    p_hookify_eval.add_argument("--json", action="store_true", help="Machine-readable output")
+
     p_plugin = sub.add_parser("plugin", help="Enable/disable plugins in plugins.yaml (serialized transaction)")
     p_plugin.add_argument("plugin_action", choices=["enable", "disable"])
     p_plugin.add_argument("name", help="Plugin name as declared in plugins.yaml")
@@ -3667,7 +3967,9 @@ def main(argv: list[str] | None = None) -> int:
     sp_daemon.add_parser("disable-autostart", help="Disable auto-start on boot")
 
     p_agent = sub.add_parser("agent", help="Sub-agent orchestration")
-    p_agent.add_argument("subcommand", choices=["spawn", "delegate", "list", "sync"])
+    p_agent.add_argument("subcommand", choices=["spawn", "delegate", "list", "sync", "manifest"])
+    p_agent.add_argument("--write", action="store_true", help="manifest: write agent.yaml at the aiZee root")
+    p_agent.add_argument("--out", default="", help="manifest: write to a specific path")
     p_agent.add_argument("--agent-id", default=None)
     p_agent.add_argument("--persona", default="auto", help="Persona code(s) or 'auto' to detect")
     p_agent.add_argument("--lords", default="", help="JSON list of additional skill names")
@@ -3717,7 +4019,17 @@ def main(argv: list[str] | None = None) -> int:
     p_skill_install.add_argument("--harness", default="project", help="Target harness (default: project)")
     p_skill_install.add_argument("--dest", default="", help="Target dir when --harness=path")
     p_skill_install.add_argument("--force", action="store_true", help="Overwrite existing install")
+    p_skill_install.add_argument("--dry-run", action="store_true", help="Preflight: compute dest/files without writing")
     p_skill_install.add_argument("--json", action="store_true", help="Machine-readable output")
+    p_skill_uninstall = sp_skill.add_parser("uninstall", help="Remove files recorded in the harness-install ledger")
+    p_skill_uninstall.add_argument("name", help="Skill name to uninstall")
+    p_skill_uninstall.add_argument("--harness", default="", help="Limit to one harness (default: all recorded)")
+    p_skill_uninstall.add_argument("--yes", "-y", action="store_true", help="Actually delete (default: dry run)")
+    p_skill_status = sp_skill.add_parser("install-status", help="Recorded harness installs + drift check")
+    p_skill_status.add_argument("--json", action="store_true", help="Machine-readable output")
+    p_skill_compat = sp_skill.add_parser("compat", help="Host-compat lint: flag harness-specific constructs in skills")
+    p_skill_compat.add_argument("names", nargs="*", help="Skill names (default: all)")
+    p_skill_compat.add_argument("--json", action="store_true", help="Machine-readable output")
     p_skill_link = sp_skill.add_parser("link", help="Install the root SKILL.md into agent harnesses (all or one)")
     p_skill_link.add_argument("--harness", default="", help="cursor|claude|codex|opencode (default: all)")
     p_skill_link.add_argument("--pack", default="", help="Write an EGM-style multi-harness plugin bundle to this dir instead of linking")
@@ -3916,6 +4228,8 @@ def main(argv: list[str] | None = None) -> int:
         "goal": cmd_goal,
         "pipeline": cmd_pipeline,
         "inventory": cmd_inventory,
+        "profile": cmd_profile,
+        "hookify": cmd_hookify,
         "plugin": cmd_plugin,
         "config": cmd_config,
         "models": cmd_models,
