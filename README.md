@@ -7,13 +7,13 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="CI status"></a>
     <img src="https://img.shields.io/badge/Version-6.17.1-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.17.1">
-    <img src="https://img.shields.io/badge/Tests-8526%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 8526 passed">
+    <img src="https://img.shields.io/badge/Tests-8650%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 8650 passed">
     <img src="https://img.shields.io/badge/Coverage-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="Coverage 100%">
     <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="License: MIT">
   </p>
   <p>
     <img src="https://img.shields.io/badge/Personas-29-EC4899?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="29 Personas">
-    <img src="https://img.shields.io/badge/Skills-362-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="362 Skills">
+    <img src="https://img.shields.io/badge/Skills-369-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="369 Skills">
     <img src="https://img.shields.io/badge/Workflows-71-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="71 Workflows">
     <img src="https://img.shields.io/badge/Tech--Stack-285-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="285 Tech-Stack refs">
   </p>
@@ -66,6 +66,17 @@ A **zero-compromise, version-controlled operating system** that sits between you
 | Guardrails that exist but aren't on the path | **v6: enforcement wired into `Kernel.act()` + every MCP call** |
 
 ---
+
+## What's New in v6.18.0 — ECC Distribution-Wave Adoptions
+
+Six clean-room adoptions from the Everything-Claude-Code (affaan-m/ecc) agent-OS distribution, focused on the gap ECC did best: skill *distribution + content lifecycle* (aiZee keeps the enforcement lead — kernel gates, MCP firewall, durable exec):
+
+- **Context profiles** (`runtime/context_profiles.py`) — versioned manifests under `manifests/context-profiles/` compile into deterministic, read-only `aizee.context-plan.v1` plans (always `proposed`, never silent activation) with a SHA-256 provenance chain and a metadata token-budget gate. `aizee profile show|preview|explain`.
+- **Hookify rules** (`runtime/hookify.py`) — user-authored guardrails as markdown+frontmatter (`event`/`action`/`pattern`/`conditions` → warn|block, exit 2 on block); scans `.aizee/hookify/*.md`, ECC-compatible `.claude/hookify.*.local.md`, and `~/.aizee/hookify/`. `aizee hookify list|eval`.
+- **Host-compat lint** (`runtime/skill_host_compat.py`) — `aizee skill compat` flags foreign-harness constructs in shipped skills (frontmatter keys = errors, body markers = warnings).
+- **Install ledger** (`runtime/install_state.py`) — `state/harness-installs.json` records every `skill install` (dest/files/hash); `aizee skill install --dry-run` preflights, `aizee skill install-status` drift-checks, `aizee skill uninstall` removes exactly the recorded files.
+- **Gitagent manifest** (`runtime/gitagent.py`) — `aizee agent manifest [--write]` emits a spec_version `0.1.0` `agent.yaml` built from the same discovery index as `skill-index.json`.
+- **Content ports** — `agentic-code-review` (confidence-gated review: ≥80% filter, severity ladder, verbatim-evidence requirement) + six net-new packs: `network-diagnostics`, `defi-evm-security`, `e2e-testing-playwright`, `fsharp-patterns`, `perl-patterns`, `rails-patterns`.
 
 ## What's New in v6.13.0 — Machine-Adaptive Drivers & Release Assurance
 
@@ -422,7 +433,7 @@ one command that fixes it.
 ├── AGENTS.md                # Cross-tool canonical bootloader
 ├── global-roles.md          # 29 personas + operational rules
 ├── global-workflow.md       # Cognitive loading & execution protocol
-├── runtime/                 # Kernel: policy, budget, audit, 164 governance modules
+├── runtime/                 # Kernel: policy, budget, audit, 169 governance modules
 │   ├── kernel.py            # Facade — Probity → Guardian → Policy → Loop → Budget → Audit
 │   ├── enforcement.py       # Unified firewall+gateway enforcement helper
 │   ├── agent_gateway.py     # Request/response guardrails (ALLOW/REDACT/BLOCK)

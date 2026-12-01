@@ -6,13 +6,13 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="حالة CI"></a>
     <img src="https://img.shields.io/badge/%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-6.17.1-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="الإصدار 6.17.1">
-    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-8526%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="8526 اختبار ناجح">
+    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-8650%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="8650 اختبار ناجح">
     <img src="https://img.shields.io/badge/%D8%AA%D8%BA%D8%B7%D9%8A%D8%A9-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="تغطية 100%">
     <img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B1%D8%AE%D8%B5%D8%A9-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="الرخصة: MIT">
   </p>
   <p>
     <img src="https://img.shields.io/badge/%D8%B4%D8%AE%D8%B5%D9%8A%D8%A7%D8%AA-29-EC4899?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="29 شخصية">
-    <img src="https://img.shields.io/badge/%D9%85%D9%87%D8%A7%D8%B1%D8%A7%D8%AA-362-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="362 مهارة">
+    <img src="https://img.shields.io/badge/%D9%85%D9%87%D8%A7%D8%B1%D8%A7%D8%AA-369-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="369 مهارة">
     <img src="https://img.shields.io/badge/%D8%B3%D9%8A%D8%B1_%D8%A7%D9%84%D8%B9%D9%85%D9%84-71-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="71 سير عمل">
     <img src="https://img.shields.io/badge/%D9%85%D8%B1%D8%A7%D8%AC%D8%B9_%D8%AA%D9%82%D9%86%D9%8A%D8%A9-285-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="285 مرجع تقنية">
   </p>
@@ -65,6 +65,17 @@ $ aizee doctor --json | jq .verdict
 | حواجز حماية موجودة لكن خارج المسار | **v6: الإنفاذ مربوط بـ `Kernel.act()` وكل استدعاء MCP** |
 
 ---
+
+## الجديد في v6.18.0 — تبنّي موجة التوزيع من ECC
+
+ست تبنّيات clean-room من توزيعة Everything-Claude-Code (affaan-m/ecc)، مركّزة على الفجوة اللي ECC كان أحسن فيها: توزيع المهارات ودورة حياة المحتوى (aiZee فاضل متفوق في الإنفاذ — kernel gates وMCP firewall وdurable exec):
+
+- **بروفايلات السياق** (`runtime/context_profiles.py`) — مانيفستات بنسخ تحت `manifests/context-profiles/` بتتجمّع لخطط `aizee.context-plan.v1` حتمية read-only (دايمًا `proposed`، مفيش تفعيل صامت) مع سلسلة provenance بـ SHA-256 وبوابة ميزانية توكن للميتاداتا. `aizee profile show|preview|explain`.
+- **قواعد Hookify** (`runtime/hookify.py`) — حواجز بيكتبها المستخدم كـ markdown+frontmatter (`event`/`action`/`pattern`/`conditions` ← warn|block، خروج 2 عند block)؛ بتدور في `.aizee/hookify/*.md` و`.claude/hookify.*.local.md` المتوافقة مع ECC و`~/.aizee/hookify/`. `aizee hookify list|eval`.
+- **فحص توافق الـ harness** (`runtime/skill_host_compat.py`) — `aizee skill compat` بيعلّم على البنى الخاصة بـ harness خارجي في المهارات المنشورة (مفاتيح frontmatter = أخطاء، علامات في المتن = تحذيرات).
+- **سجل التثبيت** (`runtime/install_state.py`) — `state/harness-installs.json` بيسجّل كل `skill install` (الوجهة/الملفات/الهاش)؛ `aizee skill install --dry-run` بيعمل preflight، و`aizee skill install-status` بيكشف الانحراف، و`aizee skill uninstall` بيمسح الملفات المسجّلة بس.
+- **مانيفست gitagent** (`runtime/gitagent.py`) — `aizee agent manifest [--write]` بيطلّع `agent.yaml` بـ spec_version `0.1.0` مبني من نفس فهرس الاكتشاف بتاع `skill-index.json`.
+- **نقل محتوى** — `agentic-code-review` (مراجعة ببوابة ثقة: فلتر ≥80%، سلم severity، شرط الدليل الحرفي) + ست حزم جديدة كليًا: `network-diagnostics` و`defi-evm-security` و`e2e-testing-playwright` و`fsharp-patterns` و`perl-patterns` و`rails-patterns`.
 
 ## الجديد في v6.17.1 — درايفرات متكيفة مع الجهاز وضمان الإصدار
 
