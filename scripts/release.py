@@ -217,12 +217,18 @@ def main() -> int:
         return 1
 
     # Regenerate the gitagent manifest — it embeds config.VERSION and must
-    # ship in the release commit, not as a post-release dirty file.
-    from runtime.gitagent import write_manifest
-
-    manifest_path = ROOT / "agent.yaml"
-    write_manifest(ROOT, manifest_path)
-    if manifest_path.exists() and "agent.yaml" not in touched:
+    # ship in the release commit, not as a post-release dirty file. Runs via
+    # the CLI: runtime/ is not importable from scripts/ (sys.path[0]).
+    if (
+        _run(
+            [sys.executable, "aizee_cli.py", "--root", ".", "agent", "manifest", "--write"],
+            check=False,
+        ).returncode
+        != 0
+    ):
+        _err("agent.yaml regeneration failed — release aborted")
+        return 1
+    if (ROOT / "agent.yaml").exists() and "agent.yaml" not in touched:
         touched.append("agent.yaml")
 
     # Build per-skill media packs from this source tree. Skill media is
