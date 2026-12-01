@@ -237,6 +237,13 @@ def main() -> int:
     # Runs BEFORE the commit so a refreshed skills/media-packs.json is included.
     _run([sys.executable, "scripts/build_media_packs.py"], check=False)
 
+    # Sync README counts (runtime/skills/tests badges) — the validate
+    # workflow diffs these and a stale count fails CI on the release commit.
+    # Write mode is canonical: whatever it writes IS the correct count.
+    if _run([sys.executable, "scripts/sync_docs.py"], check=False).returncode != 0:
+        _err("sync_docs failed — release aborted")
+        return 1
+
     _run(["git", "add", *touched, "skills/media-packs.json"])
     _run(["git", "commit", "-m", f"chore(release): bump version to {new} — {args.title}"])
     _run(["git", "tag", "-a", f"v{new}", "-m", f"v{new} — {args.title}"])
