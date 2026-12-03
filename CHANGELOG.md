@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- **deployment-mirror lint fix** — excluded gitignored local/regenerable trees (`_bmad`, `_bmad-output`, `build`, `dist`, egg-info) from Ruff so the read-only deployment mirror passes the same harness even without `.git` metadata.
+
+
 ## [6.19.1] - 2026-12-03 (README release notes fix)
 
 - **README release notes fix** — added the missing v6.19.0 “What’s New” sections to the English and Arabic READMEs and corrected the Arabic v6.13 heading that had been mislabeled as v6.19.
