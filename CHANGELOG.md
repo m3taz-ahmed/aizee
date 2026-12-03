@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [6.19.2] - 2026-12-03 (mirror harness lint fix)
 
 - **deployment-mirror lint fix** — excluded gitignored local/regenerable trees (`_bmad`, `_bmad-output`, `build`, `dist`, egg-info) from Ruff so the read-only deployment mirror passes the same harness even without `.git` metadata.
 
