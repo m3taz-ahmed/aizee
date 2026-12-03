@@ -66,6 +66,17 @@ $ aizee doctor --json | jq .verdict
 
 ---
 
+## الجديد في v6.19.0 — حضانة Laravel Rust
+
+أصبح Laravel Rust مسار incubation محكومًا بدل تخمين غير مثبت أو توصية production سابقة لأوانها:
+
+- **معرفة مثبتة بالإصدار** — `tech-stack/rust-1-99.md` و`tech-stack/laravel-rust-0-1.md`، مع قراءة `Cargo.lock` و`rust-toolchain.toml` بدقة قبل أي تنفيذ.
+- **مهارة `laravel-rust-lord`** — انضباط beta، تحميل relations صريح، typed input، idempotency للـ queues/workflows، تحذيرات Windows للتثبيت والبناء، أمانة في الأرقام والـbenchmarks، وبوابات واضحة قبل أي production.
+- **workflow للتبنّي** — `workflows/71-laravel-rust-adoption.md` ينظم spike ← benchmark ← تقييم الوكيل ← قرار صريح Adopt/Trial/Hold/Avoid.
+- **مستويات جودة Rust** — `cargo test` targeted أثناء العمل؛ وقبل الانتهاء `cargo test --workspace` و`cargo fmt --check` و`cargo clippy --all-targets -- -D warnings`.
+- **توجيه وتقييمات** — تغطية في manifest وpersonas وtrigger routing، مع تسعة سيناريوهات ثابتة تتحقق من الإصدار الدقيق، واقعية beta، قواعد قاعدة البيانات، العلاقات، الـworkflows، Windows، الأداء، production realism، والاختبارات.
+- **تحذيرات مثبتة بـspike** — مختبر Laravel Rust 0.1.5 تحقق من slice فيه typed validation وeager loading وqueue job، لكنه كشف قيودًا حقيقية: فشل SQLite test isolation على Windows، الحاجة إلى request guard في الـAPI stateless، احتكاك pinning في rustup، وحجم artifacts كبير. لذلك القرار يبقى Trial/incubation وليس migration إلى production.
+
 ## الجديد في v6.18.0 — تبنّي موجة التوزيع من ECC
 
 ست تبنّيات clean-room من توزيعة Everything-Claude-Code (affaan-m/ecc)، مركّزة على الفجوة اللي ECC كان أحسن فيها: توزيع المهارات ودورة حياة المحتوى (aiZee فاضل متفوق في الإنفاذ — kernel gates وMCP firewall وdurable exec):
@@ -77,7 +88,7 @@ $ aizee doctor --json | jq .verdict
 - **مانيفست gitagent** (`runtime/gitagent.py`) — `aizee agent manifest [--write]` بيطلّع `agent.yaml` بـ spec_version `0.1.0` مبني من نفس فهرس الاكتشاف بتاع `skill-index.json`.
 - **نقل محتوى** — `agentic-code-review` (مراجعة ببوابة ثقة: فلتر ≥80%، سلم severity، شرط الدليل الحرفي) + ست حزم جديدة كليًا: `network-diagnostics` و`defi-evm-security` و`e2e-testing-playwright` و`fsharp-patterns` و`perl-patterns` و`rails-patterns`.
 
-## الجديد في v6.19.0 — درايفرات متكيفة مع الجهاز وضمان الإصدار
+## الجديد في v6.13.0 — درايفرات متكيفة مع الجهاز وضمان الإصدار
 
 موجة تبنّي من تقرير الدراسة (`docs/studies/study-stickman-apkstart-2026-11-18.md`):
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- **README release notes fix** — added the missing v6.19.0 “What’s New” sections to the English and Arabic READMEs and corrected the Arabic v6.13 heading that had been mislabeled as v6.19.
+
+
 ## [6.19.0] - 2026-12-03 (Laravel Rust incubation)
 
 - **Laravel Rust incubation track** — added version-locked `rust-1-99` and `laravel-rust-0-1` references, the `laravel-rust-lord` skill, and workflow `71-laravel-rust-adoption` so Laravel Rust work is handled as a beta/incubated stack rather than confused with Laravel PHP or treated as production-ready.

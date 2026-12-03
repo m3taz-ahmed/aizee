@@ -67,6 +67,17 @@ A **zero-compromise, version-controlled operating system** that sits between you
 
 ---
 
+## What's New in v6.19.0 — Laravel Rust Incubation
+
+Laravel Rust is now a governed incubation track instead of an unversioned guess or a premature production recommendation:
+
+- **Version-locked stack knowledge** — `tech-stack/rust-1-99.md` and `tech-stack/laravel-rust-0-1.md`, plus exact `Cargo.lock` / `rust-toolchain.toml` detection before implementation.
+- **`laravel-rust-lord` skill** — beta discipline, explicit eager loading, typed input, queue/workflow idempotency, Windows install/build caveats, benchmark honesty, and production-readiness gates.
+- **Adoption workflow** — `workflows/71-laravel-rust-adoption.md` structures spike → benchmark → agent evaluation → explicit Adopt/Trial/Hold/Avoid decisions.
+- **Rust quality tiers** — targeted `cargo test` for fast iteration; full `cargo test --workspace`, `cargo fmt --check`, and `cargo clippy --all-targets -- -D warnings` before completion.
+- **Routing + eval coverage** — manifest, persona, and trigger routing for Laravel Rust, with nine static scenarios covering exact versions, beta realism, database features, relationships, workflows, Windows, benchmarks, production realism, and testing tiers.
+- **Spike-verified caveats** — a Laravel Rust 0.1.5 lab verified a typed/validated/eager-loaded/queued vertical slice while exposing real constraints: Windows SQLite test-isolation failure, stateless-API request-guard requirements, rustup toolchain-pinning friction, and substantial build artifacts. The adoption decision remains Trial/incubation, not production migration.
+
 ## What's New in v6.18.0 — ECC Distribution-Wave Adoptions
 
 Six clean-room adoptions from the Everything-Claude-Code (affaan-m/ecc) agent-OS distribution, focused on the gap ECC did best: skill *distribution + content lifecycle* (aiZee keeps the enforcement lead — kernel gates, MCP firewall, durable exec):
