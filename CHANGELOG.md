@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.19.0] - 2026-12-03 (Laravel Rust incubation)
+
+- **Laravel Rust incubation track** — added version-locked `rust-1-99` and `laravel-rust-0-1` references, the `laravel-rust-lord` skill, and workflow `71-laravel-rust-adoption` so Laravel Rust work is handled as a beta/incubated stack rather than confused with Laravel PHP or treated as production-ready.
+- **Rust quality and version detection** — `Cargo.lock`/`rust-toolchain.toml` now participate in exact stack detection, backend guidance covers Rust async/typed-boundary discipline, and the two-tier testing protocol includes `cargo test`, `cargo fmt --check`, and `cargo clippy --all-targets -- -D warnings`.
+- **Behavioral routing and evaluation** — manifest/persona/trigger coverage routes Laravel Rust requests to the new lord or adoption workflow, while nine static scenarios enforce exact-version discipline, beta realism, eager-loading behavior, idempotency, benchmark honesty, Windows install caveats, and production-readiness gates.
+- **Spike-informed caveats** — the 0.1.5 lab verified a typed/validated/eager-loaded/queued vertical slice while documenting Windows build cost, SQLite test-isolation failure, stateless-API request-guard requirements, and rustup toolchain-pinning friction.
+
+
 
 ## [6.18.0] - 2026-12-01 (ECC distribution-wave adoptions)
 
