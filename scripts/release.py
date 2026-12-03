@@ -82,9 +82,12 @@ def _bump_changelog(path: Path, new: str, title: str, today: str, dry_run: bool)
     # An "## [Unreleased]" section carries entries written incrementally —
     # promote it to the new version heading instead of inserting an empty one.
     # The match must be line-anchored: historical entries quote the literal
-    # "## [Unreleased]" inline and must not be rewritten.
+    # "## [Unreleased]" inline and must not be rewritten. Historical repositories may
+    # also retain old exact Unreleased headings below shipped versions; only a top-of-file
+    # Unreleased section is current release content.
     unreleased = re.search(r"^## \[Unreleased\][ \t]*\r?$", text, re.MULTILINE)
-    if unreleased:
+    first_version = re.search(r"^## \[v?\d+\.\d+\.\d+\]", text, re.MULTILINE)
+    if unreleased and (first_version is None or unreleased.start() < first_version.start()):
         updated = text[: unreleased.start()] + heading + text[unreleased.end() :]
     else:
         entry = f"\n\n{heading}\n"
