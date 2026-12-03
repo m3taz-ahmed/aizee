@@ -55,7 +55,7 @@ license: MIT
 | ARCH | ai-agents-architect | architecture, scalability, scalable, system design, microservices | 17 |
 | QA | qa-debugger | test, tests, testing, coverage, pytest | 8 |
 | UX | frontend-ui-expert | ui, ux, design, user journey, user experience | 9 |
-| DEV | backend-api-expert | backend, api, server, database, crud | 12 |
+| DEV | backend-api-expert | backend, api, server, database, crud | 13 |
 | SRE | sre | cloud, aws, gcp, azure, kubernetes | 9 |
 | SEC | security-auditor | security, secure, vulnerability, zero trust, zerotrust | 12 |
 | GAME | game-architect | game, game loop, gameplay, render, rendering | 6 |
@@ -68,10 +68,10 @@ license: MIT
 | LEGAL | legal-compliance | gdpr, compliance, privacy, legal, data protection | 1 |
 | PRODUCT | product-manager | requirements, user story, roadmap, product, user research | 0 |
 | DOC | technical-writer | documentation, readme, api docs, changelog, technical writing | 2 |
-| PERF | performance-engineer | performance, profiling, latency, benchmark, optimization | 4 |
+| PERF | performance-engineer | performance, profiling, latency, benchmark, optimization | 5 |
 | CV | cv-writer | cv, resume, curriculum vitae, السيرة الذاتية, سيرة ذاتية | 2 |
 | FREELANCE | freelance-platforms | freelance, freelancer, upwork, fiverr, freelancer.com | 5 |
-| DEVX | context-compressor | developer experience, dx, cli, tooling, devtools | 5 |
+| DEVX | context-compressor | developer experience, dx, cli, tooling, devtools | 6 |
 | MLOPS | ml-engineer | mlops, model deployment, model registry, feature store, model serving | 8 |
 | FINOPS | finops | finops, cloud cost, cost optimization, billing, budget | 3 |
 | MARKETING | marketing-strategy | marketing, digital marketing, التسويق, تسويق إلكتروني, تسويق رقمي | 3 |
@@ -133,7 +133,7 @@ Every built-in capability below is installed and verified. Prefer the matching c
 
 ## Context & Memory
 
-- Detect stack from `package.json` / `composer.json` and load matching `tech-stack/<pkg>-<ver>.md` only after reading the lockfile for the exact version (`[VER-01]`).
+- Detect stack from `package.json` / `composer.json` / `Cargo.toml` / `rust-toolchain.toml` and load matching `tech-stack/<pkg>-<ver>.md` only after reading the lockfile/pin for the exact version (`[VER-01]`).
 
 - If `graphify-out/graph.json` exists, prefer `graphify query` / `query_graph` (MCP) for architecture, dependency-path, and "where is X used" questions. Direct grep/read is fine for known targets and small lookups — graphify is not a gate on every search.
 
@@ -163,7 +163,7 @@ No `eval` in policy code.
 
 ## Project Testing Protocol (ANY project under aiZee)
 
-Every project — Laravel, React, Python, Go, Node — follows two-tier testing `[TEST-07]`:
+Every project — Laravel, React, Python, Go, Node, Rust — follows two-tier testing `[TEST-07]`:
 
 - **FAST tier** (during iteration): run ONLY targeted tests for the code you touched. ~5s max. See `workflows/testing-tiers.md` for per-stack commands.
 
@@ -279,10 +279,10 @@ aizee/                         # Sovereign root (AIZEE_ROOT)
 │   └── ...                    # 169 governance modules
 ├── aizee_mcp/                 # MCP server (57 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
-├── skills/                    # 369 persona + lord skills
-├── workflows/                 # 71 trigger-based execution protocols
+├── skills/                    # 370 persona + lord skills
+├── workflows/                 # 72 trigger-based execution protocols
 ├── rules/                     # Compressed behavioral rules
-├── tech-stack/                # 285 version-locked stack references
+├── tech-stack/                # 287 version-locked stack references
 │   └── spec-driven-templates/ # SDD templates (spec/plan/tasks/constitution/checklist)
 └── eval/                      # Agent benchmark harness
 

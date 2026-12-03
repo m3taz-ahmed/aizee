@@ -10,6 +10,7 @@ alwaysApply: true
 1. [REQ] `[VER-01]` Before loading ANY `tech-stack/` file, read lockfile.
 2. [CMD] For PHP: `composer.lock` -> grep package version -> load `tech-stack/<pkg>-<ver>.md`.
 3. [CMD] For JS: `package-lock.json` -> grep version -> load `tech-stack/<pkg>-<ver>.md`.
-4. [PROHIBIT] NEVER default to v3 for Filament or v11 for Laravel.
-5. [REQ] If lockfile missing, use `composer.json`/`package.json` constraints.
-6. [REQ] Load `spec.md` from project root if exists.
+4. [CMD] For Rust: `Cargo.lock` -> grep crate version -> load `tech-stack/<pkg>-<ver>.md`; `rust-toolchain.toml` -> exact toolchain -> load matching `tech-stack/rust-<ver>.md`.
+5. [PROHIBIT] NEVER default to v3 for Filament or v11 for Laravel.
+6. [REQ] If lockfile missing, use `composer.json`/`package.json`/`Cargo.toml` constraints and state the reduced confidence.
+7. [REQ] Load `spec.md` from project root if exists.

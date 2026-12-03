@@ -265,6 +265,7 @@ personas:
     - python-ui-lord
     - problem-solving-lord
     - production-readiness-lord
+    - laravel-rust-lord
     skills:
     - backend-design
     keywords:
@@ -1085,6 +1086,7 @@ personas:
     - database-lord
     - mariadb-lord
     - language-lord
+    - laravel-rust-lord
     keywords:
     - performance
     - profiling
@@ -1289,6 +1291,7 @@ personas:
     - fullstack-optimizer
     - mcp-architect-lord
     - python-ui-lord
+    - laravel-rust-lord
     keywords:
     - developer experience
     - dx
@@ -2894,6 +2897,17 @@ lord_skills:
   - human in the loop
   - laravel llm
   - ذكاء اصطناعي لارافيل
+  laravel-rust-lord:
+  - laravel rust
+  - laravel-rust
+  - rust laravel
+  - laravel for rust
+  - laravel rust benchmark
+  - laravel rust adoption
+  - laravel rust spike
+  - لارافيل راست
+  - لارافل راست
+  - لارافيل rust
   post-quantum-lord:
   - post quantum
   - pqc

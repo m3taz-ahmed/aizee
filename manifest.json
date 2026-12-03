@@ -474,7 +474,21 @@
     "kwp2000": "skills/diagnostic-protocols-lord/SKILL.md",
     "opel diagnostics": "skills/gm-opel-lord/SKILL.md",
     "vehicle write safety": "skills/diagnostic-safety-lord/SKILL.md",
-    "car power protection": "skills/automotive-hardware-safety-lord/SKILL.md"
+    "car power protection": "skills/automotive-hardware-safety-lord/SKILL.md",
+    "laravel rust": "skills/laravel-rust-lord/SKILL.md",
+    "laravel-rust": "skills/laravel-rust-lord/SKILL.md",
+    "rust laravel": "skills/laravel-rust-lord/SKILL.md",
+    "laravel for rust": "skills/laravel-rust-lord/SKILL.md",
+    "laravel rust install": "skills/laravel-rust-lord/SKILL.md",
+    "لارافيل راست": "skills/laravel-rust-lord/SKILL.md",
+    "لارافل راست": "skills/laravel-rust-lord/SKILL.md",
+    "لارافيل rust": "skills/laravel-rust-lord/SKILL.md",
+    "/laravel-rust-adoption": "workflows/71-laravel-rust-adoption.md",
+    "laravel rust adoption": "workflows/71-laravel-rust-adoption.md",
+    "laravel rust spike": "workflows/71-laravel-rust-adoption.md",
+    "laravel rust benchmark": "workflows/71-laravel-rust-adoption.md",
+    "evaluate laravel rust": "workflows/71-laravel-rust-adoption.md",
+    "لارافيل راست تقييم": "workflows/71-laravel-rust-adoption.md"
   },
   "features": {
     "audit_log": "runtime/audit.py",

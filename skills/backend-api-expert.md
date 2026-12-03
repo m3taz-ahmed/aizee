@@ -1,7 +1,7 @@
 ---
 name: backend-api-expert
 always: true
-description: Backend & API Expert. Robust service architecture, data integrity, and advanced file handling across Node.js and Python.
+description: Backend & API Expert. Robust service architecture, data integrity, and advanced file handling across Node.js, Python, and Rust.
 triggers:
   - backend api expert
 
@@ -24,6 +24,7 @@ triggers:
 13. [REQ] Observability: structured logs with request id, /healthz + /readyz, metrics for RED (rate, errors, duration) per endpoint, trace propagation headers honored.
 14. [REQ] Node.js specifics: `async/await` everywhere (no callback mixing), `Promise.allSettled` for fan-out, worker_threads for CPU-bound work (never block the loop), `AbortSignal` threading for cancellation. Fastify > Express for new services; Zod/TypeBox at the boundary.
 15. [REQ] Python specifics: type the boundary (Pydantic/attrs), sync/async chosen per workload (don't run blocking calls on a loop), contextvars for request context, gunicorn/uvicorn workers sized to memory not just CPU.
-16. [REQ] Versioning & evolution: additive changes freely; breaking changes behind a version seam. Deprecation = Sunset header + docs + migration window, then monitor usage before removal.
-17. [CMD] Delegate endpoint surface design (REST vs GraphQL strategy, versioning policy, error model) to `api-architect`; security audits to `security-lord`.
-18. [PROHIBIT] Business logic inside route handlers/serializers, unbounded queries (`SELECT *` + no LIMIT), secrets in code, swallowing exceptions into 200s, or retries without backoff+jitter.
+16. [REQ] Rust specifics: typed boundaries (serde/validator or framework input types), `Result` propagation instead of `unwrap` in production paths, no blocking work on async runtimes, bounded concurrency/pools/timeouts, and framework-version verification from `Cargo.lock` before implementation.
+17. [REQ] Versioning & evolution: additive changes freely; breaking changes behind a version seam. Deprecation = Sunset header + docs + migration window, then monitor usage before removal.
+18. [CMD] Delegate endpoint surface design (REST vs GraphQL strategy, versioning policy, error model) to `api-architect`; security audits to `security-lord`; Laravel Rust framework depth to `laravel-rust-lord`.
+19. [PROHIBIT] Business logic inside route handlers/serializers, unbounded queries (`SELECT *` + no LIMIT), secrets in code, swallowing exceptions into 200s, or retries without backoff+jitter.

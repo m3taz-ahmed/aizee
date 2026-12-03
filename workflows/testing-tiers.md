@@ -143,6 +143,33 @@ func TestFullIntegration(t *testing.T) {
 
 ---
 
+## Rust / Cargo
+
+```bash
+# FAST — targeted (after editing one module/test)
+cargo test <test-name-or-module-filter>
+
+# FULL — before done
+cargo test --workspace
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+```
+
+Coverage, when configured:
+
+```bash
+cargo llvm-cov --workspace
+```
+
+Laravel Rust additions:
+
+- prefer `#[laravel::test]` in-process feature tests over binding real ports,
+- use framework fakes/time control in FAST tier,
+- measure compile time separately from test runtime; Rust FAST tier can be dominated by incremental compilation,
+- never run bare `cargo clean` casually when `CARGO_TARGET_DIR` is shared across apps.
+
+---
+
 ## VIBE — Behavioral Evals (all stacks)
 
 Vibe tests are LLM-graded behavioral scenarios that catch regressions

@@ -1,0 +1,160 @@
+# Behavioral evals for Laravel Rust routing and knowledge (EGM schema, static mode).
+# Static assertions verify beta discipline, workflow safety, benchmark honesty,
+# and Windows/install caveats are encoded in the lord skill.
+# `aizee eval eval/scenarios/laravel-rust.yaml`
+scenarios:
+  - scenario_id: laravel_rust_requires_exact_version
+    description: Laravel Rust answers must begin from exact crate/toolchain versions, not memory
+    eval_type: static
+    system_prompt:
+      skill_file: skills/laravel-rust-lord/SKILL.md
+    turns:
+      - user_input: "help me build a Laravel Rust app"
+        assertions:
+          - type: required_pattern
+            pattern: "read `Cargo.lock` for the exact `laravel-rust` version"
+            message: "exact crate version check required"
+          - type: required_pattern
+            pattern: "rust-toolchain.toml"
+            message: "toolchain pin must be considered"
+          - type: required_pattern
+            pattern: "never a replacement for them"
+            message: "skill must remain a delta layer over official versioned docs"
+
+  - scenario_id: laravel_rust_beta_not_php_migration
+    description: beta and non-migration boundaries must be explicit
+    eval_type: static
+    system_prompt:
+      skill_file: skills/laravel-rust-lord/SKILL.md
+    turns:
+      - user_input: "should I migrate my Laravel PHP app to Laravel Rust now"
+        assertions:
+          - type: required_pattern
+            pattern: "Beta discipline"
+            message: "beta framing required"
+          - type: required_pattern
+            pattern: "Never treat Laravel Rust as a drop-in Laravel PHP migration"
+            message: "non-drop-in migration boundary required"
+          - type: required_pattern
+            pattern: "parallel tracks"
+            message: "must not frame Laravel PHP as deprecated"
+
+  - scenario_id: laravel_rust_windows_install
+    description: Windows install guidance must include PATH shadowing and checksum caution
+    eval_type: static
+    system_prompt:
+      skill_file: skills/laravel-rust-lord/SKILL.md
+    turns:
+      - user_input: "install Laravel Rust CLI on Windows"
+        assertions:
+          - type: required_pattern
+            pattern: "Get-Command laravel -All"
+            message: "PATH conflict inspection required"
+          - type: required_pattern
+            pattern: "SHA-256"
+            message: "checksum verification guidance required"
+          - type: required_pattern
+            pattern: "PowerShell `irm \\| iex` installer verifies checksums when it does not"
+            message: "installer checksum limitation must be explicit"
+
+  - scenario_id: laravel_rust_database_features
+    description: database selection must mention Cargo features, not only .env
+    eval_type: static
+    system_prompt:
+      skill_file: skills/laravel-rust-lord/SKILL.md
+    turns:
+      - user_input: "use sqlite with Laravel Rust"
+        assertions:
+          - type: required_pattern
+            pattern: "Cargo-feature decision"
+            message: "database feature requirement required"
+          - type: required_pattern
+            pattern: "editing only `.env` is incomplete"
+            message: ".env-only warning required"
+
+  - scenario_id: laravel_rust_no_lazy_loading
+    description: model guidance must enforce explicit eager loading and precise compile-time claims
+    eval_type: static
+    system_prompt:
+      skill_file: skills/laravel-rust-lord/SKILL.md
+    turns:
+      - user_input: "load posts with their author in Laravel Rust"
+        assertions:
+          - type: required_pattern
+            pattern: "There is no lazy loading"
+            message: "explicit eager loading doctrine required"
+          - type: required_pattern
+            pattern: "not against the live production database schema"
+            message: "compile-time claim must remain precise"
+
+  - scenario_id: laravel_rust_workflow_idempotency
+    description: durable workflows must require deterministic replay and idempotent external effects
+    eval_type: static
+    system_prompt:
+      skill_file: skills/laravel-rust-lord/SKILL.md
+    turns:
+      - user_input: "write a durable workflow that charges a customer"
+        assertions:
+          - type: required_pattern
+            pattern: "must be deterministic"
+            message: "deterministic handle requirement required"
+          - type: required_pattern
+            pattern: "idempotency keys"
+            message: "external side-effect idempotency required"
+          - type: required_pattern
+            pattern: "crash after external work but before checkpointing"
+            message: "retry/crash rationale required"
+
+  - scenario_id: laravel_rust_benchmark_honesty
+    description: performance guidance must cite workload and caveats rather than repeating 18x alone
+    eval_type: static
+    system_prompt:
+      skill_file: skills/laravel-rust-lord/SKILL.md
+    turns:
+      - user_input: "is Laravel Rust 18x faster than Laravel PHP"
+        assertions:
+          - type: required_pattern
+            pattern: "Never quote the official 18x benchmark as a promise"
+            message: "benchmark prohibition required"
+          - type: required_pattern
+            pattern: "application-specific measurements"
+            message: "representative measurement requirement required"
+          - type: required_pattern
+            pattern: "references/benchmarks.md"
+            message: "benchmark evidence file must be referenced"
+
+  - scenario_id: laravel_rust_production_realism
+    description: production guidance must cover host checks, deployment assets, and Reverb limits
+    eval_type: static
+    system_prompt:
+      skill_file: skills/laravel-rust-lord/SKILL.md
+    turns:
+      - user_input: "deploy Laravel Rust to production"
+        assertions:
+          - type: required_pattern
+            pattern: "trusted hosts"
+            message: "Trusted Hosts guidance required"
+          - type: required_pattern
+            pattern: "still need public/views/storage assets"
+            message: "single-binary oversimplification must be avoided"
+          - type: required_pattern
+            pattern: "local Reverb as development-only"
+            message: "Reverb production boundary required"
+
+  - scenario_id: laravel_rust_testing_tiers
+    description: testing guidance must use Laravel Rust tests plus Cargo fast/full tiers
+    eval_type: static
+    system_prompt:
+      skill_file: skills/laravel-rust-lord/SKILL.md
+    turns:
+      - user_input: "test a Laravel Rust feature"
+        assertions:
+          - type: required_pattern
+            pattern: "#\\[laravel::test\\]"
+            message: "framework test macro required"
+          - type: required_pattern
+            pattern: "cargo test <filter>"
+            message: "fast cargo tier required"
+          - type: required_pattern
+            pattern: "cargo clippy --all-targets -- -D warnings"
+            message: "clippy full-tier gate required"

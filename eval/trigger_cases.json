@@ -107,6 +107,26 @@
     {
       "trigger": "فحص كمبيوتر",
       "expect": "skills/automotive-diagnostics-engineer.md"
+    },
+    {
+      "trigger": "laravel rust",
+      "expect": "skills/laravel-rust-lord/SKILL.md"
+    },
+    {
+      "trigger": "laravel-rust",
+      "expect": "skills/laravel-rust-lord/SKILL.md"
+    },
+    {
+      "trigger": "لارافيل راست",
+      "expect": "skills/laravel-rust-lord/SKILL.md"
+    },
+    {
+      "trigger": "laravel rust adoption",
+      "expect": "workflows/71-laravel-rust-adoption.md"
+    },
+    {
+      "trigger": "laravel rust benchmark",
+      "expect": "workflows/71-laravel-rust-adoption.md"
     }
   ],
   "negative": [
@@ -145,6 +165,18 @@
     {
       "trigger": "canvas drawing app",
       "must_not": "skills/can-bus-lord/SKILL.md"
+    },
+    {
+      "trigger": "laravel php",
+      "must_not": "skills/laravel-rust-lord/SKILL.md"
+    },
+    {
+      "trigger": "generic rust cli",
+      "must_not": "skills/laravel-rust-lord/SKILL.md"
+    },
+    {
+      "trigger": "laravel ai sdk",
+      "must_not": "workflows/71-laravel-rust-adoption.md"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "kind": "skill",
-  "count": 369,
+  "count": 370,
   "skills": {
     "ab-testing": {
       "file": "ab-testing/SKILL.md",
@@ -612,12 +612,12 @@
     },
     "backend-api-expert": {
       "file": "backend-api-expert.md",
-      "description": "Backend & API Expert. Robust service architecture, data integrity, and advanced file handling across Node.js and Python.",
+      "description": "Backend & API Expert. Robust service architecture, data integrity, and advanced file handling across Node.js, Python, and Rust.",
       "invoke": "auto",
       "triggers": [
         "backend api expert"
       ],
-      "sha256": "e1b133da9896e651fc6561721b159a935d306d2872818160924f958409009ce9"
+      "sha256": "2df59717740d1ca059545305d2784e7197c20968940f6197863ff4f151816058"
     },
     "backend-design": {
       "file": "backend-design.md",
@@ -3105,6 +3105,23 @@
         "لوحة تحكم لارافيل"
       ],
       "sha256": "4ca0c734a251b1e661ddf70f897dae5a757e7eda0568bf27fb73dfc8d0449c12"
+    },
+    "laravel-rust-lord": {
+      "file": "laravel-rust-lord/SKILL.md",
+      "description": "Lord skill for Laravel for Rust 0.1 beta applications. Use when installing, evaluating, building, testing, benchmarking, or deploying Laravel Rust projects. Do not use for Laravel PHP or generic Rust ",
+      "invoke": "auto",
+      "triggers": [
+        "laravel for rust",
+        "laravel rust",
+        "laravel rust benchmark",
+        "laravel rust lord",
+        "laravel-rust",
+        "rust laravel",
+        "لارافل راست",
+        "لارافيل rust",
+        "لارافيل راست"
+      ],
+      "sha256": "2f0e4546acd7c6dd52ac91345fcf6696ff0a76e660326713ce912ff4c575de48"
     },
     "laravel-testing-lord": {
       "file": "laravel-testing-lord/SKILL.md",
