@@ -7,6 +7,19 @@ triggers:
   - gsap
   - persistent
   - recoverable
+  - scrolltrigger
+  - scroll trigger
+  - scroll animation
+  - animate webpage
+  - animate landing page
+  - page animation
+  - website animation
+  - micro-interaction
+  - microinteraction
+  - animation refactor
+  - animation audit
+  - أنيميشن
+  - انيميشن
 
 ---
 

@@ -127,6 +127,22 @@
     {
       "trigger": "laravel rust benchmark",
       "expect": "workflows/71-laravel-rust-adoption.md"
+    },
+    {
+      "trigger": "shorebird",
+      "expect": "workflows/72-flutter-shorebird-ota.md"
+    },
+    {
+      "trigger": "flutter ota",
+      "expect": "workflows/72-flutter-shorebird-ota.md"
+    },
+    {
+      "trigger": "seo aeo monitoring",
+      "expect": "workflows/73-marketing-seo-aeo-launch-monitor.md"
+    },
+    {
+      "trigger": "search console measurement",
+      "expect": "workflows/73-marketing-seo-aeo-launch-monitor.md"
     }
   ],
   "negative": [

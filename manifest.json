@@ -2,7 +2,7 @@
   "_meta": {
     "version": "6.19.2",
     "description": "Machine-readable trigger->workflow/file routing map for aiZee.",
-    "updated": "2026-12-03"
+    "updated": "2026-12-05"
   },
   "triggers": {
     "/prompt": "workflows/00-prompt-architecting.md",
@@ -305,6 +305,12 @@
     "marketing-analytics": "workflows/49-marketing-analytics.md",
     "marketing-automation": "workflows/50-marketing-automation.md",
     "local-seo": "workflows/51-local-seo.md",
+    "shorebird": "workflows/72-flutter-shorebird-ota.md",
+    "code push": "workflows/72-flutter-shorebird-ota.md",
+    "flutter ota": "workflows/72-flutter-shorebird-ota.md",
+    "seo aeo monitoring": "workflows/73-marketing-seo-aeo-launch-monitor.md",
+    "search console measurement": "workflows/73-marketing-seo-aeo-launch-monitor.md",
+    "تسويق وسيو": "workflows/73-marketing-seo-aeo-launch-monitor.md",
     "pr-outreach": "workflows/52-pr-outreach.md",
     "community": "workflows/53-community-building.md",
     "استقبال-عميل": "workflows/36-client-onboarding.md",

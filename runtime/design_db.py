@@ -339,13 +339,26 @@ class DesignDB:
             if not 1 <= value <= 10:
                 raise DesignDBError(f"{name} dial must be 1-10, got {value}")
 
+        product = self._top(query, DesignDomain.PRODUCT)
+        reasoning = self._top(query, DesignDomain.REASONING)
+        product_type = (product or {}).get("Product Type", "").strip()
+        style_direction = self._style_direction(product, reasoning, query)
+        palette_query = product_type or query
+        typography_query = " ".join(
+            part for part in (
+                product_type,
+                (reasoning or {}).get("Typography_Mood", "").strip(),
+                query,
+            ) if part
+        )
+        landing_query = (product or {}).get("Landing Page Pattern", "").strip() or query
         sections: dict[str, dict[str, str] | None] = {
-            "product": self._top(query, DesignDomain.PRODUCT),
-            "reasoning": self._top(query, DesignDomain.REASONING),
-            "style": self._top(query, DesignDomain.STYLE),
-            "palette": self._top(query, DesignDomain.COLOR),
-            "typography": self._top(query, DesignDomain.TYPOGRAPHY),
-            "landing": self._top(query, DesignDomain.LANDING),
+            "product": product,
+            "reasoning": reasoning,
+            "style": self._top(style_direction, DesignDomain.STYLE),
+            "palette": self._top(palette_query, DesignDomain.COLOR),
+            "typography": self._top(typography_query, DesignDomain.TYPOGRAPHY),
+            "landing": self._top(landing_query, DesignDomain.LANDING),
             "motion": self._motion_pick(motion),
         }
         spacing = _DENSITY_SPACING["low" if density <= 3 else "high" if density >= 8 else "standard"]
@@ -439,6 +452,21 @@ class DesignDB:
                 scored.append(DesignHit(domain=key, score=round(final, 3), row=rows[idx]))
         scored.sort(key=lambda h: h.score, reverse=True)
         return scored
+
+    @staticmethod
+    def _style_direction(
+        product: dict[str, str] | None,
+        reasoning: dict[str, str] | None,
+        fallback: str,
+    ) -> str:
+        """Choose the product/reasoning row's explicit style before the raw query."""
+        recommendation = (
+            (product or {}).get("Primary Style Recommendation", "").strip()
+            or (reasoning or {}).get("Style_Priority", "").strip()
+            or fallback
+        )
+        primary = re.split(r"\s*(?:\+|,|/|\band\b)\s*", recommendation, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+        return primary or fallback
 
     def _top(self, query: str, domain: DesignDomain) -> dict[str, str] | None:
         result = self.search(query, domain=domain, max_results=1)

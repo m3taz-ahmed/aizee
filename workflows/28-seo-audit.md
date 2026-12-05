@@ -1,4 +1,4 @@
-[WORKFLOW] 27-seo-audit
+[WORKFLOW] 28-seo-audit
 [OBJ] Comprehensive SEO audit protocol for any website — technical, content, schema, GEO/AEO, performance, links, images.
 [TRIGGER] seo audit, seo analysis, search optimization, seo تحسين, سيو
 [RULES]

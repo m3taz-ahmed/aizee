@@ -37,7 +37,7 @@ aizee/                         # Sovereign root (discovered via AIZEE_ROOT)
 ├── memory/                    # SQLite + FTS5 + vector memory
 ├── eval/                      # Agent benchmark & eval harness
 ├── skills/                    # 370 persona + lord skills
-├── workflows/                 # 72 trigger-based execution protocols
+├── workflows/                 # 74 trigger-based execution protocols
 ├── rules/                     # Compressed behavioral rules
 ├── tech-stack/                # Version-locked stack references
 ├── dashboard/                 # Web dashboard (Python stdlib HTTP)

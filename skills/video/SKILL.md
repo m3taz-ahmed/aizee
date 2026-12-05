@@ -363,6 +363,12 @@ Output: Ready-to-publish video
 
 ---
 
+## Agentic Factory Reference — AI Video Factory
+
+For end-to-end local/open-source production with Studio approvals, provider routing, cost controls, frame review, Remotion rendering, and Shorts generation, evaluate **AI Video Factory** (`tech-stack/ai-video-factory.md`, verified 2026-12-05, upstream v0.7.8). Use it as an external specialized production system rather than vendoring it blindly. Preserve its key discipline in aiZee work: stage-gated approvals, idempotent/resumable stages, cost-first provider routing, blind visual review, benchmark fixtures, and a hard separation between preview evidence, encoded-output evidence, and human publish approval.
+
+---
+
 ## Related Skills
 
 - **social**: For video content strategy, hooks, and what to post

@@ -7,18 +7,22 @@ No paid APIs (DataForSEO) and no heavy dependencies (Playwright).
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import html.parser
 import http.client
 import ipaddress
 import json
+import os
 import re
 import ssl
 import textwrap
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections import deque
+from datetime import date, timedelta
 from typing import Any
 
 from aizee_mcp._compat import FastMCP  # pyright: ignore
@@ -204,6 +208,128 @@ def _validate_url(url: str) -> str | None:
     if _is_private_ip(parsed.hostname or ""):
         return json.dumps({"ok": False, "error": "Private/internal IP addresses are not allowed"})
     return None
+
+
+_GSC_READONLY_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
+_GSC_DIMENSIONS = {
+    "date", "hour", "country", "device", "page", "query", "searchAppearance", "brandedClassification",
+}
+
+
+def _b64url_json(data: dict[str, Any]) -> str:
+    raw = json.dumps(data, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _validate_gsc_site_url(site_url: str) -> str | None:
+    """Validate a Search Console property (URL-prefix or sc-domain)."""
+    if re.fullmatch(r"sc-domain:[A-Za-z0-9.-]+\.[A-Za-z]{2,}", site_url or ""):
+        return None
+    return _validate_url(site_url)
+
+
+def _gsc_credentials_error() -> dict[str, Any]:
+    return {
+        "ok": False,
+        "error": "Google Search Console credentials are not configured",
+        "instructions": textwrap.dedent("""\
+            1. Create/select a Google Cloud project and enable the Search Console API (the service account is exchanged for an OAuth2 access token).
+            2. Create a service account and download its JSON key.
+            3. Add the service-account email as a user on the Search Console property.
+            4. Set AIZEE_GSC_CREDENTIALS (or GOOGLE_APPLICATION_CREDENTIALS) to the JSON file path.
+            Never commit the JSON key or paste it into chat/logs.
+        """),
+    }
+
+
+def _gsc_access_token() -> tuple[str | None, dict[str, Any] | None]:
+    """Mint a short-lived OAuth access token from a service-account JSON key."""
+    path = os.environ.get("AIZEE_GSC_CREDENTIALS") or os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+    if not path:
+        return None, _gsc_credentials_error()
+    try:
+        with open(path, encoding="utf-8") as fh:
+            key_data = json.load(fh)
+        client_email = str(key_data["client_email"])
+        private_key_pem = str(key_data["private_key"])
+        token_uri = str(key_data.get("token_uri") or "https://oauth2.googleapis.com/token")
+    except (OSError, json.JSONDecodeError, KeyError, TypeError):
+        return None, {"ok": False, "error": "Invalid Google service-account credential file"}
+    try:
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+        now = int(time.time())
+        header = _b64url_json({"alg": "RS256", "typ": "JWT"})
+        claims = _b64url_json({
+            "iss": client_email,
+            "scope": _GSC_READONLY_SCOPE,
+            "aud": token_uri,
+            "iat": now,
+            "exp": now + 3600,
+        })
+        signing_input = f"{header}.{claims}".encode("ascii")
+        loaded_key = serialization.load_pem_private_key(private_key_pem.encode("utf-8"), password=None)
+        if not isinstance(loaded_key, rsa.RSAPrivateKey):
+            raise ValueError("Google service-account key must be RSA")
+        signature = loaded_key.sign(signing_input, padding.PKCS1v15(), hashes.SHA256())
+        assertion = signing_input.decode("ascii") + "." + base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+    except (ValueError, TypeError, ImportError):
+        return None, {"ok": False, "error": "Could not sign Google service-account JWT"}
+
+    body = urllib.parse.urlencode({
+        "grant_type": "urn:ietf:params:oauth:grant-type-jwt-bearer",
+        "assertion": assertion,
+    }).encode("utf-8")
+    req = urllib.request.Request(token_uri, data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=20, context=ssl.create_default_context()) as resp:
+            token_data = json.loads(resp.read().decode("utf-8"))
+        token = token_data.get("access_token")
+        if isinstance(token, str) and token:
+            return token, None
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, json.JSONDecodeError):
+        pass
+    return None, {"ok": False, "error": "Google OAuth token exchange failed"}
+
+
+def _google_api_json(method: str, url: str, token: str, payload: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, str | None]:
+    """Call a Google JSON API without logging credentials; return (data, error)."""
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Content-Type": "application/json", "User-Agent": _USER_AGENT}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30, context=ssl.create_default_context()) as resp:
+            parsed = json.loads(resp.read().decode("utf-8"))
+            return (parsed if isinstance(parsed, dict) else {}), None
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8", errors="replace")[:500]
+        except OSError:
+            detail = ""
+        return None, f"Google API HTTP {exc.code}: {detail}"
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        return None, f"Google API request failed: {exc!s}"
+
+
+def _gsc_site_path(site_url: str) -> str:
+    return urllib.parse.quote(site_url, safe="")
+
+
+def _normalize_gsc_rows(rows: list[dict[str, Any]], dimensions: list[str]) -> list[dict[str, Any]]:
+    """Expose GSC dimension keys as stable named fields for downstream analysis."""
+    normalized: list[dict[str, Any]] = []
+    for row in rows:
+        keys = row.get("keys", [])
+        item = dict(row)
+        if isinstance(keys, list):
+            for dim, value in zip(dimensions, keys, strict=False):
+                item[dim] = value
+        normalized.append(item)
+    return normalized
 
 
 def _normalize_url(url: str) -> str:
@@ -924,30 +1050,137 @@ def register_seo_tools(mcp: FastMCP) -> None:
         return json.dumps(result, indent=2)
 
     @mcp.tool()
-    def seo_get_gsc_data(site_url: str, days: int = 28) -> str:
-        """Get Google Search Console performance data. Requires GSC OAuth credentials configured externally."""
-        err = _validate_url(site_url)
+    def seo_get_gsc_data(site_url: str, days: int = 28, dimensions: str = "query,page", row_limit: int = 1000) -> str:
+        """Get official Google Search Console performance data via a configured service account."""
+        err = _validate_gsc_site_url(site_url)
         if err:
             return err
-        days = max(1, min(days, 90))
-        # GSC API requires OAuth2 - return instructions if no credentials
+        days = max(1, min(int(days), 90))
+        row_limit = max(1, min(int(row_limit), 25000))
+        dims = [d.strip() for d in dimensions.split(",") if d.strip()]
+        invalid = [d for d in dims if d not in _GSC_DIMENSIONS]
+        if invalid:
+            return json.dumps({"ok": False, "error": f"Unsupported GSC dimensions: {', '.join(invalid)}"}, indent=2)
+        token, token_error = _gsc_access_token()
+        if token_error:
+            token_error.update({"site_url": site_url, "days": days})
+            return json.dumps(token_error, indent=2)
+        end = date.today() - timedelta(days=2)  # GSC data is delayed; avoid a partial final day.
+        start = end - timedelta(days=days - 1)
+        payload = {
+            "startDate": start.isoformat(),
+            "endDate": end.isoformat(),
+            "dimensions": dims,
+            "type": "web",
+            "rowLimit": row_limit,
+        }
+        url = f"https://www.googleapis.com/webmasters/v3/sites/{_gsc_site_path(site_url)}/searchAnalytics/query"
+        data, api_error = _google_api_json("POST", url, token or "", payload)
+        if api_error:
+            return json.dumps({"ok": False, "error": api_error, "site_url": site_url}, indent=2)
+        rows = data.get("rows", []) if data else []
+        if not isinstance(rows, list):
+            rows = []
+        normalized = _normalize_gsc_rows(rows, dims)
         result: dict[str, Any] = {
-            "ok": False,
-            "error": "GSC API requires OAuth2 credentials",
+            "ok": True,
             "site_url": site_url,
             "days": days,
-            "instructions": textwrap.dedent("""\
-                To use Google Search Console API:
-                1. Create a Google Cloud project + enable Search Console API.
-                2. Create OAuth2 credentials (service account or desktop app).
-                3. Add your service account email as a user in GSC.
-                4. Set credentials path in AIZEE_GSC_CREDENTIALS env var.
-                5. Call this tool again with the configured credentials.
-                API endpoint: https://www.searchconsole.googleapis.com/webmasters/v3/sites/{site}/searchAnalytics/query
-                Free: 1200 queries per minute, official Google data.
-            """),
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "dimensions": dims,
+            "row_count": len(normalized),
+            "rows": normalized,
+            "note": "Search Analytics returns top rows, not a guaranteed complete export; data is delayed and grouped by the requested dimensions.",
         }
         return json.dumps(result, indent=2)
+
+    @mcp.tool()
+    def seo_inspect_url(inspection_url: str, site_url: str, language_code: str = "en-US") -> str:
+        """Inspect a URL's indexed/indexable status through the official Search Console URL Inspection API."""
+        err = _validate_url(inspection_url) or _validate_gsc_site_url(site_url)
+        if err:
+            return err
+        token, token_error = _gsc_access_token()
+        if token_error:
+            return json.dumps(token_error, indent=2)
+        payload = {"inspectionUrl": inspection_url, "siteUrl": site_url, "languageCode": language_code or "en-US"}
+        data, api_error = _google_api_json("POST", "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", token or "", payload)
+        if api_error:
+            return json.dumps({"ok": False, "error": api_error, "inspection_url": inspection_url}, indent=2)
+        inspection = (data or {}).get("inspectionResult", {})
+        index_status = inspection.get("indexStatusResult", {}) if isinstance(inspection, dict) else {}
+        result: dict[str, Any] = {
+            "ok": True,
+            "inspection_url": inspection_url,
+            "site_url": site_url,
+            "verdict": index_status.get("verdict"),
+            "coverage_state": index_status.get("coverageState"),
+            "robots_txt_state": index_status.get("robotsTxtState"),
+            "indexing_state": index_status.get("indexingState"),
+            "last_crawl_time": index_status.get("lastCrawlTime"),
+            "page_fetch_state": index_status.get("pageFetchState"),
+            "google_canonical": index_status.get("googleCanonical"),
+            "user_canonical": index_status.get("userCanonical"),
+            "inspection_result": inspection,
+            "note": "This is the status of the version currently in Google's index; the API does not live-test indexability.",
+        }
+        return json.dumps(result, indent=2)
+
+    @mcp.tool()
+    def seo_list_sitemaps(site_url: str) -> str:
+        """List submitted sitemaps and their warnings/errors through the official Search Console API."""
+        err = _validate_gsc_site_url(site_url)
+        if err:
+            return err
+        token, token_error = _gsc_access_token()
+        if token_error:
+            return json.dumps(token_error, indent=2)
+        url = f"https://www.googleapis.com/webmasters/v3/sites/{_gsc_site_path(site_url)}/sitemaps"
+        data, api_error = _google_api_json("GET", url, token or "")
+        if api_error:
+            return json.dumps({"ok": False, "error": api_error, "site_url": site_url}, indent=2)
+        entries = (data or {}).get("sitemap", [])
+        if not isinstance(entries, list):
+            entries = []
+        result: dict[str, Any] = {
+            "ok": True,
+            "site_url": site_url,
+            "sitemap_count": len(entries),
+            "sitemaps": entries,
+            "note": "Use this for submitted-sitemap status/errors; full Page Indexing report groups are not exposed as one bulk API report.",
+        }
+        return json.dumps(result, indent=2)
+
+    @mcp.tool()
+    def seo_check_crux(url: str, form_factor: str = "PHONE") -> str:
+        """Check real-user Core Web Vitals through the Chrome UX Report API (requires AIZEE_CRUX_API_KEY)."""
+        err = _validate_url(url)
+        if err:
+            return err
+        factor = form_factor.upper()
+        if factor not in {"PHONE", "DESKTOP", "TABLET"}:
+            return json.dumps({"ok": False, "error": "form_factor must be PHONE, DESKTOP, or TABLET"}, indent=2)
+        key = os.environ.get("AIZEE_CRUX_API_KEY")
+        if not key:
+            return json.dumps({
+                "ok": False,
+                "error": "CrUX API key is not configured",
+                "instructions": "Create a Google Cloud API key enabled for Chrome UX Report API and set AIZEE_CRUX_API_KEY. The API is free within quota.",
+            }, indent=2)
+        endpoint = f"https://chromeuxreport.googleapis.com/v1/records:queryRecord?key={urllib.parse.quote(key, safe='')}"
+        payload = {"url": url, "formFactor": factor, "metrics": ["largest_contentful_paint", "interaction_to_next_paint", "cumulative_layout_shift", "first_contentful_paint", "experimental_time_to_first_byte"]}
+        data, api_error = _google_api_json("POST", endpoint, "", payload)
+        if api_error:
+            return json.dumps({"ok": False, "error": api_error, "url": url}, indent=2)
+        metrics = ((data or {}).get("record") or {}).get("metrics") or {}
+        extracted: dict[str, Any] = {}
+        for name, item in metrics.items():
+            if not isinstance(item, dict):
+                continue
+            percentiles = item.get("percentiles", {}) if isinstance(item.get("percentiles"), dict) else {}
+            extracted[name] = {"p75": percentiles.get("p75"), "histogram": item.get("histogram", [])}
+        return json.dumps({"ok": True, "url": url, "form_factor": factor, "metrics": extracted, "note": "CrUX is real-user field data over a rolling 28-day window; use PSI/Lighthouse for fresh lab regressions."}, indent=2)
 
     @mcp.tool()
     def seo_find_opportunities(gsc_data: str) -> str:

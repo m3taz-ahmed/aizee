@@ -235,7 +235,7 @@
         "whether llms",
         "وكيل ذكاء اصطناعي"
       ],
-      "sha256": "84599d3463c6a3e0762af105eb278f5e4d24fc277c99fa98060be041305d90d8"
+      "sha256": "6464e24c25f7aabfb35019ca5b05a27581aac81c577aa80ce68e5cd3f35d6145"
     },
     "ai-writing-detector": {
       "file": "ai-writing-detector/SKILL.md",
@@ -2447,13 +2447,13 @@
     },
     "flutter-architect": {
       "file": "flutter-architect/SKILL.md",
-      "description": "Principal Flutter Architect — full-stack design + develop. Dart 3.13, Flutter 3.47, Material 3, Riverpod/BLoC, go_router, 60 FPS, cross-platform (iOS/Android/web/desktop), CI/CD, testing. Do not use f",
+      "description": "Principal Flutter Architect — full-stack design + develop. Dart 3.14, Flutter 3.50, Material 3, Riverpod/BLoC, go_router, 60 FPS, cross-platform (iOS/Android/web/desktop), CI/CD, testing. Do not use f",
       "invoke": "auto",
       "triggers": [
         "flutter",
         "flutter architect"
       ],
-      "sha256": "c1e4de3396d28bb1a6d9f7e9e2af1e7f9a4373130647631ebafedf23573fab54"
+      "sha256": "a62e52d347a470e739395bb02c07280cb05dc50e71048639b5284e17e66aaf47"
     },
     "flutter-design": {
       "file": "flutter-design/SKILL.md",
@@ -2463,17 +2463,17 @@
         "flutter",
         "flutter design"
       ],
-      "sha256": "3da98c0648175ac6c568aafe8b3b9eba0ab62fe0e102fa9279a477ee689b1fba"
+      "sha256": "342c9df4bf1b185d57d53b7cd10ae84a8aa64456ad7627a8ddbb21d279ba851c"
     },
     "flutter-developer": {
       "file": "flutter-developer/SKILL.md",
-      "description": "Master Flutter Engineer — Dart 3.13, architecture (clean/feature-first), state (Riverpod/BLoC), networking, persistence, testing, CI/CD, performance, security, offline sync, platform channels.",
+      "description": "Master Flutter Engineer — Dart 3.14, architecture (clean/feature-first), state (Riverpod/BLoC), networking, persistence, testing, CI/CD, performance, security, offline sync, platform channels.",
       "invoke": "auto",
       "triggers": [
         "flutter",
         "flutter developer"
       ],
-      "sha256": "5ef3a3b5080f63306ba11a8b28daa31d9a5c072277f21b7688bd59f10ccb8dee"
+      "sha256": "8318af54e14e0338ed673fd3701d592bb475f2964704c49ecb46d2705780e1e5"
     },
     "free-tools": {
       "file": "free-tools/SKILL.md",
@@ -2806,12 +2806,25 @@
       "description": "Persistent, recoverable GSAP workflow for coding agents. Use when the user wants to animate a new page or section, or improve an existing page/component with GSAP. Route new/greenfield work to gsap-ne",
       "invoke": "auto",
       "triggers": [
+        "animate landing page",
+        "animate webpage",
+        "animation audit",
+        "animation refactor",
         "gsap",
         "gsap animated frontend",
+        "micro-interaction",
+        "microinteraction",
+        "page animation",
         "persistent",
-        "recoverable"
+        "recoverable",
+        "scroll animation",
+        "scroll trigger",
+        "scrolltrigger",
+        "website animation",
+        "أنيميشن",
+        "انيميشن"
       ],
-      "sha256": "0cdcdd67e9730d784bea81ebf58ad0bbfbaecac90b6a925e63b2e8b522b3319e"
+      "sha256": "8f00cd5f9841a7a1ae41b48de36f583995e92829949c4fd375f84d640f0ab5c0"
     },
     "image": {
       "file": "image/SKILL.md",
@@ -3603,10 +3616,23 @@
       "description": "Motion Design Auditor — animation quality from 3 designer perspectives with severity-ranked findings.",
       "invoke": "auto",
       "triggers": [
+        "animation",
+        "framer motion",
+        "lottie",
+        "micro-interaction",
+        "microinteraction",
         "motion",
-        "motion design"
+        "motion design",
+        "page transition",
+        "rive",
+        "scroll animation",
+        "ui animation",
+        "view transition",
+        "أنيميشن",
+        "انيميشن",
+        "حركة"
       ],
-      "sha256": "9480791f22e99ea010d04cec740f61694bc426d008efd03de5a81797db77e8b4"
+      "sha256": "58c0bea0868d9f79374c54d1d5603d0e2b2b92286cd96fc1b94283cce8f4d912"
     },
     "network-diagnostics": {
       "file": "network-diagnostics.md",
@@ -5777,7 +5803,7 @@
         "videos repeatably",
         "فيديو تسويقي"
       ],
-      "sha256": "e0bab16daf34cb82454681b28f367da75d4dc301bb0b09596d7cb5fccf732ebd"
+      "sha256": "25e08a5e03b5eeebfde37a92bab05d71f70ce614039894972ab65c53f8653a8e"
     },
     "video-produce": {
       "file": "video-produce/SKILL.md",

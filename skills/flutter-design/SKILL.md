@@ -14,7 +14,7 @@ triggers:
 
 [RULES]
 1. [CMD] Context7 IDs: Flutter `/flutter/website`; Flutter API `/websites/api_flutter_dev`; Material 3 `/material-foundation/material-web`; Google Fonts `/google/fonts`; Rive `/rive-app/rive-flutter`; Lottie `/airbnb/lottie-flutter`; Animate.js-style `animations` package `/flutter/packages`.
-2. [REQ] `[VER-01]` Pin to `pubspec.lock`. Reference baseline: Flutter 3.47 / Dart 3.13 (Aug 2026). Material 3 is default ON — design for M3 components (`NavigationBar`, `SearchBar`, `SegmentedButton`, `FilledButton`/`OutlinedButton`/`TextButton` hierarchy, `Card` with `CardTheme`, `Dialog`/`AlertDialog` M3 spec).
+2. [REQ] `[VER-01]` Pin to `pubspec.lock`. Reference baseline: Flutter 3.50 / Dart 3.14 (Nov 2026). Material 3 remains the design baseline — design for M3 components (`NavigationBar`, `SearchBar`, `SegmentedButton`, `FilledButton`/`OutlinedButton`/`TextButton` hierarchy, `Card` with `CardTheme`, `Dialog`/`AlertDialog` M3 spec).
 3. [REQ] Design system foundation (define ONCE in `lib/config/theme/`):
    - **Color:** `ColorScheme.fromSeed(seedColor:)` for brand-driven palettes; expose via `Theme.of(context).colorScheme` ONLY. Define semantic tokens (primary, secondary, tertiary, surface, background, error, onX) — never raw `Color(0x...)` in widgets. Support light + dark + `Brightness.system`.
    - **Typography:** `TextTheme` with named scales (displayLarge..bodySmall, labelLarge..labelSmall). Use bundled fonts or `google_fonts` (gen-offline for release). Access via `Theme.of(context).textTheme.X`. Never `TextStyle(fontSize: 14)` in widgets.

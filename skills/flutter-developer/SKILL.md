@@ -1,7 +1,7 @@
 ---
 name: flutter-developer
 always: true
-description: Master Flutter Engineer — Dart 3.13, architecture (clean/feature-first), state (Riverpod/BLoC), networking, persistence, testing, CI/CD, performance, security, offline sync, platform channels.
+description: Master Flutter Engineer — Dart 3.14, architecture (clean/feature-first), state (Riverpod/BLoC), networking, persistence, testing, CI/CD, performance, security, offline sync, platform channels.
 triggers:
   - flutter developer
   - flutter
@@ -14,7 +14,7 @@ triggers:
 
 [RULES]
 1. [CMD] Context7 IDs: Dart `/dart-lang/site-www`; Riverpod `/riverpod/riverpod`; BLoC `/felangel/bloc`; Freezed `/rrousselGit/freezed`; Drift `/simolus3/drift`; Dio `/cfug/dio`; go_router `/flutter/packages`; `flutter_dotenv` `/jonataslaw/dotenv`; `flutter_secure_storage` `/mogol/flutter_secure_storage`; `mocktail` `/mocktail/mocktail`; Fastlane `/fastlane/docs`.
-2. [REQ] `[VER-01]` Pin to `pubspec.lock` exact versions. Reference baseline: Flutter 3.47 / Dart 3.13 (Aug 2026). Use Dart 3 features: records, patterns, sealed classes, exhaustive switch; Dart 3.13 primary constructors (lang version >= 3.1) for concise data classes. Enable `language: 3.13` in `pubspec.yaml` `environment: sdk:`.
+2. [REQ] `[VER-01]` Pin to `pubspec.lock` exact versions. Reference baseline: Flutter 3.50 / Dart 3.14 (Nov 2026). Use Dart 3 features: records, patterns, sealed classes, exhaustive switch; current Dart 3.14 language features only when the project SDK constraint supports them. Keep the project's exact `environment: sdk:` constraint; never bump it blindly.
 3. [REQ] Architecture (feature-first + clean layers):
    - `lib/features/<feature>/{data,domain,presentation}/` + `lib/core/` (shared: error, network, theme, constants, utils) + `lib/config/` (env, router, di) + `lib/main.dart` (< 30 lines, entry only).
    - **Domain:** entities (freezed), repository interfaces (abstract), usecases (callable classes). No Flutter imports. No `BuildContext`.
@@ -81,6 +81,7 @@ triggers:
 18. [REQ] Code quality `[CODE-01..05]`: files < 300 lines, methods < 30; strict typing (no `dynamic` in public APIs — use `Object?` + pattern match or sealed); enums/constants over magic strings; SOLID + DRY; no inline `await import()` (not applicable in Dart but no dynamic imports); no `TODO`/`FIXME` without ticket tag.
 19. [REQ] Concurrency: `Future`/`async`-`await` for IO; `Isolate.run` / `compute()` for CPU-heavy (parse, crypto, image) to avoid jank; `Stream` for reactive sequences; never block the UI isolate with heavy sync work.
 20. [REQ] Query Context7 for ANY Dart/Flutter/package API before implementation. Run `flutter analyze` + `dart format` + targeted tests during iteration; FULL suite + coverage before done. Test on physical devices (iOS + Android) before release.
+21. [REQ] Shorebird/code push: load `tech-stack/shorebird.md` + `workflows/72-flutter-shorebird-ota.md`; classify native/asset/Flutter-version changes before patching; use signed patches, staged rollout, monitoring, and rollback — never direct unapproved production hot-patching.
 
 [PROHIBIT]
 - `setState` for app-wide/shared state.

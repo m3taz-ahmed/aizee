@@ -122,7 +122,7 @@ Google explicitly says:
 - **Don't chunk content for AI** — write for people, organize with normal headings and paragraphs
 - **Don't write separate content for AI** — that risks "scaled content abuse" spam policy
 - **Helpful, reliable, people-first content** wins — same E-E-A-T standards as regular Search
-- **No AI-specific Search Console reporting** — use standard SEO metrics
+- **Core Search quality still governs generative visibility** — use standard SEO metrics first, then inspect Search Console's generative-AI/platform reporting where the property is eligible. Availability and dimensions vary by property and date.
 
 **Other AI engines (ChatGPT, Claude, Perplexity, Copilot) behave differently:**
 - They actively reward extractable structure — passages, FAQs, comparison tables, definition blocks
@@ -457,7 +457,7 @@ AI answers are **non-deterministic** — one run is an anecdote, not a measureme
 
 ### Search Console expectations
 
-Google's guide is explicit: **there is no AI-specific Search Console reporting**. AI Overviews and AI Mode use core Search ranking, so the standard Search Console reports (Performance, Coverage, Core Web Vitals) are still what you measure with for Google. The third-party tools above are the only way to see cross-platform AI citation behavior.
+Google's optimization guidance still makes core Search quality the foundation, but Search Console measurement has evolved: eligible properties can expose generative-AI/platform dimensions and reports in addition to the standard Performance, Page Indexing, and Core Web Vitals surfaces. Treat availability, date ranges, and dimension combinations as property-specific API facts — verify them instead of assuming every property has the same report. Google data still cannot show cross-platform citation behavior in ChatGPT, Claude, Perplexity, or Copilot, so keep the third-party/manual prompt portfolio for that layer.
 
 ---
 

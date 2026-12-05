@@ -6,15 +6,15 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="حالة CI"></a>
     <img src="https://img.shields.io/badge/%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-6.19.2-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="الإصدار 6.19.2">
-    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-8652%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="8652 اختبار ناجح">
+    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-8675%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="8675 اختبار ناجح">
     <img src="https://img.shields.io/badge/%D8%AA%D8%BA%D8%B7%D9%8A%D8%A9-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="تغطية 100%">
     <img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B1%D8%AE%D8%B5%D8%A9-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="الرخصة: MIT">
   </p>
   <p>
     <img src="https://img.shields.io/badge/%D8%B4%D8%AE%D8%B5%D9%8A%D8%A7%D8%AA-29-EC4899?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="29 شخصية">
     <img src="https://img.shields.io/badge/%D9%85%D9%87%D8%A7%D8%B1%D8%A7%D8%AA-370-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="370 مهارة">
-    <img src="https://img.shields.io/badge/%D8%B3%D9%8A%D8%B1_%D8%A7%D9%84%D8%B9%D9%85%D9%84-72-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="72 سير عمل">
-    <img src="https://img.shields.io/badge/%D9%85%D8%B1%D8%A7%D8%AC%D8%B9_%D8%AA%D9%82%D9%86%D9%8A%D8%A9-287-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="287 مرجع تقنية">
+    <img src="https://img.shields.io/badge/%D8%B3%D9%8A%D8%B1_%D8%A7%D9%84%D8%B9%D9%85%D9%84-74-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="74 سير عمل">
+    <img src="https://img.shields.io/badge/%D9%85%D8%B1%D8%A7%D8%AC%D8%B9_%D8%AA%D9%82%D9%86%D9%8A%D8%A9-290-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="290 مرجع تقنية">
   </p>
   <p>
     <a href="https://www.producthunt.com/products/aizee?embed=true&utm_source=badge-featured&utm_medium=badge&utm_source=badge-aizee" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1328676&theme=light" alt="aizee - The policy layer that governs what AI coding agents may do | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
@@ -65,6 +65,18 @@ $ aizee doctor --json | jq .verdict
 | حواجز حماية موجودة لكن خارج المسار | **v6: الإنفاذ مربوط بـ `Kernel.act()` وكل استدعاء MCP** |
 
 ---
+
+## الجديد في v6.20.0 — ترقية التسويق والحركة وفلاتر وسير العمل
+
+هذا الإصدار يقفل أكبر الفجوات التي ظهرت في جرد شامل لمكتبة المهارات:
+
+- **قياس Google الحي** — أدوات SEO في MCP أصبحت تنفذ APIs الرسمية بدل الاكتفاء بتعليمات الإعداد: Search Analytics عبر seo_get_gsc_data، وفحص URL عبر seo_inspect_url، وحالة sitemaps عبر seo_list_sitemaps، وبيانات CrUX الحقيقية لـ Core Web Vitals عبر seo_check_crux. بيانات الاعتماد تبقى في متغيرات البيئة/الملفات ولا تُسجل في logs.
+- **تسويق وSEO/AEO في حلقة مغلقة** — سير العمل 73-marketing-seo-aeo-launch-monitor.md يربط الإطلاق والتحقق والفهرسة والقياس والمراقبة والتحسين لأي موقع.
+- **Flutter 3.50 وShorebird** — المرجع الأساسي أصبح Flutter 3.50.0/Dart 3.14 مع إرشاد ترحيل material_ui وcupertino_ui؛ وسير العمل 72-flutter-shorebird-ota.md يضيف بروتوكول patchability وتوقيع وrollout تدريجي وrollback محكم.
+- **إرشاد أنيميشن حديث** — Motion for React باسم الحزمة motion واستيراد motion/react، وGSAP 3.15.x، وView Transitions، وCSS scroll-driven animations، وانضباط reduced-motion، وإصدارات Rive، مع triggers عربية/إنجليزية أوسع.
+- **وضع إنتاج AI-video** — توثيق AI Video Factory v0.7.8 كنظام إنتاج خارجي متخصص مع بقاء approvals والميزانية والأدلة والهوية والامتثال تحت حوكمة aiZee.
+- **اتساق نظام التصميم** — تجميع التوصيات أصبح يحافظ على توافق style وpalette وtypography وlanding system بدل خلط اتجاهات غير متسقة.
+- **جرد شامل للمكتبة** — دراسات durable توثق 396 ملف مهارة و87 ملف workflow/reference، بما في ذلك تغطية triggers وانحراف executable/advisory ومؤشرات القدم وbacklog العلاج.
 
 ## الجديد في v6.19.0 — حضانة Laravel Rust
 

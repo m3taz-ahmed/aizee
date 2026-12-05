@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import urllib.error
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -15,6 +17,8 @@ from aizee_mcp.tools.seo_tools import (  # pyright: ignore[reportMissingImports]
     _count_syllables,
     _cwv_status,
     _flesch_reading_ease,
+    _google_api_json,
+    _gsc_access_token,
     _is_private_ip,
     _issue,
     _normalize_url,
@@ -1047,3 +1051,245 @@ class TestSeoAuditSiteLinkFiltering:
         fn = _get_tool("seo_audit_site")
         result = json.loads(fn(start_url="https://example.com", max_pages=5))
         assert result["ok"] is True
+
+
+class TestGoogleOfficialApis:
+    def test_gsc_missing_credentials_returns_setup_instructions(self, monkeypatch):
+        monkeypatch.delenv("AIZEE_GSC_CREDENTIALS", raising=False)
+        monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+        fn = _get_tool("seo_get_gsc_data")
+        result = json.loads(fn(site_url="https://example.com/"))
+        assert result["ok"] is False
+        assert "AIZEE_GSC_CREDENTIALS" in result["instructions"]
+
+    def test_gsc_accepts_domain_property(self, monkeypatch):
+        monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", "missing.json")
+        fn = _get_tool("seo_get_gsc_data")
+        result = json.loads(fn(site_url="sc-domain:example.com"))
+        assert result["ok"] is False
+        assert "Invalid URL" not in result["error"]
+
+    def test_gsc_rejects_unknown_dimension(self):
+        fn = _get_tool("seo_get_gsc_data")
+        result = json.loads(fn(site_url="https://example.com/", dimensions="query,unknown"))
+        assert result["ok"] is False
+        assert "Unsupported GSC dimensions" in result["error"]
+
+    @patch("aizee_mcp.tools.seo_tools._google_api_json")
+    @patch("aizee_mcp.tools.seo_tools._gsc_access_token", return_value=("token", None))
+    def test_gsc_search_analytics_success_normalizes_dimensions(self, _token, mock_api):
+        mock_api.return_value = ({"rows": [{"keys": ["seo tools", "https://example.com/a"], "clicks": 4, "impressions": 50, "ctr": 0.08, "position": 9.2}]}, None)
+        fn = _get_tool("seo_get_gsc_data")
+        result = json.loads(fn(site_url="https://example.com/", dimensions="query,page"))
+        assert result["ok"] is True
+        assert result["rows"][0]["query"] == "seo tools"
+        assert result["rows"][0]["page"] == "https://example.com/a"
+        payload = mock_api.call_args.args[3]
+        assert payload["dimensions"] == ["query", "page"]
+
+    @patch("aizee_mcp.tools.seo_tools._google_api_json")
+    @patch("aizee_mcp.tools.seo_tools._gsc_access_token", return_value=("token", None))
+    def test_url_inspection_extracts_index_status(self, _token, mock_api):
+        mock_api.return_value = ({"inspectionResult": {"indexStatusResult": {"verdict": "PASS", "coverageState": "Indexed", "lastCrawlTime": "2026-12-01T00:00:00Z"}}}, None)
+        fn = _get_tool("seo_inspect_url")
+        result = json.loads(fn(inspection_url="https://example.com/a", site_url="https://example.com/"))
+        assert result["ok"] is True
+        assert result["verdict"] == "PASS"
+        assert result["coverage_state"] == "Indexed"
+        assert "does not live-test" in result["note"]
+
+    @patch("aizee_mcp.tools.seo_tools._google_api_json")
+    @patch("aizee_mcp.tools.seo_tools._gsc_access_token", return_value=("token", None))
+    def test_sitemap_list_success(self, _token, mock_api):
+        mock_api.return_value = ({"sitemap": [{"path": "https://example.com/sitemap.xml", "errors": "0"}]}, None)
+        fn = _get_tool("seo_list_sitemaps")
+        result = json.loads(fn(site_url="https://example.com/"))
+        assert result["ok"] is True
+        assert result["sitemap_count"] == 1
+
+    def test_crux_requires_key(self, monkeypatch):
+        monkeypatch.delenv("AIZEE_CRUX_API_KEY", raising=False)
+        fn = _get_tool("seo_check_crux")
+        result = json.loads(fn(url="https://example.com/"))
+        assert result["ok"] is False
+        assert "AIZEE_CRUX_API_KEY" in result["instructions"]
+
+    @patch("aizee_mcp.tools.seo_tools._google_api_json")
+    def test_crux_extracts_p75_metrics(self, mock_api, monkeypatch):
+        monkeypatch.setenv("AIZEE_CRUX_API_KEY", "key")
+        mock_api.return_value = ({"record": {"metrics": {"largest_contentful_paint": {"percentiles": {"p75": 2100}, "histogram": []}}}}, None)
+        fn = _get_tool("seo_check_crux")
+        result = json.loads(fn(url="https://example.com/"))
+        assert result["ok"] is True
+        assert result["metrics"]["largest_contentful_paint"]["p75"] == 2100
+
+
+class TestGoogleAuthAndTransport:
+    @staticmethod
+    def _write_service_account(tmp_path, private_key_pem: str) -> str:
+        path = tmp_path / "service-account.json"
+        path.write_text(json.dumps({
+            "client_email": "seo@example.iam.gserviceaccount.com",
+            "private_key": private_key_pem,
+            "token_uri": "https://oauth2.googleapis.com/token",
+        }), encoding="utf-8")
+        return str(path)
+
+    @staticmethod
+    def _rsa_key_pem() -> str:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        return key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ).decode("utf-8")
+
+    @staticmethod
+    def _response(payload: dict[str, Any]) -> MagicMock:
+        resp = MagicMock()
+        resp.__enter__ = MagicMock(return_value=resp)
+        resp.__exit__ = MagicMock(return_value=False)
+        resp.read.return_value = json.dumps(payload).encode("utf-8")
+        return resp
+
+    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    def test_gsc_service_account_token_success(self, mock_urlopen, tmp_path, monkeypatch):
+        monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", self._write_service_account(tmp_path, self._rsa_key_pem()))
+        mock_urlopen.return_value = self._response({"access_token": "google-token"})
+        token, error = _gsc_access_token()
+        assert token == "google-token"
+        assert error is None
+
+    def test_gsc_invalid_credential_file(self, tmp_path, monkeypatch):
+        path = tmp_path / "bad.json"
+        path.write_text("not-json", encoding="utf-8")
+        monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", str(path))
+        token, error = _gsc_access_token()
+        assert token is None
+        assert error is not None and "Invalid Google service-account" in error["error"]
+
+    def test_gsc_non_rsa_key_rejected(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", self._write_service_account(tmp_path, "not a pem"))
+        token, error = _gsc_access_token()
+        assert token is None
+        assert error is not None and "Could not sign" in error["error"]
+
+    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    def test_gsc_token_exchange_failure(self, mock_urlopen, tmp_path, monkeypatch):
+        monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", self._write_service_account(tmp_path, self._rsa_key_pem()))
+        mock_urlopen.side_effect = urllib.error.URLError("network down")
+        token, error = _gsc_access_token()
+        assert token is None
+        assert error is not None and "token exchange failed" in error["error"]
+
+    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    def test_google_api_success_with_bearer(self, mock_urlopen):
+        mock_urlopen.return_value = self._response({"rows": []})
+        data, error = _google_api_json("POST", "https://example.test/api", "token", {"x": 1})
+        assert data == {"rows": []}
+        assert error is None
+        request = mock_urlopen.call_args.args[0]
+        assert request.headers["Authorization"] == "Bearer token"
+
+    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    def test_google_api_http_error_includes_body(self, mock_urlopen):
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            "https://example.test/api", 403, "Forbidden", {}, io.BytesIO(b'{"error":"denied"}')
+        )
+        data, error = _google_api_json("GET", "https://example.test/api", "")
+        assert data is None
+        assert error is not None and "HTTP 403" in error and "denied" in error
+
+    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    def test_google_api_network_error(self, mock_urlopen):
+        mock_urlopen.side_effect = TimeoutError("timed out")
+        data, error = _google_api_json("GET", "https://example.test/api", "")
+        assert data is None
+        assert error is not None and "request failed" in error
+
+    def test_gsc_valid_non_rsa_key_rejected(self, tmp_path, monkeypatch):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        key = ec.generate_private_key(ec.SECP256R1())
+        pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode("utf-8")
+        monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", self._write_service_account(tmp_path, pem))
+        token, error = _gsc_access_token()
+        assert token is None
+        assert error is not None and "Could not sign" in error["error"]
+
+    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    def test_gsc_token_response_without_access_token(self, mock_urlopen, tmp_path, monkeypatch):
+        monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", self._write_service_account(tmp_path, self._rsa_key_pem()))
+        mock_urlopen.return_value = self._response({"expires_in": 3600})
+        token, error = _gsc_access_token()
+        assert token is None
+        assert error is not None and "token exchange failed" in error["error"]
+
+    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    def test_google_api_http_error_body_read_failure(self, mock_urlopen):
+        err = urllib.error.HTTPError("https://example.test/api", 500, "Server", {}, io.BytesIO(b"x"))
+        err.read = MagicMock(side_effect=OSError("broken error body"))
+        mock_urlopen.side_effect = err
+        data, error = _google_api_json("GET", "https://example.test/api", "")
+        assert data is None
+        assert error is not None and "HTTP 500" in error
+
+
+class TestGoogleToolFailureBranches:
+    @staticmethod
+    def _token_error():
+        return None, {"ok": False, "error": "no token"}
+
+    @patch("aizee_mcp.tools.seo_tools._google_api_json", return_value=(None, "google boom"))
+    @patch("aizee_mcp.tools.seo_tools._gsc_access_token", return_value=("token", None))
+    def test_google_api_errors_propagate(self, _token, _api, monkeypatch):
+        monkeypatch.setenv("AIZEE_CRUX_API_KEY", "key")
+        calls = [
+            ("seo_get_gsc_data", {"site_url": "https://example.com/"}),
+            ("seo_inspect_url", {"inspection_url": "https://example.com/a", "site_url": "https://example.com/"}),
+            ("seo_list_sitemaps", {"site_url": "https://example.com/"}),
+            ("seo_check_crux", {"url": "https://example.com/"}),
+        ]
+        for name, kwargs in calls:
+            result = json.loads(_get_tool(name)(**kwargs))
+            assert result["ok"] is False
+            assert result["error"] == "google boom"
+
+    @patch("aizee_mcp.tools.seo_tools._gsc_access_token", return_value=(None, {"ok": False, "error": "no token"}))
+    def test_token_errors_propagate_for_inspect_and_sitemaps(self, _token):
+        for name, kwargs in [
+            ("seo_inspect_url", {"inspection_url": "https://example.com/a", "site_url": "https://example.com/"}),
+            ("seo_list_sitemaps", {"site_url": "https://example.com/"}),
+        ]:
+            result = json.loads(_get_tool(name)(**kwargs))
+            assert result["ok"] is False
+            assert result["error"] == "no token"
+
+    def test_invalid_inputs_and_crux_factor(self):
+        assert json.loads(_get_tool("seo_inspect_url")(inspection_url="bad", site_url="https://example.com/"))["ok"] is False
+        assert json.loads(_get_tool("seo_list_sitemaps")(site_url="bad"))["ok"] is False
+        assert json.loads(_get_tool("seo_check_crux")(url="bad"))["ok"] is False
+        result = json.loads(_get_tool("seo_check_crux")(url="https://example.com/", form_factor="WATCH"))
+        assert result["ok"] is False
+        assert "form_factor" in result["error"]
+
+    @patch("aizee_mcp.tools.seo_tools._google_api_json")
+    @patch("aizee_mcp.tools.seo_tools._gsc_access_token", return_value=("token", None))
+    def test_malformed_google_payloads_are_safe(self, _token, mock_api, monkeypatch):
+        mock_api.return_value = ({"rows": "not-a-list"}, None)
+        result = json.loads(_get_tool("seo_get_gsc_data")(site_url="https://example.com/"))
+        assert result["row_count"] == 0
+        mock_api.return_value = ({"rows": [{"keys": "not-a-list", "clicks": 1}]}, None)
+        result = json.loads(_get_tool("seo_get_gsc_data")(site_url="https://example.com/"))
+        assert result["rows"][0]["clicks"] == 1
+        mock_api.return_value = ({"sitemap": "not-a-list"}, None)
+        result = json.loads(_get_tool("seo_list_sitemaps")(site_url="https://example.com/"))
+        assert result["sitemap_count"] == 0
+        monkeypatch.setenv("AIZEE_CRUX_API_KEY", "key")
+        mock_api.return_value = ({"record": {"metrics": {"largest_contentful_paint": "bad"}}}, None)
+        result = json.loads(_get_tool("seo_check_crux")(url="https://example.com/"))
+        assert result["metrics"] == {}

@@ -1,14 +1,16 @@
-# Flutter 3.47 / Dart 3.13 — Tech Stack Rules
+# Flutter 3.50 / Dart 3.14 — Tech Stack Rules
 
-> **Version:** Flutter 3.47.0 (stable, 11 Aug 2026) + Dart 3.13 (12 Aug 2026).
+> **Version:** Flutter 3.50.0 (stable, 11 Nov 2026) + Dart 3.14. For release-specific migration detail load `tech-stack/flutter-3-50.md`.
 > **Load rule `[VER-01]`:** Read `pubspec.lock` -> grep `flutter:` SDK version + `dart:` version -> load `tech-stack/flutter-<major>.md` (this file for 3.x). If lockfile absent, use `pubspec.yaml` `environment: sdk:` constraints. NEVER assume version.
 > **Skills:** `flutter-architect` (full-stack) -> `flutter-design` + `flutter-developer`. Persona: MOBILE + UX.
 > **Context7 IDs:** Flutter `/flutter/website`; API `/websites/api_flutter_dev`; Packages `/flutter/packages`; Dart `/dart-lang/site-www`; Riverpod `/riverpod/riverpod`; BLoC `/felangel/bloc`; Freezed `/rrousselGit/freezed`; Drift `/simolus3/drift`; Dio `/cfug/dio`; go_router via `/flutter/packages`.
 
 ## SDK & Language
 
-- **Flutter 3.47** (CalVer, ~3 releases/year: Feb/May/Aug/Nov). Stable channel only for production.
-- **Dart 3.13** — primary constructors (lang version >= 3.1), records, patterns, sealed classes, exhaustive switch. Set `environment: sdk: '>=3.13.0 <4.0.0'` in `pubspec.yaml`.
+- **Flutter 3.50** (CalVer). Stable channel only for production.
+- **Dart 3.14** — records, patterns, sealed classes, exhaustive switch, and current Dart 3.x language features. Set `environment: sdk: '>=3.14.0 <4.0.0'` in new `pubspec.yaml` projects only after compatibility analysis.
+- **Flutter 3.50 breaking-change surface:** migrate Material/Cupertino imports to standalone `package:material_ui/material_ui.dart` and `package:cupertino_ui/cupertino_ui.dart`; review Android engine flags/Intent verification, web `SafeArea`, text rendering, and RTL `WidgetSpan` behavior before upgrading.
+- **Web deployment:** use `--web-content-hash` for content-hashed assets where appropriate; optionally enforce modern interop with `--no-deprecated-js-interop` in CI.
 - **Impeller** is the default renderer on iOS (since 3.10) and Android (since 3.16). Verify via `flutter doctor` + platform config. Impeller removes most shader-compile jank; no manual SkSL warmup needed.
 - **Material 3** is default ON since Flutter 3.16. `useMaterial3: true` is implicit — do NOT set `false` without justification.
 
@@ -46,7 +48,7 @@ integration_test/        # device/emulator E2E
 
 - `freezed` + `json_serializable` for all domain/data models. `@freezed` + `@JsonSerializable` + `fromJson` + `copyWith`.
 - Dart 3 `sealed` + pattern matching for exhaustive state: `switch (state) { case Loading(): ...; case Data(:final data): ...; case Error(:final failure): ... }`.
-- Dart 3.13 primary constructors for concise immutable data classes.
+- Use current Dart 3.14 features deliberately after checking the project's exact SDK constraint; do not require a brand-new feature in code that must support older Dart 3.x versions.
 - `const` constructors everywhere possible.
 
 ## Routing
@@ -112,6 +114,7 @@ integration_test/        # device/emulator E2E
 - Android: `flutter build appbundle` (AAB) + Play App Signing + `fastlane supply`; target latest Play API.
 - iOS: `flutter build ipa` + App Store Connect API key + `fastlane pilot` (TestFlight) / `deliver`.
 - Release: `--obfuscate --split-debug-info=build/symbols` (keep symbols; upload to Sentry/Crashlytics).
+- Shorebird OTA: use only through `tech-stack/shorebird.md` + `workflows/72-flutter-shorebird-ota.md`; separate release, patch, rollout, and rollback permissions.
 - Pin action SHAs `[GIT-05]`; OIDC keyless; SBOM + Cosign.
 
 ## Security `[SEC-01..10]`

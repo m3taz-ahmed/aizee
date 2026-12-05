@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+- **Live Google measurement and indexing evidence** — MCP SEO tools now execute official Google APIs: service-account OAuth2 for Search Console Search Analytics (`seo_get_gsc_data`), URL Inspection (`seo_inspect_url`), sitemap status (`seo_list_sitemaps`), and CrUX real-user Core Web Vitals (`seo_check_crux`). Responses preserve important caveats: Search Analytics returns top rows rather than a guaranteed complete export, URL Inspection reports indexed-version state rather than a live indexing test, and the restricted Google Indexing API is not presented as a general indexing mechanism.
+- **Closed-loop marketing/SEO/AEO operations** — added `workflows/73-marketing-seo-aeo-launch-monitor.md` and refreshed SEO/AEO guidance so any site can move through launch baseline → technical/schema/AEO validation → indexing evidence → measurement → monitoring → iteration.
+- **Flutter 3.50/Dart 3.14 + Shorebird** — added `tech-stack/flutter-3-50.md`, updated Flutter architect/design/developer baselines and migration guidance for standalone `material_ui`/`cupertino_ui`, and added `tech-stack/shorebird.md` plus `workflows/72-flutter-shorebird-ota.md` with patchability, signing, staged-rollout, telemetry, and rollback controls.
+- **Modern design/motion upgrade** — updated motion guidance for Motion for React (`motion`, `motion/react`, `motion/react-client`), GSAP 3.15.x, Baseline same-document View Transitions, Baseline CSS scroll-driven animations, compositor-first performance, Rive versioning, and broader English/Arabic animation triggers in `motion-design` and `gsap-animated-frontend`.
+- **AI-video production governance** — documented AI Video Factory v0.7.8 as an external specialized production system in `tech-stack/ai-video-factory.md` and linked it from the video skill with approval gates, evidence packets, provider routing, budget controls, and runtime-boundary discipline.
+- **Design-system coherence fix** — `runtime/design_db.py` recommendation aggregation now keeps product/reasoning style direction coherent across style/palette/typography/landing-system selection, with regression tests.
+- **Skill/workflow library audits** — added durable studies for the 396-file skill inventory and all 87 workflow/reference files, covering missing metadata, unindexed/oversized skills, advisory-vs-executable workflow drift, target-state references, freshness markers, and prioritized remediation backlog.
+- **Repository integrity updates** — fixed workflow 28 numbering drift, expanded trigger-routing cases, regenerated skill index/lock, synchronized README counts, and preserved 100% branch coverage with new Google API and design-database tests.
+
 ## [6.19.2] - 2026-12-03 (mirror harness lint fix)
 
 - **deployment-mirror lint fix** — excluded gitignored local/regenerable trees (`_bmad`, `_bmad-output`, `build`, `dist`, egg-info) from Ruff so the read-only deployment mirror passes the same harness even without `.git` metadata.

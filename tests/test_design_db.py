@@ -103,6 +103,16 @@ def test_design_system_sections(db: DesignDB) -> None:
     assert "### Spacing" in res.markdown
 
 
+def test_design_system_style_follows_product_recommendation(db: DesignDB) -> None:
+    res = db.design_system("premium ecommerce luxury fashion storefront")
+    product = res.sections["product"]
+    style = res.sections["style"]
+    assert product is not None and style is not None
+    recommended = product.get("Primary Style Recommendation", "").split("+")[0].strip().lower()
+    if recommended:
+        assert recommended in style.get("Style Category", "").lower()
+
+
 def test_design_system_dial_validation(db: DesignDB) -> None:
     with pytest.raises(DesignDBError):
         db.design_system("x", variance=11)

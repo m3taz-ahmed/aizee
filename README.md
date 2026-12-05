@@ -7,15 +7,15 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="CI status"></a>
     <img src="https://img.shields.io/badge/Version-6.19.2-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.19.2">
-    <img src="https://img.shields.io/badge/Tests-8652%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 8652 passed">
+    <img src="https://img.shields.io/badge/Tests-8675%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 8675 passed">
     <img src="https://img.shields.io/badge/Coverage-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="Coverage 100%">
     <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="License: MIT">
   </p>
   <p>
     <img src="https://img.shields.io/badge/Personas-29-EC4899?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="29 Personas">
     <img src="https://img.shields.io/badge/Skills-370-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="370 Skills">
-    <img src="https://img.shields.io/badge/Workflows-72-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="72 Workflows">
-    <img src="https://img.shields.io/badge/Tech--Stack-287-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="287 Tech-Stack refs">
+    <img src="https://img.shields.io/badge/Workflows-74-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="74 Workflows">
+    <img src="https://img.shields.io/badge/Tech--Stack-290-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="290 Tech-Stack refs">
   </p>
   <p>
     <a href="https://www.producthunt.com/products/aizee?embed=true&utm_source=badge-featured&utm_medium=badge&utm_source=badge-aizee" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1328676&theme=light" alt="aizee - The policy layer that governs what AI coding agents may do | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
@@ -66,6 +66,18 @@ A **zero-compromise, version-controlled operating system** that sits between you
 | Guardrails that exist but aren't on the path | **v6: enforcement wired into `Kernel.act()` + every MCP call** |
 
 ---
+
+## What's New in v6.20.0 — Marketing, Motion, Flutter & Workflow Upgrade
+
+This release closes the biggest capability gaps found in a full skill-library audit:
+
+- **Live Google measurement** — MCP SEO tools can now execute official Google APIs instead of only printing setup advice: Search Analytics (seo_get_gsc_data), URL Inspection (seo_inspect_url), sitemap status (seo_list_sitemaps), and CrUX real-user Core Web Vitals (seo_check_crux). Credentials stay in environment variables/files and are never logged.
+- **Closed-loop marketing/SEO/AEO** — workflow 73-marketing-seo-aeo-launch-monitor.md connects launch validation, indexing, measurement, monitoring, and iteration for any site.
+- **Flutter 3.50 + Shorebird** — baseline references move to Flutter 3.50.0/Dart 3.14 with material_ui/cupertino_ui migration guidance; workflow 72-flutter-shorebird-ota.md adds a governed patchability/signing/staged-rollout/rollback protocol.
+- **Modern animation guidance** — Motion for React (motion, motion/react), GSAP 3.15.x, Baseline View Transitions, CSS scroll-driven animations, reduced-motion discipline, Rive versioning, and broader EN/AR animation triggers.
+- **AI-video production posture** — AI Video Factory v0.7.8 is documented as an external specialized production system with aiZee-owned approvals, budget, evidence, brand, and compliance controls.
+- **Design-system coherence** — recommendation aggregation now keeps style, palette, typography, and landing-system picks consistent instead of mixing incompatible trends.
+- **Whole-library audits** — durable studies cover the 396-file skill inventory and all 87 workflow/reference files, including trigger coverage, executable/advisory drift, freshness markers, and prioritized remediation backlog.
 
 ## What's New in v6.19.0 — Laravel Rust Incubation
 
@@ -459,9 +471,9 @@ one command that fixes it.
 ├── _bmad/                   # BMAD runtime (config/scripts — gitignored)
 ├── .agents/skills           # Junction distribution for agent harnesses
 ├── deps.yaml                # External dependency manifest (check/install)
-├── workflows/               # 72 trigger-based execution protocols
+├── workflows/               # 74 trigger-based execution protocols
 ├── rules/                   # Compressed behavioral rules
-├── tech-stack/              # 287 version-locked stack references
+├── tech-stack/              # 290 version-locked stack references
 ├── dashboard/               # Web dashboard (Python stdlib HTTP)
 ├── scripts/                 # Installers, validators, MCP wrappers
 ├── install.ps1 / install.sh # Idempotent OS installer
