@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [6.20.0] - 2026-12-05 (marketing SEO motion Flutter workflow upgrade)
 
 - **Live Google measurement and indexing evidence** — MCP SEO tools now execute official Google APIs: service-account OAuth2 for Search Console Search Analytics (`seo_get_gsc_data`), URL Inspection (`seo_inspect_url`), sitemap status (`seo_list_sitemaps`), and CrUX real-user Core Web Vitals (`seo_check_crux`). Responses preserve important caveats: Search Analytics returns top rows rather than a guaranteed complete export, URL Inspection reports indexed-version state rather than a live indexing test, and the restricted Google Indexing API is not presented as a general indexing mechanism.
 - **Closed-loop marketing/SEO/AEO operations** — added `workflows/73-marketing-seo-aeo-launch-monitor.md` and refreshed SEO/AEO guidance so any site can move through launch baseline → technical/schema/AEO validation → indexing evidence → measurement → monitoring → iteration.
