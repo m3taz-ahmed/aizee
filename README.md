@@ -7,7 +7,7 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="CI status"></a>
     <img src="https://img.shields.io/badge/Version-6.19.2-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.19.2">
-    <img src="https://img.shields.io/badge/Tests-8675%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 8675 passed">
+    <img src="https://img.shields.io/badge/Tests-8676%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 8676 passed">
     <img src="https://img.shields.io/badge/Coverage-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="Coverage 100%">
     <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="License: MIT">
   </p>
@@ -78,6 +78,7 @@ This release closes the biggest capability gaps found in a full skill-library au
 - **AI-video production posture** — AI Video Factory v0.7.8 is documented as an external specialized production system with aiZee-owned approvals, budget, evidence, brand, and compliance controls.
 - **Design-system coherence** — recommendation aggregation now keeps style, palette, typography, and landing-system picks consistent instead of mixing incompatible trends.
 - **Whole-library audits** — durable studies cover the 396-file skill inventory and all 87 workflow/reference files, including trigger coverage, executable/advisory drift, freshness markers, and prioritized remediation backlog.
+- **Workflow execution honesty** — the runner no longer reports empty success for advisory markdown workflows, and scripts/validate-workflows.py now guards numbering, triggers, titles, references, and executable/advisory structure in CI.
 
 ## What's New in v6.19.0 — Laravel Rust Incubation
 

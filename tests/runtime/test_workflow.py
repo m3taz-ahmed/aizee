@@ -58,6 +58,22 @@ def test_workflow_not_found(tmp_path: Path) -> None:
     assert "not found" in result["error"]
 
 
+def test_advisory_workflow_does_not_report_empty_success(tmp_path: Path) -> None:
+    """Workflows outside the executable runner format fail honestly instead of returning zero-step success."""
+    wf_dir = tmp_path / "workflows"
+    wf_dir.mkdir(parents=True, exist_ok=True)
+    (wf_dir / "advisory.md").write_text(
+        "# Advisory workflow\n\n1. **Read the spec.** This markdown is guidance, not runner syntax.\n",
+        encoding="utf-8",
+    )
+    runner = WorkflowRunner(tmp_path, os_root=tmp_path)
+    result = runner.run("advisory", {}, act=None)
+    assert result["ok"] is False
+    assert result["steps"] == []
+    assert "no executable" in result["error"]
+    assert runner.get_run("advisory") is None
+
+
 # ---------------------------------------------------------------------------
 # Persona detection in run() - lines 85-90
 # ---------------------------------------------------------------------------

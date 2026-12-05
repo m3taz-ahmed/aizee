@@ -9,6 +9,7 @@
 - **AI-video production governance** — documented AI Video Factory v0.7.8 as an external specialized production system in `tech-stack/ai-video-factory.md` and linked it from the video skill with approval gates, evidence packets, provider routing, budget controls, and runtime-boundary discipline.
 - **Design-system coherence fix** — `runtime/design_db.py` recommendation aggregation now keeps product/reasoning style direction coherent across style/palette/typography/landing-system selection, with regression tests.
 - **Skill/workflow library audits** — added durable studies for the 396-file skill inventory and all 87 workflow/reference files, covering missing metadata, unindexed/oversized skills, advisory-vs-executable workflow drift, target-state references, freshness markers, and prioritized remediation backlog.
+- **Workflow execution honesty and validation** — WorkflowRunner now refuses zero-step empty-success executions for advisory markdown workflows; explicit engine/reference modes were added where needed, and scripts/validate-workflows.py is wired into validate/release CI to guard numbering, trigger metadata, title consistency, references, and executable/advisory structure.
 - **Repository integrity updates** — fixed workflow 28 numbering drift, expanded trigger-routing cases, regenerated skill index/lock, synchronized README counts, and preserved 100% branch coverage with new Google API and design-database tests.
 
 ## [6.19.2] - 2026-12-03 (mirror harness lint fix)

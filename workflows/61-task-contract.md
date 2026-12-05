@@ -1,6 +1,7 @@
 [WORKFLOW] 61-task-contract
 [OBJ] Forced task decomposition with per-task verification and a final review gate — the aiZee "Task Contract". State lives in `<project>/.task/` (EXE-PERSIST-01); engine is `runtime/task_contract/`.
 [TRIGGER] task contract, split into tasks, decompose work, task plan, forced decomposition, قسم الشغل, تاسكات, خطة عمل, راجع كل تاسك
+[MODE] engine-driven
 [RULES]
 
 ## 0. When this applies

@@ -100,7 +100,7 @@ These are not automatic defects, but files above ~150 lines should be treated as
 
 ## Remaining backlog
 
-1. Implement execution-mode metadata + validator + runner semantics.
-2. Audit target-state references in workflows 30/31/34/56/58 and either implement minimal real modules or rewrite the workflows to use current modules/commands.
+1. Audit target-state references in workflows 30/31/34/56/58 and either implement minimal real modules or rewrite the workflows to use current modules/commands.
+2. Extend execution-mode metadata beyond the initial bracket-workflow cases so every advisory/frontmatter/markdown workflow has an explicit machine-readable mode.
 3. Add behavior-level evals for key workflow routing beyond trigger matching.
 4. Re-run this audit monthly or after any workflow-numbering/catalog change.

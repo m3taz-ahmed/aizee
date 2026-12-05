@@ -1,6 +1,7 @@
 [WORKFLOW] testing-tiers
 [OBJ] Per-stack fast/full/vibe test commands — quick reference for ANY project under aiZee.
 [TRIGGER] testing-tiers
+[MODE] reference
 [RULES]
 ## Four-Tier Testing Protocol
 

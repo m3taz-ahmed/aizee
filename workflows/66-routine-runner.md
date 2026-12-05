@@ -2,6 +2,7 @@
 [OBJ] Invoke a named recurring routine: resolve it from the user's message, load its private dossier, run its protocol, write state + artifact back before replying. This is how standing personal tasks (job alerts, store freebies, watchlists) survive across sessions.
 [TRIGGER] routine, روتين, تابع, المتابعة, follow up, check for new, كمّل, daily check, فرص جديدة, شغل, وظايف
 [PERSONA] ARCH, PRODUCT
+[MODE] engine-driven
 [RULES]
 
 ## 0. When this applies

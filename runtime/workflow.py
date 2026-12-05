@@ -89,8 +89,18 @@ class WorkflowRunner(BaseRepository):
         wf = self.get(workflow_id)
         if not wf:
             return {"ok": False, "error": f"Workflow {workflow_id} not found"}
-        run_id = self._start_run(workflow_id, context)
         steps = self._parse_steps(wf)
+        if not steps:
+            return {
+                "ok": False,
+                "workflow": workflow_id,
+                "error": (
+                    f"Workflow {workflow_id} has no executable [REQ]/[CMD]/[PROHIBIT] steps; "
+                    "load it as advisory documentation instead of running it"
+                ),
+                "steps": [],
+            }
+        run_id = self._start_run(workflow_id, context)
         results = []
         for i, step in enumerate(steps):
             result = self._execute_step(step, context, act=act)

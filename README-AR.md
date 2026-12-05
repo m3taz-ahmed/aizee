@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="حالة CI"></a>
     <img src="https://img.shields.io/badge/%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-6.19.2-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="الإصدار 6.19.2">
-    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-8675%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="8675 اختبار ناجح">
+    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-8676%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="8676 اختبار ناجح">
     <img src="https://img.shields.io/badge/%D8%AA%D8%BA%D8%B7%D9%8A%D8%A9-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="تغطية 100%">
     <img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B1%D8%AE%D8%B5%D8%A9-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="الرخصة: MIT">
   </p>
@@ -77,6 +77,7 @@ $ aizee doctor --json | jq .verdict
 - **وضع إنتاج AI-video** — توثيق AI Video Factory v0.7.8 كنظام إنتاج خارجي متخصص مع بقاء approvals والميزانية والأدلة والهوية والامتثال تحت حوكمة aiZee.
 - **اتساق نظام التصميم** — تجميع التوصيات أصبح يحافظ على توافق style وpalette وtypography وlanding system بدل خلط اتجاهات غير متسقة.
 - **جرد شامل للمكتبة** — دراسات durable توثق 396 ملف مهارة و87 ملف workflow/reference، بما في ذلك تغطية triggers وانحراف executable/advisory ومؤشرات القدم وbacklog العلاج.
+- **صدق تنفيذ workflows** — الـ runner لم يعد يبلغ نجاحًا فارغًا لملفات markdown الاستشارية، وscripts/validate-workflows.py أصبح يحمي الترقيم وtriggers والعناوين والمراجع وبنية executable/advisory داخل CI.
 
 ## الجديد في v6.19.0 — حضانة Laravel Rust
 
