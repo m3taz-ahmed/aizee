@@ -12,6 +12,12 @@ triggers:
   - page transition
   - view transition
   - scroll animation
+  - بارالاكس
+  - تمرير
+  - سكرول
+  - smooth scrolling
+  - scrollytelling
+  - parallax
   - framer motion
   - rive
   - lottie

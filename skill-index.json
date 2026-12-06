@@ -3624,15 +3624,21 @@
         "motion",
         "motion design",
         "page transition",
+        "parallax",
         "rive",
         "scroll animation",
+        "scrollytelling",
+        "smooth scrolling",
         "ui animation",
         "view transition",
         "أنيميشن",
         "انيميشن",
-        "حركة"
+        "بارالاكس",
+        "تمرير",
+        "حركة",
+        "سكرول"
       ],
-      "sha256": "58c0bea0868d9f79374c54d1d5603d0e2b2b92286cd96fc1b94283cce8f4d912"
+      "sha256": "89ed66cc0c365fbdecb81f76f8316c52687ce37e12088ad106eb5b15690d9718"
     },
     "network-diagnostics": {
       "file": "network-diagnostics.md",
