@@ -50,6 +50,19 @@ def test_run_command_success(tmp_path: Path) -> None:
     assert "hello" in output
 
 
+def test_run_command_decodes_subprocess_output_as_utf8(tmp_path: Path) -> None:
+    """CI output must not depend on the Windows ANSI code page."""
+    import subprocess
+    from unittest.mock import patch
+
+    completed = subprocess.CompletedProcess(["cmd"], 0, stdout="ok", stderr="")
+    with patch("runtime.ci.subprocess.run", return_value=completed) as run:
+        code, output = run_command(["cmd"], tmp_path)
+    assert code == 0 and output == "ok"
+    assert run.call_args.kwargs["encoding"] == "utf-8"
+    assert run.call_args.kwargs["errors"] == "replace"
+
+
 def test_ci_pipeline_failure_returns_nonzero(tmp_path: Path) -> None:
     """Cover line 48: a failing check sets all_ok=False and returns 1."""
     import runtime.ci as ci

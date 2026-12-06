@@ -2106,6 +2106,99 @@ def cmd_hookify(args: argparse.Namespace) -> int:
     return 2 if any(v.action == "block" for v in verdicts) else 0
 
 
+def _evidence_input(raw: str) -> tuple[str, Path]:
+    if "=" not in raw:
+        raise CLIInputError("--input must use role=path")
+    role, path = raw.split("=", 1)
+    if not role.strip() or not path.strip():
+        raise CLIInputError("--input must use non-empty role=path")
+    return role.strip(), Path(path.strip())
+
+
+def _project_file(args: argparse.Namespace, raw: str) -> Path:
+    path = Path(raw)
+    return path if path.is_absolute() else _project_root(args) / path
+
+
+def cmd_evidence(args: argparse.Namespace) -> int:
+    """aizee evidence — governed text evidence packs with hash verification."""
+    from runtime.evidence_pack import EvidenceInput, build_pack, verify_pack
+
+    governed_root = _project_root(args).expanduser().resolve()
+    if args.evidence_action == "build":
+        inputs = [EvidenceInput(role, path) for role, path in map(_evidence_input, args.input)]
+        pack = build_pack(
+            governed_root,
+            args.task,
+            inputs,
+            Path(args.out),
+            leak_patterns=args.leak_pattern,
+            max_files=args.max_files,
+            max_bytes=args.max_bytes,
+            allow_outside=args.allow_outside,
+        )
+        if args.json:
+            print(json.dumps(pack.to_dict(), indent=2, ensure_ascii=False))
+        else:
+            console.print(
+                f"[green]built[/green] {pack.root} — {len(pack.files)} files, "
+                f"{pack.total_bytes} bytes"
+            )
+        return 0
+    report = verify_pack(_project_file(args, args.pack))
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
+    else:
+        color = "green" if report.ok else "red"
+        console.print(f"[{color}]{'ok' if report.ok else 'failed'}[/{color}] {report.root}")
+        for label, rows in (("missing", report.missing), ("changed", report.changed), ("extra", report.extra)):
+            for row in rows:
+                console.print(f"  [red]{label}[/red] {row}")
+    return 0 if report.ok else 1
+
+
+def cmd_experience(args: argparse.Namespace) -> int:
+    """aizee experience — evidence-bound improvement lessons + NO_ENTRY tombstones."""
+    from runtime.experience_ledger import ExperienceLedger, make_entry
+
+    ledger = ExperienceLedger(_root(args) / "state" / "experience-ledger.jsonl")
+    if args.experience_action == "record":
+        entry = make_entry(
+            domain=args.domain,
+            status=args.status,
+            cue=args.cue,
+            lesson=args.lesson,
+            evidence=args.evidence,
+            confidence=args.confidence,
+            edits=args.edit,
+            evidence_refs=args.evidence_ref,
+            reason=args.reason,
+            run_id=args.run_id,
+        )
+        ledger.append(entry)
+        if args.json:
+            print(json.dumps(entry.to_dict(), indent=2, ensure_ascii=False))
+        else:
+            console.print(f"[green]recorded[/green] {entry.id} [{entry.status}] {entry.domain}")
+        return 0
+    if args.experience_action == "export":
+        count = ledger.export(_project_file(args, args.out), domain=args.domain)
+        console.print(f"[green]exported[/green] {count} entries -> {args.out}")
+        return 0
+    rows = ledger.entries(domain=args.domain)
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+    elif not rows:
+        console.print("[dim]no experience entries[/dim]")
+    else:
+        for row in rows:
+            status = row.get("status", "")
+            color = "red" if status == "no_entry" else "green" if status == "adopted" else "yellow"
+            label = row.get("reason") or row.get("cue", "")
+            console.print(f"[{color}]{status}[/{color}] {row.get('id', '')} {label}")
+    return 0
+
+
 def _cmd_skill_media_fetch(args: argparse.Namespace) -> int:
     """aizee skill media-fetch — on-demand media-light packs from releases."""
     from runtime.skill_media import fetch_many, status_report
@@ -3830,6 +3923,42 @@ def main(argv: list[str] | None = None) -> int:
     p_profile_explain.add_argument("--harness", default="generic")
     p_profile_explain.add_argument("--json", action="store_true", help="Machine-readable output")
 
+    p_evidence = sub.add_parser("evidence", help="Governed evidence packs: build + verify hash-manifested context")
+    sp_evidence = p_evidence.add_subparsers(dest="evidence_action", required=True)
+    p_ev_build = sp_evidence.add_parser("build", help="Build a governed text evidence pack")
+    p_ev_build.add_argument("--task", required=True, help="Trusted task/mission text")
+    p_ev_build.add_argument("--input", action="append", required=True, help="role=path; roles: source/reference/trajectory/deliverable/decision/library")
+    p_ev_build.add_argument("--out", required=True, help="Empty output directory inside the governed root")
+    p_ev_build.add_argument("--leak-pattern", action="append", default=[], help="Extra forbidden-content regex; repeatable")
+    p_ev_build.add_argument("--max-files", type=int, default=64)
+    p_ev_build.add_argument("--max-bytes", type=int, default=1_000_000)
+    p_ev_build.add_argument("--allow-outside", action="store_true", help="Allow input files outside the governed root")
+    p_ev_build.add_argument("--json", action="store_true")
+    p_ev_verify = sp_evidence.add_parser("verify", help="Verify manifest paths, sizes, hashes, and extras")
+    p_ev_verify.add_argument("pack", help="Evidence pack directory")
+    p_ev_verify.add_argument("--json", action="store_true")
+
+    p_experience = sub.add_parser("experience", help="Evidence-bound harness-improvement lessons and NO_ENTRY tombstones")
+    sp_experience = p_experience.add_subparsers(dest="experience_action", required=True)
+    p_exp_record = sp_experience.add_parser("record", help="Append a validated experience entry")
+    p_exp_record.add_argument("--domain", required=True)
+    p_exp_record.add_argument("--status", required=True, choices=["candidate", "adopted", "rejected", "no_entry"])
+    p_exp_record.add_argument("--cue", default="")
+    p_exp_record.add_argument("--lesson", default="")
+    p_exp_record.add_argument("--evidence", default="")
+    p_exp_record.add_argument("--confidence", default="medium", choices=["low", "medium", "high"])
+    p_exp_record.add_argument("--edit", action="append", default=[], help="Harness/skill edit made; repeatable")
+    p_exp_record.add_argument("--evidence-ref", action="append", default=[], help="Evidence pack/path/reference; repeatable")
+    p_exp_record.add_argument("--reason", default="", help="Required for no_entry")
+    p_exp_record.add_argument("--run-id", default="")
+    p_exp_record.add_argument("--json", action="store_true")
+    p_exp_list = sp_experience.add_parser("list", help="List experience entries")
+    p_exp_list.add_argument("--domain", default="")
+    p_exp_list.add_argument("--json", action="store_true")
+    p_exp_export = sp_experience.add_parser("export", help="Export EXPERIENCE.md-style markdown")
+    p_exp_export.add_argument("--out", required=True)
+    p_exp_export.add_argument("--domain", default="")
+
     p_hookify = sub.add_parser("hookify", help="Hookify rules: md-frontmatter guardrails evaluated at hook time")
     sp_hookify = p_hookify.add_subparsers(dest="hookify_action", required=True)
     p_hookify_list = sp_hookify.add_parser("list", help="List loaded rules from .aizee/hookify + .claude + ~/.aizee/hookify")
@@ -4230,6 +4359,8 @@ def main(argv: list[str] | None = None) -> int:
         "inventory": cmd_inventory,
         "profile": cmd_profile,
         "hookify": cmd_hookify,
+        "evidence": cmd_evidence,
+        "experience": cmd_experience,
         "plugin": cmd_plugin,
         "config": cmd_config,
         "models": cmd_models,

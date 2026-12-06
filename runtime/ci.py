@@ -18,6 +18,8 @@ def run_command(cmd: list[str], cwd: Path, timeout: int = DEFAULT_TIMEOUT) -> tu
             cwd=str(cwd),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
             timeout=timeout,
         )

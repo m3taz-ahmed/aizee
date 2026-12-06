@@ -116,6 +116,8 @@ Every built-in capability below is installed and verified. Prefer the matching c
 | `aizee eval` | Behavioral skill-scenario checks after changing skills/workflows |
 | `aizee skill link --pack <dir>` | Packaging skills for other agent harnesses (claude/codex/cursor/opencode) |
 | `aizee skill index [--out <file>]` | Regenerating `skill-index.json` — sha256-locked discovery index for harnesses |
+| `aizee evidence build\|verify` | Governed text evidence packs with leak rejection, hash manifests, and untrusted-data boundaries |
+| `aizee experience record\|list\|export` | Evidence-bound harness-improvement lessons and honest `NO_ENTRY` tombstones |
 | `aizee budget quote\|approve\|charge\|report` | Paid-action spend governance — quote → single-use approve → charge → report (MONEY-01) |
 | `aizee spec derive-checklist <id>` | Deriving a verification checklist from spec requirement rows |
 | `aizee find <q>` / `aizee goal <obj>` | Discovering the right skill/workflow for a task |
@@ -219,7 +221,7 @@ aiZee follows a layered design:
 
 - **Managers** — `runtime/managers/` (PolicyManager, WorkflowManager, AgentManager, ChatManager).
 
-- **Runtime Modules** — 169 governance modules in `runtime/`.
+- **Runtime Modules** — 171 governance modules in `runtime/`.
 
 - **MCP Server** — `aizee_mcp/` exposes 57 tools via FastMCP (marketing tool modules gated via `disabledToolModules`).
 
@@ -270,19 +272,19 @@ aiZee follows a layered design:
 aizee/                         # Sovereign root (AIZEE_ROOT)
 ├── aizee_cli.py               # CLI entry point
 ├── config.py                  # Root discovery + version
-├── runtime/                   # Kernel + 169 governance modules
+├── runtime/                   # Kernel + 171 governance modules
 │   ├── kernel.py              # Facade
 │   ├── managers/              # Policy/Workflow/Agent/Chat managers
 │   ├── storage_backend.py     # StorageBackend protocol + factory
 │   ├── service_catalog.py     # ServiceDescriptor + multi-index catalog
 │   ├── schemas.py             # Pydantic + exceptions + pagination
-│   └── ...                    # 169 governance modules
+│   └── ...                    # 171 governance modules
 ├── aizee_mcp/                 # MCP server (57 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
 ├── skills/                    # 370 persona + lord skills
-├── workflows/                 # 74 trigger-based execution protocols
+├── workflows/                 # 75 trigger-based execution protocols
 ├── rules/                     # Compressed behavioral rules
-├── tech-stack/                # 290 version-locked stack references
+├── tech-stack/                # 291 version-locked stack references
 │   └── spec-driven-templates/ # SDD templates (spec/plan/tasks/constitution/checklist)
 └── eval/                      # Agent benchmark harness
 

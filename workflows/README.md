@@ -4,7 +4,7 @@ Each file here activates when the AI detects a specific task type. Counts and th
 
 ## Numbered Workflows (Trigger-Based)
 
-This directory contains **88** `.md` files: **74** numbered trigger-based workflows (`00`-`73`) plus standards protocols and reference files.
+This directory contains **89** `.md` files: **75** numbered trigger-based workflows (`00`-`74`) plus standards protocols and reference files.
 
 | Trigger / Task Type | Workflow File | When to Use |
 |---|---|---|
@@ -82,6 +82,7 @@ This directory contains **88** `.md` files: **74** numbered trigger-based workfl
 | laravel rust adoption | `71-laravel-rust-adoption.md` | Use this before recommending Laravel Rust for a real project. The goal is evidence, not e... |
 | shorebird | `72-flutter-shorebird-ota.md` | Governed Flutter OTA release/patch protocol using Shorebird — patchability gate, signing,... |
 | launch website marketing | `73-marketing-seo-aeo-launch-monitor.md` | Closed-loop digital marketing + SEO + AEO operating protocol for any site — launch baseli... |
+| harness improvement | `74-contrastive-harness-review.md` | Governed protocol for improving agent harnesses/skills from contrastive execution evidenc... |
 
 ## Standards & Reference Files
 
