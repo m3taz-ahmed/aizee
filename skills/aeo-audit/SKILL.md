@@ -1,5 +1,7 @@
 ---
 name: aeo-audit
+vendored_from: wespreadjam/openaeo
+license: MIT
 description: AEO/GEO audit — measure how a brand shows up in AI answers (ChatGPT, Claude, Gemini, Perplexity, Copilot). Builds buyer-question prompt sets, collects answers, scores mentions vs citations vs recommendations, finds what AI gets wrong, and ranks fixes. Use when asked about AI search visibility, "why does AI recommend competitors", GEO, or AEO.
 triggers:
   - aeo
