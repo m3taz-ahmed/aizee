@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+import config
 from aizee_cli import ci_failure_output, main
 from memory.store import MemoryStore
 from runtime.kernel import Kernel
@@ -19,6 +20,11 @@ from runtime.kernel import Kernel
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _isolated_project_root(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "discover_project_root", lambda: tmp_path)
 
 
 def _tmp_root(with_vector: bool = False) -> Path:

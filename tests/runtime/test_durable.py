@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import tempfile
-from pathlib import Path
 
 import pytest
 
@@ -18,9 +16,8 @@ from runtime.durable import (
 
 
 @pytest.fixture()
-def state_dir():
-    with tempfile.TemporaryDirectory() as d:
-        yield Path(d)
+def state_dir(tmp_path):
+    return tmp_path
 
 
 @pytest.fixture()
