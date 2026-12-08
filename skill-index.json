@@ -1,6 +1,6 @@
 {
   "kind": "skill",
-  "count": 370,
+  "count": 371,
   "skills": {
     "ab-testing": {
       "file": "ab-testing/SKILL.md",
@@ -2207,7 +2207,7 @@
         "tracked changes",
         "word document"
       ],
-      "sha256": "63cc424180e9344d562d9d34be325825b1ec37e242d5cde77843488ea9f695fb"
+      "sha256": "76ba6d6580a159659c29fb6ab732f27a7873cdfe8d8a31c5be4fbc706d09c37f"
     },
     "durable-execution-lord": {
       "file": "durable-execution-lord/SKILL.md",
@@ -3731,6 +3731,32 @@
       ],
       "sha256": "571bc9cc6d507f4cb3df62ebfb9591b8ed6c9cb1273cf14a0d3ca2f8297def26"
     },
+    "office-docs-pro": {
+      "file": "office-docs-pro/SKILL.md",
+      "description": "Deep mastery for programmatic production of professional Microsoft Word .docx and Excel .xlsx documents — strict OOXML element ordering (ECMA-376), Arabic RTL official documents (bidi/rtl/complex-scri",
+      "invoke": "auto",
+      "triggers": [
+        "arabic word document",
+        "bidi rtl szcs",
+        "complex script font",
+        "docx to pdf word com",
+        "excel rtl arabic",
+        "office docs pro",
+        "official letter arabic",
+        "ooxml element order",
+        "rtl docx",
+        "w:ppr order",
+        "اكسل عربي",
+        "تاتويل",
+        "خطاب رسمي",
+        "كشيدة",
+        "مذكرة رسمية",
+        "مستند وورد عربي",
+        "مستندات رسمية",
+        "وورد عربي"
+      ],
+      "sha256": "817807662676d2f6da59df53dfa9dd8733d68460d8284e1c03a853a760cb177c"
+    },
     "onboarding": {
       "file": "onboarding/SKILL.md",
       "description": "When the user wants better onboarding and activation, or asks why new users don't stick or what the first session should do: first-run experience, aha moments, checklists, empty states, time to value.",
@@ -4075,7 +4101,7 @@
         "pdf",
         "split pdf"
       ],
-      "sha256": "b93706c1056f657642e2b395e618cbdf722410c302bbf2ac0b6868c46a587393"
+      "sha256": "21d62f0143ae377e32364c4e47d1f5229e1ea813f69f7a9bdca6de984c55b3eb"
     },
     "performance-engineer": {
       "file": "performance-engineer.md",
@@ -5985,7 +6011,7 @@
         "workbook",
         "xlsx"
       ],
-      "sha256": "19ddaeb95aae7bc0692572a712f582a394594c41807de848ad747f334ed5cb93"
+      "sha256": "94e1b4add40b54714cf72a5ced08f37fe54041009aa45a3315534aad31ef510a"
     }
   }
 }

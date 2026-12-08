@@ -25,3 +25,4 @@ tech_stack:
 8. [CMD] Validate: reopen the output, assert sheet names, spot-check a formula cell (cell.value startswith "="), and confirm row counts match input data.
 9. [CMD] For large data (>50k rows) use pandas/openpyxl write_only mode or consider .csv delivery instead — memory grows fast otherwise.
 10. [PROHIBIT] Never write numbers as text, never destroy an existing workbook's formulas by rewriting cells with computed values, never overwrite the source file without explicit authorization.
+11. [CMD] For Arabic/RTL sheets, print-ready output (fitToPage trap), Arabic-Indic digit formats — load skill `office-docs-pro` (references/openpyxl-pro.md).

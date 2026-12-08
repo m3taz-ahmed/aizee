@@ -36,7 +36,7 @@ aizee/                         # Sovereign root (discovered via AIZEE_ROOT)
 │   └── tools/                 # Tool modules by responsibility
 ├── memory/                    # SQLite + FTS5 + vector memory
 ├── eval/                      # Agent benchmark & eval harness
-├── skills/                    # 370 persona + lord skills
+├── skills/                    # 371 persona + lord skills
 ├── workflows/                 # 75 trigger-based execution protocols
 ├── rules/                     # Compressed behavioral rules
 ├── tech-stack/                # Version-locked stack references

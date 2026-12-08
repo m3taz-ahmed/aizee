@@ -26,3 +26,4 @@ tech_stack:
 8. [CMD] Validate output: reopen produced PDFs with pypdf, confirm page count and that text extracts from page 0; a zero-page or unopenable file is a failed deliverable.
 9. [CMD] For visual verification render page 1 to PNG via PyMuPDF (page.get_pixmap) and inspect it.
 10. [PROHIBIT] Never claim extraction succeeded on a scanned page without OCR, never modify the input file in place unless explicitly authorized.
+11. [CMD] For DOCX-to-PDF conversion decisions (Word COM vs docx2pdf vs LibreOffice headless, cleanup discipline, fidelity) — load skill `office-docs-pro` (references/docx-to-pdf.md).

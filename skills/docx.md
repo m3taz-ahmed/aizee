@@ -26,3 +26,4 @@ tech_stack:
 8. [CMD] Prefer create → save → reopen → validate in one operation; iterate on the same output file afterward.
 9. [CMD] When editing an existing document, write a NEW output file unless the user explicitly authorized in-place replacement.
 10. [PROHIBIT] Never deliver a .docx that fails to reopen, never type a TOC manually, never use python-docx APIs for tracked changes.
+11. [CMD] For Arabic/RTL official documents, strict OOXML element-order bugs, or Word-repair corruption — load skill `office-docs-pro` (references/ has exact ECMA-376 sequences, complex-script rules, PDF conversion recipes).
