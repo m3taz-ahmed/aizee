@@ -106,7 +106,7 @@ Every built-in capability below is installed and verified. Prefer the matching c
 
 | Command | Use when |
 |---------|----------|
-| `aizee plan validate\|run\|resume <file>` | Multi-step tool orchestration, fan-outs, approval gates — author inert JSON plans, never executable code (see `skills/inert-plan-runner.md`) |
+| `aizee plan validate\|run\|resume\|compile <file>` | Multi-step tool orchestration, fan-outs, approval gates — author inert JSON plans, never executable code (see `skills/inert-plan-runner.md`); `compile` turns an action-trace JSON into a replayable plan (ECR) |
 | `aizee skill lock-check` / `lock-update` | After installing/updating skills, and before trusting the skill library (see `skills/skill-lock-integrity.md`) |
 | `aizee mcp freeze <srv> [--check]` | After MCP config changes and before trusting an MCP server (see `skills/mcp-surface-integrity.md`) |
 | `aizee check-docs` | After editing markdown docs — validates `[[file#symbol]]` refs (see `skills/docs-drift-check.md`) |
@@ -117,7 +117,10 @@ Every built-in capability below is installed and verified. Prefer the matching c
 | `aizee skill link --pack <dir>` | Packaging skills for other agent harnesses (claude/codex/cursor/opencode) |
 | `aizee skill index [--out <file>]` | Regenerating `skill-index.json` — sha256-locked discovery index for harnesses |
 | `aizee evidence build\|verify` | Governed text evidence packs with leak rejection, hash manifests, and untrusted-data boundaries |
-| `aizee experience record\|list\|export` | Evidence-bound harness-improvement lessons and honest `NO_ENTRY` tombstones |
+| `aizee experience record\|list\|export\|retract\|select\|render` | Evidence-bound harness-improvement lessons and honest `NO_ENTRY` tombstones; `retract` withdraws reversed evidence, `select`/`render` produce scoped-ranked injection-safe lesson blocks |
+| `aizee shield status\|on\|off\|scan` | Semantic-jailbreak (JB-*) detection toggle + ad-hoc scan — also a Dashboard → Settings → Injection Defense toggle |
+| `aizee trust list\|add\|remove\|check\|enforce` | Trusted-folder registry — project-local AGENTS.md/skills load only from trusted roots when `enforce on` (see `runtime/trusted_folders.py`) |
+| `aizee meter tick\|show\|reset` | Per-turn context/cost/elapsed meter line (FreeHand-style model self-awareness) |
 | `aizee budget quote\|approve\|charge\|report` | Paid-action spend governance — quote → single-use approve → charge → report (MONEY-01) |
 | `aizee spec derive-checklist <id>` | Deriving a verification checklist from spec requirement rows |
 | `aizee find <q>` / `aizee goal <obj>` | Discovering the right skill/workflow for a task |
@@ -221,7 +224,7 @@ aiZee follows a layered design:
 
 - **Managers** — `runtime/managers/` (PolicyManager, WorkflowManager, AgentManager, ChatManager).
 
-- **Runtime Modules** — 171 governance modules in `runtime/`.
+- **Runtime Modules** — 176 governance modules in `runtime/`.
 
 - **MCP Server** — `aizee_mcp/` exposes 57 tools via FastMCP (marketing tool modules gated via `disabledToolModules`).
 
@@ -272,16 +275,16 @@ aiZee follows a layered design:
 aizee/                         # Sovereign root (AIZEE_ROOT)
 ├── aizee_cli.py               # CLI entry point
 ├── config.py                  # Root discovery + version
-├── runtime/                   # Kernel + 171 governance modules
+├── runtime/                   # Kernel + 176 governance modules
 │   ├── kernel.py              # Facade
 │   ├── managers/              # Policy/Workflow/Agent/Chat managers
 │   ├── storage_backend.py     # StorageBackend protocol + factory
 │   ├── service_catalog.py     # ServiceDescriptor + multi-index catalog
 │   ├── schemas.py             # Pydantic + exceptions + pagination
-│   └── ...                    # 171 governance modules
+│   └── ...                    # 176 governance modules
 ├── aizee_mcp/                 # MCP server (57 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
-├── skills/                    # 371 persona + lord skills
+├── skills/                    # 372 persona + lord skills
 ├── workflows/                 # 75 trigger-based execution protocols
 ├── rules/                     # Compressed behavioral rules
 ├── tech-stack/                # 291 version-locked stack references

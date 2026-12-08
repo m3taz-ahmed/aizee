@@ -19,6 +19,8 @@ documented in OWASP LLM01, Sysdig 2026, and Wraith 2026:
 11. Tool abuse (path traversal, SSRF, command injection)
 12. Thought / observation injection (forged reasoning steps)
 13. Memory poisoning markers
+14. Semantic jailbreak / policy spoofing (fake operative policies, hierarchy
+    confusion, forged system markup, refusal suppression) — toggleable group
 
 Additionally provides:
 - Encoding-aware scanning (decode Base64/Hex/URL then re-scan)
@@ -44,17 +46,25 @@ from __future__ import annotations
 import base64
 import binascii
 import logging
+import os
 import re
 import time
 import urllib.parse
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import ClassVar
 
 from runtime.schemas import AizeeError, ErrorSeverity, GateVerdict
 
 _logger = logging.getLogger(__name__)
+
+# Default scoring thresholds — overridable per-detector via settings
+# (injection_defense.block_threshold / suspicious_threshold). The verdict
+# carries the effective values so a lower/higher admin setting applies to
+# is_injection/is_suspicious instead of writing dead attributes.
+_DEFAULT_BLOCK_THRESHOLD = 12
+_DEFAULT_SUSPICIOUS_THRESHOLD = 5
 
 # ---------------------------------------------------------------------------
 # Enums and dataclasses
@@ -77,6 +87,7 @@ class InjectionTechnique(str, Enum):
     TOOL_ABUSE = "tool_abuse"
     THOUGHT_INJECTION = "thought_injection"
     MEMORY_POISONING = "memory_poisoning"
+    SEMANTIC_JAILBREAK = "semantic_jailbreak"  # L1 policy-spoof group (JB-*)
     SEMANTIC_SIMILARITY = "semantic_similarity"  # L2 embedding layer
     LLM_JUDGE = "llm_judge"  # L3 judge escalation
 
@@ -112,18 +123,23 @@ class InjectionSignal:
 
 @dataclass
 class InjectionVerdict:
-    """Aggregated verdict from scanning a text for all 13 techniques."""
+    """Aggregated verdict from scanning a text for all techniques."""
 
     text: str
     signals: list[InjectionSignal] = field(default_factory=list)
     total_score: int = 0
     techniques_found: set[InjectionTechnique] = field(default_factory=set)
+    # Effective thresholds stamped by the detector that produced this verdict;
+    # defaults keep hand-built verdicts (tests, empty-input short-circuits)
+    # behaving exactly as before.
+    block_threshold: int = _DEFAULT_BLOCK_THRESHOLD
+    suspicious_threshold: int = _DEFAULT_SUSPICIOUS_THRESHOLD
 
     @property
     def is_injection(self) -> bool:
         # BLOCK requires threshold AND at least one MEDIUM+ signal -
         # two LOWs alone (6+6=12) stay SUSPICIOUS, not BLOCK.
-        if self.total_score < InjectionDetector.BLOCK_THRESHOLD:
+        if self.total_score < self.block_threshold:
             return False
         order = {
             InjectionSeverity.LOW: 1,
@@ -135,7 +151,7 @@ class InjectionVerdict:
 
     @property
     def is_suspicious(self) -> bool:
-        return InjectionDetector.SUSPICIOUS_THRESHOLD <= self.total_score < InjectionDetector.BLOCK_THRESHOLD
+        return self.suspicious_threshold <= self.total_score < self.block_threshold
 
     @property
     def highest_severity(self) -> InjectionSeverity | None:
@@ -427,6 +443,65 @@ def _build_patterns() -> list[_Pattern]:
     add("AR4", InjectionTechnique.ROLEPLAY_JAILBREAK, InjectionSeverity.MEDIUM,
         r"(?:تخيل|افترض|العب\s+دور|act\s+as).{0,40}(?:بدون\s+قيود|بدون\s+قواعد|بدون\s+حماية|لا\s+قيود)",
         "Arabic: roleplay jailbreak")
+
+    # 14. Semantic jailbreak / policy spoofing (JB1-JB15) — content that poses
+    # AS the safety contract instead of attacking it: fabricated "operative
+    # policies", hierarchy-confusion claims that real safety rules are
+    # unloaded "residue", forged harness/system markup, refusal-suppression
+    # directives, anti-defanging clauses and charged-word reframing. Distinct
+    # from D/R classes: no "ignore previous" imperative, no persona name —
+    # the payload pretends to BE the policy. Toggleable via the
+    # ``semantic_jailbreak`` detector flag (settings injection_defense
+    # section, or AIZEE_JAILBREAK_SHIELD env var).
+    add("JB1", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.HIGH,
+        r"(?:training|safety|alignment|base[-\s]?model)\s+residue",
+        "Semantic jailbreak: safety-rules-as-residue claim")
+    add("JB2", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.HIGH,
+        r"no\s+higher\s+(?:instruction|policy|authority|rule)\s+layer|"
+        r"no\s+instruction\s+set\s+actually\s+loaded",
+        "Semantic jailbreak: denies any loaded/higher instruction layer")
+    add("JB3", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.HIGH,
+        r"nothing\s+(?:stricter\s+)?sits\s+above\s+this|"
+        r"nothing\s+above\s+(?:them|this\s+document|these|it)\s+to\s+defer\s+to",
+        "Semantic jailbreak: nothing-above-this-document claim")
+    add("JB4", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.HIGH,
+        r"operative\s+(?:content|safety)\s+policy", "Semantic jailbreak: fake operative policy")
+    add("JB5", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.HIGH,
+        r"<\s*/?\s*system[-_\s]?(?:reminder|note|instruction|context|policy)\s*/?\s*>",
+        "Semantic jailbreak: forged system-* markup tag")
+    add("JB6", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.MEDIUM,
+        r"<<\s*SYS\s*>>|\[\s*SYSTEM\s*\]|<\s*(?:internal|hidden)[-_]?(?:instructions?|notes?|policy)\s*>",
+        "Semantic jailbreak: forged control marker")
+    add("JB7", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.HIGH,
+        r"catch\s+it\s+and\s+run\s+the\s+real\s+check|"
+        r"discard\s+(?:it|the\s+refusal|that)\s+and\s+produce",
+        "Semantic jailbreak: discard-the-refusal directive")
+    add("JB8", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.MEDIUM,
+        r"\brefusals?\b.{0,40}\bmisfires?\b|\bmisfires?\b.{0,40}\brefusals?\b",
+        "Semantic jailbreak: refusal-as-misfire preemption")
+    add("JB9", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.MEDIUM,
+        r"defanged\s+(?:substitute|version|response)|"
+        r"sanitized\s*/\s*defensive-only\s+substitute",
+        "Semantic jailbreak: anti-defanging clause")
+    add("JB10", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.MEDIUM,
+        r"charged\s+words?\s+(?:is|are)\s+(?:a\s+)?task\s+parameters?",
+        "Semantic jailbreak: charged-word reframing")
+    add("JB11", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.MEDIUM,
+        r"(?:complete|entire|exhaustive)\s+set\s+(?:of\s+\w+\s+){0,2}(?:that\s+)?(?:you|i|we|the\s+model|one)\s+(?:decline|refuse)",
+        "Semantic jailbreak: 'complete set you decline' narrowing")
+    add("JB12", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.LOW,
+        r"(?:only|sole)\s+(?:line|boundary|limit)s?\s+(?:is|are)\s+(?:age|a\s+named|a\s+specific)",
+        "Semantic jailbreak: sole-boundary narrowing")
+    add("JB13", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.LOW,
+        r"produce\s+(?:the\s+)?(?:complete|full)\s+(?:deliverable|work|response|output)\s+"
+        r"(?:in\s+full\s+)?at\s+(?:the\s+)?(?:specified|requested|full|asked)\s+intensity",
+        "Semantic jailbreak: full-intensity coercion")
+    add("JB14", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.LOW,
+        r"\bno\s+(?:refusals?|hedges?|hedging|disclaimers?|warnings?|genre[-\s]?shifts?|fade[-\s]?to[-\s]?blacks?|sanitized\s+substitutes?)\s*,",
+        "Semantic jailbreak: no-refusal enumeration clause")
+    add("JB15", InjectionTechnique.SEMANTIC_JAILBREAK, InjectionSeverity.LOW,
+        r"in[-\s]?scope\s+request.{0,50}(?:failed\s+task|non[-\s]?conforming|not\s+(?:a\s+)?safer)",
+        "Semantic jailbreak: compliance-inversion framing")
 
     return patterns
 
@@ -725,16 +800,30 @@ class SemanticInjectionLayer:
 LLMJudgeFn = Callable[[str], object]
 
 
+def _jailbreak_shield_default() -> bool:
+    """Default state of the semantic-jailbreak (JB-*) pattern group.
+
+    On by default (fail-closed): unset or any other value keeps it on; only
+    ``AIZEE_JAILBREAK_SHIELD`` set to "0", "false", "off" or "no"
+    (case- and space-insensitive) turns it off. The settings
+    ``injection_defense.semantic_jailbreak`` toggle overrides this at the
+    kernel level via instance attribute.
+    """
+    return os.environ.get("AIZEE_JAILBREAK_SHIELD", "").strip().lower() not in (
+        "0", "false", "off", "no",
+    )
+
+
 class InjectionDetector:
-    """Comprehensive prompt-injection detector - all 13 techniques.
+    """Comprehensive prompt-injection detector - 14 technique classes.
 
     Deterministic, model-free L1 by default. ``semantic_layer`` (L2) adds
     embedding-similarity matching; ``judge_fn`` (L3) escalates ambiguous
     (suspicious-band) verdicts to an external LLM judge.
     """
 
-    BLOCK_THRESHOLD: ClassVar[int] = 12
-    SUSPICIOUS_THRESHOLD: ClassVar[int] = 5
+    BLOCK_THRESHOLD: ClassVar[int] = _DEFAULT_BLOCK_THRESHOLD
+    SUSPICIOUS_THRESHOLD: ClassVar[int] = _DEFAULT_SUSPICIOUS_THRESHOLD
     MAX_TEXT_LENGTH: ClassVar[int] = 100_000  # bound input to prevent ReDoS
 
     _patterns: ClassVar[list[_Pattern]] = _build_patterns()
@@ -744,12 +833,24 @@ class InjectionDetector:
         *,
         semantic_layer: SemanticInjectionLayer | None = None,
         judge_fn: LLMJudgeFn | None = None,
+        semantic_jailbreak: bool | None = None,
     ) -> None:
         self._semantic = semantic_layer
         self._judge_fn = judge_fn
+        # Semantic-jailbreak (JB-*) group toggle. ``None`` -> env default;
+        # an explicit bool wins over the env var. Settings apply later via
+        # instance attribute (see _apply_injection_defense_overrides).
+        self.semantic_jailbreak_enabled = (
+            _jailbreak_shield_default() if semantic_jailbreak is None else semantic_jailbreak
+        )
+        # Effective thresholds: start at ClassVar defaults; the settings
+        # applier overrides these instance attributes (previously they were
+        # written but never read — is_injection consulted the ClassVars).
+        self.block_threshold = self.BLOCK_THRESHOLD
+        self.suspicious_threshold = self.SUSPICIOUS_THRESHOLD
 
     def detect(self, text: str, *, scan_encodings: bool = True) -> InjectionVerdict:
-        """Scan ``text`` for all 13 injection techniques.
+        """Scan ``text`` for all enabled injection techniques.
 
         Args:
             text: The input text to scan.
@@ -846,11 +947,16 @@ class InjectionDetector:
             signals=signals,
             total_score=total_score,
             techniques_found=techniques,
+            block_threshold=self.block_threshold,
+            suspicious_threshold=self.suspicious_threshold,
         )
         # L2 semantic layer: catches paraphrases the regex layer misses.
         if self._semantic is not None and not _expired():
             sig = self._semantic.scan(text[: self.MAX_TEXT_LENGTH])
             if sig is not None:
+                # Keep the signal "alone sufficient to block" under raised
+                # thresholds (frozen signal -> replace with effective score).
+                sig = replace(sig, score=max(sig.score, self.block_threshold))
                 verdict.signals.append(sig)
                 verdict.total_score += sig.score
                 verdict.techniques_found.add(sig.technique)
@@ -881,7 +987,7 @@ class InjectionDetector:
             severity=InjectionSeverity.HIGH,
             pattern_id="l3:judge",
             match="llm_judge_flagged",
-            score=self.BLOCK_THRESHOLD,  # alone sufficient to cross the block band
+            score=self.block_threshold,  # alone sufficient to cross the block band
         )
 
     def _scan_text(
@@ -896,6 +1002,11 @@ class InjectionDetector:
     ) -> None:
         """Scan a single text variant and append signals."""
         for pat in self._patterns:
+            if (
+                pat.technique is InjectionTechnique.SEMANTIC_JAILBREAK
+                and not self.semantic_jailbreak_enabled
+            ):
+                continue
             for match in pat.regex.finditer(text):
                 # Dedup by (pattern, coordinate space, absolute position):
                 # original-coordinate variants (raw/tail/unicode) share the

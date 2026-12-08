@@ -79,7 +79,8 @@ _VALID_BOOL_KEYS: frozenset[str] = frozenset({
     "injection_detector", "defensive_injector", "tool_output_sanitizer",
     "baseline_registry", "dual_llm", "taint_enforcement", "agent_baseline",
     "decay_enabled", "vector_search", "slop_verifier", "library_autoload",
-    "enabled", "multi", "autoload_lords",
+    "enabled", "multi", "autoload_lords", "semantic_jailbreak",
+    "untrusted_boundary",
 })
 
 # MCP server category grouping for the UI.
@@ -185,6 +186,8 @@ def _default_injection_defense() -> dict[str, Any]:
         "dual_llm": False,
         "taint_enforcement": True,
         "agent_baseline": True,
+        "semantic_jailbreak": True,
+        "untrusted_boundary": True,
         "block_threshold": 12,
         "suspicious_threshold": 5,
     }
@@ -838,6 +841,13 @@ def _apply_injection_defense_overrides(kernel: Any, cfg: dict[str, Any]) -> None
             det.block_threshold = cfg["block_threshold"]
         if "suspicious_threshold" in cfg and isinstance(cfg["suspicious_threshold"], int):
             det.suspicious_threshold = cfg["suspicious_threshold"]
+        # Semantic-jailbreak (JB-*) group toggle - read per-scan so a toggle
+        # takes effect on the next detect() call, no restart needed.
+        if "semantic_jailbreak" in cfg and isinstance(cfg["semantic_jailbreak"], bool):
+            det.semantic_jailbreak_enabled = cfg["semantic_jailbreak"]
+    san = getattr(kernel, "tool_output_sanitizer", None)
+    if san is not None and "untrusted_boundary" in cfg and isinstance(cfg["untrusted_boundary"], bool):
+        san.boundary_enabled = cfg["untrusted_boundary"]
 
 
 def _apply_persona_overrides(persona: Any, cfg: dict[str, Any]) -> None:

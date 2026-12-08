@@ -17,18 +17,36 @@ class SkillResolver:
     skills, and subskills can coexist.
     """
 
-    def __init__(self, root: Path | None = None, project_root: Path | None = None) -> None:
+    def __init__(
+        self,
+        root: Path | None = None,
+        project_root: Path | None = None,
+        trust_store: Any | None = None,
+    ) -> None:
         self.root = root or config.discover_root()
         self.project_root = project_root
         self.skills_dir = self.root / "skills"
         self.project_skills_dir = self.project_root / ".ai" / "skills" if self.project_root else None
+        # Trust-folder gating (FreeHand): when a trust store with
+        # enforcement ON is supplied, project-local skills only load if the
+        # project root is trusted. Default None = permissive (unchanged).
+        self._trust_store = trust_store
+
+    def _project_trusted(self) -> bool:
+        if self._trust_store is None or self.project_root is None:
+            return True
+        return bool(self._trust_store.is_trusted(self.project_root))
 
     def _candidate_paths(self, name: str) -> list[Path]:
         """OS and project-level skill candidates."""
         if not name or ".." in name or "/" in name or "\\" in name:
             return []
         candidates: list[Path] = []
-        if self.project_skills_dir and self.project_skills_dir.is_dir():
+        if (
+            self.project_skills_dir
+            and self.project_skills_dir.is_dir()
+            and self._project_trusted()
+        ):
             candidates.extend([
                 self.project_skills_dir / f"{name}.md",
                 self.project_skills_dir / name / "SKILL.md",
@@ -61,7 +79,8 @@ class SkillResolver:
         """Return all valid skill names found in OS and project `skills/`."""
         _excluded = {"README", "EVAL"}
         names: set[str] = set()
-        for directory in (self.project_skills_dir, self.skills_dir):
+        project_dir = self.project_skills_dir if self._project_trusted() else None
+        for directory in (project_dir, self.skills_dir):
             if directory is None or not directory.is_dir():
                 continue
             for path in directory.iterdir():

@@ -1200,9 +1200,11 @@ def _cmd_mcp_freeze(args: argparse.Namespace) -> int:
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
-    """Validate/run/resume inert JSON plans (callscript-style)."""
+    """Validate/run/resume/compile inert JSON plans (callscript-style)."""
     from runtime.call_plan import PlanState, run_plan, validate_plan
 
+    if args.plan_action == "compile":
+        return _plan_compile(args)
     plan_path = Path(args.plan_file or args.file)
     try:
         plan = json.loads(plan_path.read_text(encoding="utf-8"))
@@ -1286,6 +1288,30 @@ def _plan_tools(root: Path) -> dict[str, Any]:
         "skill_count": lambda: len(list((root / "skills").glob("*.md"))),
         "catalog_count": lambda: len(load_catalog(root)),
     }
+
+
+def _plan_compile(args: argparse.Namespace) -> int:
+    """ECR: compile a recorded action trace into an inert plan (model-free replay)."""
+    from runtime.trace_compile import compile_trace_file
+
+    try:
+        report = compile_trace_file(Path(args.file))
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        console.print(f"[red]cannot compile trace: {exc}[/red]")
+        return 1
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
+    else:
+        out = Path(args.file).with_suffix(".plan.json")
+        out.write_text(json.dumps(report.plan, indent=2, ensure_ascii=False), encoding="utf-8")
+        status = "[green]valid[/green]" if report.validation_ok else "[red]invalid[/red]"
+        console.print(
+            f"{status} — compiled {report.steps_emitted} steps from {report.events_seen} "
+            f"events ({report.skipped} skipped, {report.deduplicated} deduped) -> {out}"
+        )
+        for issue in report.issues:
+            console.print(f"  [red]{issue}[/red]")
+    return 0 if report.validation_ok else 1
 
 
 def _plan_ghost(args: argparse.Namespace, plan: dict[str, Any]) -> int:
@@ -2106,6 +2132,147 @@ def cmd_hookify(args: argparse.Namespace) -> int:
     return 2 if any(v.action == "block" for v in verdicts) else 0
 
 
+def cmd_shield(args: argparse.Namespace) -> int:
+    """aizee shield — semantic-jailbreak (JB-*) detection toggle + ad-hoc scan."""
+    from runtime.injection_detector import (
+        InjectionDetector,
+        InjectionTechnique,
+        _jailbreak_shield_default,
+    )
+    from runtime.settings import get_settings_manager
+
+    if args.shield_action == "scan":
+        verdict = InjectionDetector().detect(args.text)
+        if args.json:
+            print(json.dumps(verdict.to_dict(), indent=2, ensure_ascii=False))
+            return 2 if verdict.is_injection else 0
+        if verdict.is_injection:
+            console.print(f"[red]BLOCKED[/red] {escape(verdict.reason)}")
+        elif verdict.is_suspicious:
+            console.print(f"[yellow]SUSPICIOUS[/yellow] {escape(verdict.reason)}")
+        else:
+            console.print(f"[green]CLEAN[/green] {escape(verdict.reason)}")
+        for s in verdict.signals:
+            console.print(
+                f"  [{s.severity.value}] {s.pattern_id}: "
+                f"{escape(s.match[:80])} ({s.technique.value})"
+            )
+        return 2 if verdict.is_injection else 0
+
+    mgr = get_settings_manager(_root(args))
+    section = mgr.get_section("injection_defense")
+
+    if args.shield_action in ("on", "off"):
+        section["semantic_jailbreak"] = args.shield_action == "on"
+        mgr.update_section("injection_defense", section)
+        state = "enabled" if section["semantic_jailbreak"] else "disabled"
+        console.print(
+            f"[green]semantic_jailbreak {state}[/green] — applies on next "
+            "kernel load or dashboard 'Restart aiZee'."
+        )
+        return 0
+
+    # status
+    configured = section.get("semantic_jailbreak", True)
+    env_on = _jailbreak_shield_default()
+    det = InjectionDetector()
+    jb_patterns = sum(
+        1
+        for p in InjectionDetector._patterns
+        if p.technique is InjectionTechnique.SEMANTIC_JAILBREAK
+    )
+    if args.json:
+        print(json.dumps({
+            "configured": configured,
+            "env_default": env_on,
+            "effective_for_new_detectors": det.semantic_jailbreak_enabled,
+            "jb_patterns": jb_patterns,
+            "env_var": "AIZEE_JAILBREAK_SHIELD",
+        }, indent=2, ensure_ascii=False))
+        return 0
+    state = "[green]on[/green]" if configured else "[dim]off[/dim]"
+    console.print(
+        f"semantic_jailbreak shield: {state} "
+        f"({jb_patterns} JB-* patterns; env default "
+        f"{'on' if env_on else 'OFF via AIZEE_JAILBREAK_SHIELD'})"
+    )
+    return 0
+
+
+def cmd_trust(args: argparse.Namespace) -> int:
+    """aizee trust — trusted-folder registry for project-local instruction files."""
+    from runtime.trusted_folders import TrustedFolders
+
+    store = TrustedFolders(_root(args) / "state" / "trusted-folders.json", os_root=_root(args))
+    action = args.trust_action
+    if action == "enforce":
+        store.set_enforce(args.mode == "on")
+        console.print(f"[green]trust enforcement {'on' if store.enforced else 'off'}[/green]")
+        return 0
+    if action == "list":
+        if args.json:
+            print(json.dumps({"enforce": store.enforced, "folders": store.folders}, indent=2))
+        else:
+            console.print(f"enforcement: {'on' if store.enforced else '[dim]off[/dim]'}")
+            for f in store.folders:
+                console.print(f"  {f}")
+            if not store.folders:
+                console.print("  [dim](no trusted folders)[/dim]")
+        return 0
+    if action == "add":
+        path = Path(args.path).expanduser().resolve()
+        added = store.trust(path)
+        console.print(f"[green]{'trusted' if added else 'already trusted'}[/green] {path}")
+        return 0
+    if action == "remove":
+        path = Path(args.path).expanduser().resolve()
+        removed = store.untrust(path)
+        console.print(f"[green]{'removed' if removed else 'not in trust list'}[/green] {path}")
+        return 0
+    # check
+    path = Path(args.path).expanduser().resolve()
+    trusted = store.is_trusted(path)
+    if args.json:
+        print(json.dumps({"path": str(path), "trusted": trusted, "enforce": store.enforced}))
+    else:
+        color = "green" if trusted else "red"
+        console.print(f"[{color}]{'trusted' if trusted else 'UNTRUSTED'}[/{color}] {path}")
+    return 0 if trusted else 2
+
+
+def cmd_meter(args: argparse.Namespace) -> int:
+    """aizee meter — FreeHand-style per-turn context/cost/elapsed meter line."""
+    from runtime.turn_meter import TurnMeter
+
+    meter = TurnMeter(state_path=_root(args) / "state" / "turn-meter.json")
+    if args.meter_action == "reset":
+        meter.reset()
+        console.print("[green]meter reset[/green]")
+        return 0
+    if args.meter_action == "tick":
+        line = meter.line(
+            context_tokens=args.context,
+            input_tokens=args.in_tokens,
+            output_tokens=args.out_tokens,
+            cost_usd=args.cost,
+            elapsed_s=args.elapsed,
+        )
+        print(line) if args.json else console.print(line)
+        return 0
+    # show
+    if args.json:
+        print(json.dumps({
+            "turn": meter.turn, "total_input": meter.total_input,
+            "total_output": meter.total_output, "total_cost": meter.total_cost,
+        }, indent=2))
+    else:
+        console.print(
+            f"turn {meter.turn} | in {meter.total_input:,} out {meter.total_output:,} | "
+            f"cost ${meter.total_cost:.2f}"
+        )
+    return 0
+
+
 def _evidence_input(raw: str) -> tuple[str, Path]:
     if "=" not in raw:
         raise CLIInputError("--input must use role=path")
@@ -2184,6 +2351,31 @@ def cmd_experience(args: argparse.Namespace) -> int:
     if args.experience_action == "export":
         count = ledger.export(_project_file(args, args.out), domain=args.domain)
         console.print(f"[green]exported[/green] {count} entries -> {args.out}")
+        return 0
+    if args.experience_action == "retract":
+        record = ledger.retract(
+            args.entry_id, args.evidence_ref, reason=args.reason, run_id=args.run_id
+        )
+        if args.json:
+            print(json.dumps(record, indent=2, ensure_ascii=False))
+        else:
+            console.print(
+                f"[green]retracted[/green] {record['evidence_ref']} from {record['target']}"
+            )
+        return 0
+    if args.experience_action == "select":
+        rows = ledger.select(args.cue, domain=args.domain, limit=args.limit)
+        if args.json:
+            print(json.dumps(rows, indent=2, ensure_ascii=False))
+        elif not rows:
+            console.print("[dim]no injectable lessons matched[/dim]")
+        else:
+            for row in rows:
+                console.print(f"[cyan]{row.get('id', '')}[/cyan] {row.get('cue', '')}")
+        return 0
+    if args.experience_action == "render":
+        rows = ledger.select(args.cue, domain=args.domain, limit=args.limit)
+        print(ledger.render_for_prompt(rows), end="")
         return 0
     rows = ledger.entries(domain=args.domain)
     if args.json:
@@ -3942,7 +4134,7 @@ def main(argv: list[str] | None = None) -> int:
     sp_experience = p_experience.add_subparsers(dest="experience_action", required=True)
     p_exp_record = sp_experience.add_parser("record", help="Append a validated experience entry")
     p_exp_record.add_argument("--domain", required=True)
-    p_exp_record.add_argument("--status", required=True, choices=["candidate", "adopted", "rejected", "no_entry"])
+    p_exp_record.add_argument("--status", required=True, choices=["candidate", "adopted", "rejected", "no_entry", "shadow"])
     p_exp_record.add_argument("--cue", default="")
     p_exp_record.add_argument("--lesson", default="")
     p_exp_record.add_argument("--evidence", default="")
@@ -3958,6 +4150,21 @@ def main(argv: list[str] | None = None) -> int:
     p_exp_export = sp_experience.add_parser("export", help="Export EXPERIENCE.md-style markdown")
     p_exp_export.add_argument("--out", required=True)
     p_exp_export.add_argument("--domain", default="")
+    p_exp_retract = sp_experience.add_parser("retract", help="Withdraw an evidence ref from an entry (reversal)")
+    p_exp_retract.add_argument("entry_id", help="Entry id, e.g. exp-abc123")
+    p_exp_retract.add_argument("evidence_ref", help="The evidence reference to withdraw")
+    p_exp_retract.add_argument("--reason", default="")
+    p_exp_retract.add_argument("--run-id", default="")
+    p_exp_retract.add_argument("--json", action="store_true")
+    p_exp_select = sp_experience.add_parser("select", help="Rank injectable lessons for a cue (scoped ranking)")
+    p_exp_select.add_argument("cue", help="Current task cue text")
+    p_exp_select.add_argument("--domain", default="")
+    p_exp_select.add_argument("--limit", type=int, default=3)
+    p_exp_select.add_argument("--json", action="store_true")
+    p_exp_render = sp_experience.add_parser("render", help="Render selected lessons as a prompt-safe block")
+    p_exp_render.add_argument("cue", help="Current task cue text")
+    p_exp_render.add_argument("--domain", default="")
+    p_exp_render.add_argument("--limit", type=int, default=3)
 
     p_hookify = sub.add_parser("hookify", help="Hookify rules: md-frontmatter guardrails evaluated at hook time")
     sp_hookify = p_hookify.add_subparsers(dest="hookify_action", required=True)
@@ -3967,6 +4174,43 @@ def main(argv: list[str] | None = None) -> int:
     p_hookify_eval.add_argument("--event", required=True, help="bash|file|prompt|stop|tool")
     p_hookify_eval.add_argument("--payload", default="{}", help="JSON payload fields, e.g. '{\"command\": \"rm -rf /\"}'")
     p_hookify_eval.add_argument("--json", action="store_true", help="Machine-readable output")
+
+    p_shield = sub.add_parser("shield", help="Semantic-jailbreak (JB-*) detection: status/on/off/scan")
+    sp_shield = p_shield.add_subparsers(dest="shield_action", required=True)
+    p_shield_status = sp_shield.add_parser("status", help="Show semantic-jailbreak shield state")
+    p_shield_status.add_argument("--json", action="store_true", help="Machine-readable output")
+    sp_shield.add_parser("on", help="Enable semantic-jailbreak detection (persists to settings)")
+    sp_shield.add_parser("off", help="Disable semantic-jailbreak detection (persists to settings)")
+    p_shield_scan = sp_shield.add_parser("scan", help="Scan text through the injection detector")
+    p_shield_scan.add_argument("text", help="Text to scan")
+    p_shield_scan.add_argument("--json", action="store_true", help="Machine-readable verdict")
+
+    p_trust = sub.add_parser("trust", help="Trusted-folder registry: gate project-local instruction files (FreeHand)")
+    sp_trust = p_trust.add_subparsers(dest="trust_action", required=True)
+    p_trust_list = sp_trust.add_parser("list", help="List trusted folders + enforcement state")
+    p_trust_list.add_argument("--json", action="store_true")
+    p_trust_add = sp_trust.add_parser("add", help="Trust a folder (and its subtree)")
+    p_trust_add.add_argument("path")
+    p_trust_rm = sp_trust.add_parser("remove", help="Remove a folder from the trust list")
+    p_trust_rm.add_argument("path")
+    p_trust_check = sp_trust.add_parser("check", help="Check whether a path is trusted (exit 2 if not)")
+    p_trust_check.add_argument("path")
+    p_trust_check.add_argument("--json", action="store_true")
+    p_trust_enf = sp_trust.add_parser("enforce", help="Turn trust enforcement on/off (default off)")
+    p_trust_enf.add_argument("mode", choices=["on", "off"])
+
+    p_meter = sub.add_parser("meter", help="Per-turn context/cost/elapsed meter (FreeHand)")
+    sp_meter = p_meter.add_subparsers(dest="meter_action", required=True)
+    p_meter_tick = sp_meter.add_parser("tick", help="Emit the meter line for one turn")
+    p_meter_tick.add_argument("--context", type=int, default=0)
+    p_meter_tick.add_argument("--in-tokens", type=int, default=0)
+    p_meter_tick.add_argument("--out-tokens", type=int, default=0)
+    p_meter_tick.add_argument("--cost", type=float, default=0.0)
+    p_meter_tick.add_argument("--elapsed", type=float, default=0.0)
+    p_meter_tick.add_argument("--json", action="store_true")
+    p_meter_show = sp_meter.add_parser("show", help="Show accumulated meter state")
+    p_meter_show.add_argument("--json", action="store_true")
+    sp_meter.add_parser("reset", help="Reset accumulated meter state")
 
     p_plugin = sub.add_parser("plugin", help="Enable/disable plugins in plugins.yaml (serialized transaction)")
     p_plugin.add_argument("plugin_action", choices=["enable", "disable"])
@@ -3987,7 +4231,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # --- plan (callscript-style inert JSON plans) ---
     p_plan = sub.add_parser("plan", help="Validate/run an inert JSON plan (callscript-style)")
-    p_plan.add_argument("plan_action", choices=["validate", "run", "resume", "ghost"], help="validate a plan file, run it, resume a suspended state, or preview without executing")
+    p_plan.add_argument("plan_action", choices=["validate", "run", "resume", "ghost", "compile"], help="validate a plan file, run it, resume a suspended state, preview without executing, or compile a recorded trace into a plan")
     p_plan.add_argument("file", help="Plan JSON file (or state JSON for resume)")
     p_plan.add_argument("--plan-file", dest="plan_file", default="", help="Plan JSON file for resume")
     p_plan.add_argument("--json", action="store_true", help="Machine-readable output")
@@ -4359,6 +4603,9 @@ def main(argv: list[str] | None = None) -> int:
         "inventory": cmd_inventory,
         "profile": cmd_profile,
         "hookify": cmd_hookify,
+        "shield": cmd_shield,
+        "trust": cmd_trust,
+        "meter": cmd_meter,
         "evidence": cmd_evidence,
         "experience": cmd_experience,
         "plugin": cmd_plugin,

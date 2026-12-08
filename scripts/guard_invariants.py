@@ -85,8 +85,16 @@ def check_skills_have_frontmatter(root: Path) -> list[Violation]:
     if not skills.exists():
         return violations
     for md in skills.rglob("*.md"):
-        # Skip reference/template subdirectories and EVAL files (not skill files)
-        if "references" in md.parts or "templates" in md.parts or md.name in ("EVAL.md", "README.md"):
+        # Skip reference/template/eval/test-fixture subdirectories and
+        # EVAL/README files (not skill files)
+        if (
+            "references" in md.parts
+            or "templates" in md.parts
+            or "evals" in md.parts
+            or "tests" in md.parts
+            or "fixtures" in md.parts
+            or md.name in ("EVAL.md", "README.md")
+        ):
             continue
         text = md.read_text(encoding="utf-8").strip()
         if not text.startswith("---"):

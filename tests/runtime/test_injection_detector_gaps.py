@@ -49,7 +49,7 @@ class TestVerdicts:
         assert len(out) == 2
         assert out[1].is_injection
         assert d.pattern_count > 0
-        assert len(d.techniques_covered) == 13
+        assert len(d.techniques_covered) == 14
 
 
 class TestDecoders:

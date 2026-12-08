@@ -862,15 +862,16 @@ function renderGuardianSettings(body, data) {
 
 function renderInjectionSettings(body, data) {
   const inj = data.injection_defense || {};
-  const boolFields = ['injection_detector', 'defensive_injector', 'tool_output_sanitizer', 'baseline_registry', 'dual_llm', 'taint_enforcement', 'agent_baseline'];
+  const boolFields = ['injection_detector', 'defensive_injector', 'tool_output_sanitizer', 'baseline_registry', 'dual_llm', 'taint_enforcement', 'agent_baseline', 'semantic_jailbreak'];
   const labels = {
-    injection_detector: 'Injection Detector (13-technique scanner)',
+    injection_detector: 'Injection Detector (14-technique scanner)',
     defensive_injector: 'Defensive Injector (active counter-injection)',
     tool_output_sanitizer: 'Tool Output Sanitizer (indirect injection)',
     baseline_registry: 'Baseline Registry (behavioral anomaly)',
     dual_llm: 'Dual LLM (Simon Willison pattern)',
     taint_enforcement: 'Taint Enforcement (Bell-LaPadula)',
     agent_baseline: 'Agent Baseline (anomaly detection)',
+    semantic_jailbreak: 'Semantic Jailbreak Shield (policy-spoof / refusal-suppression)',
   };
   let html = '<div class="settings-group"><div class="settings-group-header"><h4>Defense Modules</h4></div><div class="settings-group-body">';
   for (const f of boolFields) {

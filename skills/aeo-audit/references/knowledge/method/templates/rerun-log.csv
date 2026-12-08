@@ -1,0 +1,3 @@
+run_date,prompt_set_version,engines,surfaces,country,answers,collection_errors,brand_recommended,brand_mentioned,brand_domain_cited,first_place,vendorless,top_competitor,top_competitor_recommended,shipped_since_last_run,changed_prompts,ai_visits_30d,ai_signups_30d,self_reported_ai_30d,branded_impressions_30d,notes
+2026-01-15,v1,chatgpt;gemini,app;app,US,40,1,3,5,2,1,14,Rival A,11,,,120,4,2,900,baseline; noise run 1
+2026-01-19,v1,chatgpt;gemini,app;app,US,40,0,4,5,2,1,13,Rival A,9,,"cat-03",118,3,2,910,noise run 2: nothing shipped

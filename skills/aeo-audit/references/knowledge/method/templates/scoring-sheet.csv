@@ -1,0 +1,3 @@
+answer_id,prompt_id,cohort,type,capability,engine,brand_mentioned,brand_recommended,brand_position,recommended_list,brand_domain_cited,brand_best_source_position,cited_domains,vendorless,searched,about_other_same_name_company,wrong_claims,notes
+chatgpt-cat-01,cat-01,category,best,cap-sso,chatgpt,yes,yes,2,"Rival A; Brand; Rival B",yes,3,"rivala.com; example-list.com; brand.com",no,yes,no,,
+perplexity-job-04,job-04,job,howto,cap-audit-log,perplexity,no,no,,,no,,"reddit.com; docs.example.org",yes,yes,no,,"names no vendor: up for grabs"

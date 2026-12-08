@@ -205,16 +205,50 @@ def forward(
         return 0, b"", {}
 
 
+class FailoverWindow:
+    """ARTEX stream-safe failover window.
+
+    Failover to another provider is only safe BEFORE the first stream
+    event reaches the client — once bytes have been emitted, re-sending
+    the request to a different model would duplicate output and corrupt
+    the conversation history. Establishment-phase errors (connection
+    failure, 401/402/429/5xx) always arrive inside the window, so the
+    "only before first event" rule loses nothing and kills the
+    mid-stream double-dispatch bug class.
+    """
+
+    def __init__(self) -> None:
+        self._events = 0
+
+    def record_event(self) -> None:
+        """Mark one stream event (first body chunk) as delivered."""
+        self._events += 1
+
+    @property
+    def open(self) -> bool:
+        """True while no stream event has been emitted."""
+        return self._events == 0
+
+
 def forward_with_failover(
     config: GatewayConfig,
     path: str,
     body: bytes,
     extra_headers: dict[str, str],
     tier: str = "default",
+    window: FailoverWindow | None = None,
 ) -> tuple[int, bytes, dict[str, str], str]:
-    """Try providers in order; retry on timeout/429/5xx. Returns 4-tuple."""
+    """Try providers in order; retry on timeout/429/5xx. Returns 4-tuple.
+
+    When ``window`` is given (streaming callers), a failover is attempted
+    only while ``window.open`` — once the caller has emitted the first
+    stream event, a retryable status propagates instead of silently
+    re-dispatching to another model.
+    """
     last: tuple[int, bytes, dict[str, str]] = (0, b"", {})
     for provider in config.providers_for(tier):
+        if window is not None and not window.open:
+            break  # stream already started — re-dispatch would duplicate output
         status, resp_body, resp_headers = forward(provider, path, body, extra_headers)
         if status != 0 and status not in _RETRYABLE_STATUS:
             return status, resp_body, resp_headers, provider.name
