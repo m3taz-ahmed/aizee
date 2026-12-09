@@ -104,8 +104,6 @@ def _extract_workspace_from_initialize(line: bytes) -> str | None:
     client_info = params.get("clientInfo", {})
     log.info("clientInfo: %s", client_info)
 
-    log.info("os.environ: %s", json.dumps(dict(os.environ), indent=2))
-
     log.warning("Could not extract workspace from initialize message")
     return None
 

@@ -93,11 +93,12 @@ def test_detect_from_package_json_without_lock(tmp_path: Path) -> None:
     (project).mkdir(parents=True, exist_ok=True)
     (os_root / "tech-stack" / "tailwind-4.md").write_text("# Tailwind 4\n", encoding="utf-8")
     (project / "package.json").write_text(
-        '{"dependencies": {"tailwindcss": "^4.1.0"}}',
+        '{"dependencies": {"tailwindcss": "^4.1.0", "not-in-stack": "^1.0.0"}}',
         encoding="utf-8",
     )
     detected = detect_stack(project, os_root)
     assert "tailwindcss" in detected
+    assert "not-in-stack" not in detected
     assert detected["tailwindcss"]["path"] == "tech-stack/tailwind-4.md"
 
 
@@ -295,6 +296,9 @@ def test_parse_pyproject_toml(tmp_path: Path) -> None:
     p.write_text(
         """
 [project]
+name = "demo-app"
+version = "1.2.3"
+requires-python = ">=3.10"
 dependencies = ["fastmcp>=2.0", "rich>=13.0"]
 
 [project.optional-dependencies]
@@ -303,9 +307,21 @@ dev = ["pytest>=8.0", "ruff"]
         encoding="utf-8",
     )
     versions = _parse_pyproject_toml(p)
+    assert versions.get("demo-app") == "1.2.3"
+    assert versions.get("python") == "3.10"
     assert versions.get("fastmcp") == "2.0"
     assert versions.get("rich") == "13.0"
     assert versions.get("pytest") == "8.0"
+
+
+def test_parse_pyproject_toml_without_requires_python(tmp_path: Path) -> None:
+    p = tmp_path / "pyproject.toml"
+    p.write_text(
+        '[project]\nname = "demo-app"\nversion = "1.2.3"\n',
+        encoding="utf-8",
+    )
+    versions = _parse_pyproject_toml(p)
+    assert "python" not in versions
 
 
 def test_parse_pep508_no_match() -> None:
