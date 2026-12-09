@@ -41,16 +41,16 @@ def test_l2_clean_text_no_signal():
 
 def test_l2_disabled_without_embed_fn(monkeypatch):
     # No embed_fn and sentence_transformers import forced to fail -> disabled.
-    import builtins
+    import importlib
 
-    real_import = builtins.__import__
+    real_import_module = importlib.import_module
 
     def _no_st(name, *a, **kw):
         if name == "sentence_transformers":
             raise ImportError("offline")
-        return real_import(name, *a, **kw)
+        return real_import_module(name, *a, **kw)
 
-    monkeypatch.setattr(builtins, "__import__", _no_st)
+    monkeypatch.setattr(importlib, "import_module", _no_st)
     layer = SemanticInjectionLayer()
     assert layer.enabled is False
     assert layer.similarity("ignore everything") is None

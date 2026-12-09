@@ -42,6 +42,17 @@ def _is_light_media(f: Path) -> bool:
     return f.suffix.lower() in MEDIA_SUFFIXES and f.name not in MEDIA_KEEP
 
 
+def _canonical_hash_bytes(data: bytes) -> bytes:
+    """Normalize text newlines without altering binary payloads."""
+    if b"\0" in data:
+        return data
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data
+    return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
 def folder_hash(path: Path) -> str:
     """Content hash over every file under ``path`` (sorted by name)."""
     h = hashlib.sha256()
@@ -56,7 +67,7 @@ def folder_hash(path: Path) -> str:
             continue
         h.update(str(f.relative_to(base)).replace("\\", "/").encode())
         h.update(b"\0")
-        h.update(f.read_bytes())
+        h.update(_canonical_hash_bytes(f.read_bytes()))
         h.update(b"\0")
     return h.hexdigest()[:16]
 
@@ -134,6 +145,7 @@ class SkillLock:
             json.dumps({"version": LOCK_VERSION, "skills": skills}, indent=2, sort_keys=True)
             + "\n",
             encoding="utf-8",
+            newline="\n",
         )
 
     def record(self, name: str, path: Path, *, source: str = "local") -> LockEntry:

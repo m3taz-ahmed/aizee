@@ -166,6 +166,35 @@ class TestSkillLock:
         lock.path.write_text(json.dumps({"version": 1, "skills": {"a": "bad", "b": {"path": "x", "hash": "h"}}}))
         assert set(lock.entries()) == {"b"}
 
+    def test_lock_file_uses_lf_newlines(self, tmp_path: Path) -> None:
+        self._tree(tmp_path)
+        lock = SkillLock(tmp_path)
+        lock.record_all_local()
+        assert b"\r" not in lock.path.read_bytes()
+
+    def test_folder_hash_normalizes_text_line_endings(self, tmp_path: Path) -> None:
+        p = tmp_path / "f.md"
+        p.write_bytes(b"alpha\nbeta\n")
+        lf_hash = folder_hash(p)
+        p.write_bytes(b"alpha\r\nbeta\r\n")
+        assert folder_hash(p) == lf_hash
+        p.write_bytes(b"alpha\rbeta\r")
+        assert folder_hash(p) == lf_hash
+
+    def test_folder_hash_preserves_binary_bytes(self, tmp_path: Path) -> None:
+        p = tmp_path / "f.bin"
+        p.write_bytes(b"\xffalpha\r\nbeta")
+        binary_hash = folder_hash(p)
+        p.write_bytes(b"\xffalpha\nbeta")
+        assert folder_hash(p) != binary_hash
+
+    def test_folder_hash_preserves_nul_binary_bytes(self, tmp_path: Path) -> None:
+        p = tmp_path / "f.bin"
+        p.write_bytes(b"alpha\r\n\0beta")
+        binary_hash = folder_hash(p)
+        p.write_bytes(b"alpha\n\0beta")
+        assert folder_hash(p) != binary_hash
+
     def test_folder_hash_stable(self, tmp_path: Path) -> None:
         p = tmp_path / "f.md"
         p.write_text("abc")

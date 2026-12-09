@@ -21,19 +21,31 @@ from typing import TYPE_CHECKING, Any, cast
 
 # mypy: ignore-errors
 try:
-    from mcp.server.mcpserver import MCPServer as _FastMCPImpl  # pyright: ignore[import-error,reportMissingImports]
+    from mcp.server.mcpserver import (
+        MCPServer as _FastMCPImpl,  # pyright: ignore[import-error,reportMissingImports]
+    )
 except ImportError:  # pragma: no cover - fallback for older mcp versions
-    from mcp.server.fastmcp import FastMCP as _FastMCPImpl  # pyright: ignore[import-error,reportMissingImports]
+    from mcp.server.fastmcp import (
+        FastMCP as _FastMCPImpl,  # pyright: ignore[import-error,reportMissingImports]
+    )
 
 try:
-    from mcp.server.mcpserver.resources.base import Resource as _ResourceImpl  # pyright: ignore[import-error,reportMissingImports]
+    from mcp.server.mcpserver.resources.base import (
+        Resource as _ResourceImpl,  # pyright: ignore[import-error,reportMissingImports]
+    )
 except ImportError:  # pragma: no cover - fallback for older mcp versions
-    from mcp.server.fastmcp.resources import Resource as _ResourceImpl  # pyright: ignore[import-error,reportMissingImports]
+    from mcp.server.fastmcp.resources import (
+        Resource as _ResourceImpl,  # pyright: ignore[import-error,reportMissingImports]
+    )
 
 try:
-    from mcp.server.mcpserver.resources import FunctionResource as _FunctionResourceImpl  # pyright: ignore[import-error,reportMissingImports]
+    from mcp.server.mcpserver.resources import (
+        FunctionResource as _FunctionResourceImpl,  # pyright: ignore[import-error,reportMissingImports]
+    )
 except ImportError:  # pragma: no cover - fallback for older mcp versions
-    from mcp.server.fastmcp.resources import FunctionResource as _FunctionResourceImpl  # pyright: ignore[import-error,reportMissingImports]
+    from mcp.server.fastmcp.resources import (
+        FunctionResource as _FunctionResourceImpl,  # pyright: ignore[import-error,reportMissingImports]
+    )
 
 # FastMCP binds the real class under TYPE_CHECKING so it stays valid in
 # type expressions (``def f(mcp: FastMCP)``) - a ``cast(Any, ...)`` result

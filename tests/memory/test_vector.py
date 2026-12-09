@@ -664,10 +664,14 @@ class TestEmbedderFastEmbed:
         st_instance = _make_st_mock()
         st_instance.encode = MagicMock(return_value=np.zeros(384, dtype=np.float32))
         mock_st_cls = MagicMock(return_value=st_instance)
-        with patch.object(vector_module, "SentenceTransformer", mock_st_cls):
-            emb = Embedder()
-            emb.embed(["x"])
-            assert emb.dim == 384  # unchanged — result was 1-D
+        Embedder._reset_singleton()
+        try:
+            with patch.object(vector_module, "SentenceTransformer", mock_st_cls):
+                emb = Embedder()
+                emb.embed(["x"])
+                assert emb.dim == 384  # unchanged — result was 1-D
+        finally:
+            Embedder._reset_singleton()
 
 
 class TestDriverEmbedderOverrides:

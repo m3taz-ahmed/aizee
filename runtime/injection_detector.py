@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import importlib
 import logging
 import os
 import re
@@ -53,7 +54,7 @@ import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from enum import Enum
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from runtime.schemas import AizeeError, ErrorSeverity, GateVerdict
 
@@ -746,11 +747,8 @@ class SemanticInjectionLayer:
             return self._embed_fn
         self._embed_tried = True
         try:  # lazy optional dependency - never required
-            from sentence_transformers import (  # pyright: ignore[reportMissingImports]
-                SentenceTransformer,
-            )
-
-            model = SentenceTransformer("all-MiniLM-L6-v2")
+            sentence_transformers: Any = importlib.import_module("sentence_transformers")
+            model = sentence_transformers.SentenceTransformer("all-MiniLM-L6-v2")
 
             def _embed(texts: list[str]) -> list[list[float]]:
                 return [list(map(float, v)) for v in model.encode(texts)]

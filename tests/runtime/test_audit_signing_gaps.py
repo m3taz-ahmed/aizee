@@ -4,8 +4,15 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 import runtime.audit_signing as m
 from runtime.audit_signing import AuditSigner, SignatureScheme, _restrict_file_permissions
+
+
+@pytest.fixture(autouse=True)
+def _clear_audit_signing_key_env(monkeypatch):
+    monkeypatch.delenv("AIZEE_AUDIT_SIGN_KEY", raising=False)
 
 
 class TestRestrictPermissions:

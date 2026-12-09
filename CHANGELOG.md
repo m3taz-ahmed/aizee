@@ -1,8 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- **Portable skill-lock hashing** — skill folder hashes now canonicalize UTF-8 text newlines before hashing and `skills-lock.json` is written LF-only, so `aizee skill lock-check` is reproducible across CRLF Windows working trees and LF clean clones; binary payloads remain byte-exact.
 
 ## [6.21.0] - 2026-12-08 (semantic-jailbreak shield + external-repo-study defenses)
-
 
 ## [6.20.0] - 2026-12-05 (marketing SEO motion Flutter workflow upgrade)
 

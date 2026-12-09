@@ -67,3 +67,22 @@ class TestDirectoryExclusions:
 
         assert (target / "aizee_mcp" / "tools" / "codemode_tools.py").is_file()
         assert not (target / "tools").exists()
+
+    def test_egg_info_dir_stays_excluded(self) -> None:
+        assert _excluded_dir(Path("aizee.egg-info"))
+
+    def test_windows_batch_excludes_egg_info(self) -> None:
+        batch = (Path(__file__).resolve().parent.parent.parent / "scripts" / "update_aizee.bat").read_text(encoding="utf-8")
+        assert "aizee.egg-info" in batch
+
+    def test_mirror_preserves_target_egg_info(self, tmp_path: Path) -> None:
+        source = tmp_path / "source"
+        target = tmp_path / "target"
+        (source / "aizee.egg-info").mkdir(parents=True)
+        (target / "aizee.egg-info").mkdir(parents=True)
+        (source / "aizee.egg-info" / "PKG-INFO").write_text("Version: 0.0.0\n", encoding="utf-8")
+        (target / "aizee.egg-info" / "PKG-INFO").write_text("Version: 9.9.9\n", encoding="utf-8")
+
+        mirror(source, target, dry_run=False)
+
+        assert (target / "aizee.egg-info" / "PKG-INFO").read_text(encoding="utf-8") == "Version: 9.9.9\n"

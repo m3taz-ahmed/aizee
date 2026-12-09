@@ -14,14 +14,17 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+import config
+
+np: Any
 try:
-    import numpy as np
+    # Dynamic import keeps NumPy as an optional runtime boundary and prevents
+    # mypy from parsing version-specific third-party stubs.
+    np = importlib.import_module("numpy")
     _HAS_NUMPY = True
 except ImportError:  # pragma: no cover
-    np = None  # type: ignore[assignment]
+    np = None
     _HAS_NUMPY = False
-
-import config
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +34,9 @@ FastTextEmbedding: Any = _ST_UNSET
 IdMapIndex: Any = None
 
 try:
-    from turbovec import IdMapIndex as _IdMapIndex
-    IdMapIndex = _IdMapIndex
-except ImportError:  # pragma: no cover
+    _turbovec: Any = importlib.import_module("turbovec")
+    IdMapIndex = _turbovec.IdMapIndex
+except (ImportError, AttributeError):  # pragma: no cover
     pass
 
 

@@ -32,7 +32,7 @@ ANYWHERE_EXCLUDE_DIRS = {
     ".git", ".ai", "temp", "state", "brain", "backups", "graphify-out",
     "htmlcov", ".mypy_cache", ".pytest_cache", ".ruff_cache", "__pycache__",
     "node_modules", ".venv", "venv", "abstracts", ".idea", ".claude",
-    ".devin", "archives",
+    ".devin", "archives", "aizee.egg-info",
 }
 EXCLUDE_DIRS = ROOT_EXCLUDE_DIRS | ANYWHERE_EXCLUDE_DIRS
 EXCLUDE_FILES = {
