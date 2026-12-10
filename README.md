@@ -7,7 +7,7 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="CI status"></a>
     <img src="https://img.shields.io/badge/Version-6.21.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.21.0">
-    <img src="https://img.shields.io/badge/Tests-9023%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 9023 passed">
+    <img src="https://img.shields.io/badge/Tests-9025%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 9025 passed">
     <img src="https://img.shields.io/badge/Coverage-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="Coverage 100%">
     <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="License: MIT">
   </p>
@@ -561,10 +561,10 @@ Persona detection is local (pure Python, zero LLM tokens). Code Mode replaces to
 
 ```bash
 python dashboard/server.py
-# → aiZee dashboard: http://127.0.0.1:19265
+# → aiZee dashboard: http://127.0.0.1:29265
 ```
 
-Canonical browser URL: `http://aizee:19265/`. It works when the optional installer hostname mapping (`127.0.0.1 aizee`) is enabled; otherwise use the printed loopback URL `http://127.0.0.1:19265/`. The hostname mapping is strictly optional installer integration, manages only aiZee's marker-delimited hosts block, and requires explicit admin/sudo consent. Hosts entries cannot encode ports, so the canonical URL includes `:19265` explicitly; HTTP is intentional for this loopback-only alias.
+Canonical browser URL: `http://aizee:29265/`. It works when the optional installer hostname mapping (`127.0.0.1 aizee`) is enabled; otherwise use the printed loopback URL `http://127.0.0.1:29265/`. The hostname mapping is strictly optional installer integration, manages only aiZee's marker-delimited hosts block, and requires explicit admin/sudo consent. Hosts entries cannot encode ports, so the canonical URL includes `:29265` explicitly; HTTP is intentional for this loopback-only alias.
 
 Dark-first command-center UI: command palette (`Ctrl+K`), bento-grid metrics, status pills, glass panels. Optional Bearer auth via `AIZEE_DASHBOARD_TOKEN`.
 

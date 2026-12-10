@@ -1353,6 +1353,24 @@ tr:hover td { background: var(--c-surface-2); }
   border-color: var(--c-primary);
   box-shadow: 0 0 0 2px var(--c-primary-glow);
 }
+.settings-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.settings-form-row .budget-unlimited-label {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.budget-unlimited-label input {
+  accent-color: var(--c-primary);
+  cursor: pointer;
+}
 
 .settings-search { margin-bottom: var(--sp-4); }
 .settings-search .settings-input { max-width: 340px; }

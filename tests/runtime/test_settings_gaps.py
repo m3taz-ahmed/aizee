@@ -246,5 +246,5 @@ class TestApplyToKernel:
         k.settings_manager = sm
         k.budget.budgets = {"global": MagicMock(max_tokens=999)}
         apply_settings_to_kernel(k)
-        # 0 limit skipped (unlimited), nonexistent scope not created
-        assert k.budget.budgets["global"].max_tokens == 999
+        # Legacy 0 normalizes to unlimited (None); nonexistent scope not created
+        assert k.budget.budgets["global"].max_tokens is None

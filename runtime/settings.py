@@ -753,10 +753,12 @@ def apply_settings_to_kernel(kernel: Any) -> None:
 def _apply_budget_overrides(budget_mgr: Any, cfg: dict[str, Any]) -> None:
     """Override BudgetManager budgets from settings (on top of budget.json).
 
-    A value of ``0`` for ``max_tokens``/``max_cost_usd``/``max_calls`` means
-    "unlimited" (matches BudgetManager semantics where ``None`` = unlimited).
-    We skip those so we don't accidentally impose a zero budget.
+    For ``max_tokens``/``max_cost_usd``/``max_calls``, both explicit ``None``
+    and legacy ``0`` mean "unlimited" (matching BudgetManager semantics where
+    ``None`` = unlimited). Missing keys are skipped so partial updates cannot
+    accidentally remove an existing limit.
     """
+    numeric_limits = {"max_tokens", "max_cost_usd", "max_calls"}
     for scope, values in cfg.items():
         if not isinstance(values, dict):
             continue
@@ -768,11 +770,13 @@ def _apply_budget_overrides(budget_mgr: Any, cfg: dict[str, Any]) -> None:
             "on_exceed", "finalization_reserve", "token_weight_input",
             "token_weight_output", "fallback_model",
         ):
-            val = values.get(field)
-            # Skip None and skip 0 for numeric limits (0 = unlimited).
-            if val is None:
+            if field not in values:
                 continue
-            if field in ("max_tokens", "max_cost_usd", "max_calls") and val == 0:
+            val = values.get(field)
+            if field in numeric_limits and (val is None or val == 0):
+                setattr(existing, field, None)
+                continue
+            if val is None:
                 continue
             setattr(existing, field, val)
 

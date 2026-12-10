@@ -753,24 +753,30 @@ function updateGroupToggles() {
 function renderBudgetSettings(body, data) {
   const budget = data.budget || {};
   const scopes = ['global', 'session'];
-  let html = '';
+  const limitRow = (scope, cfg, field, label, step) => {
+    const rawValue = cfg[field];
+    const missing = rawValue === undefined;
+    const unlimited = !missing && (rawValue === null || Number(rawValue) === 0);
+    const displayValue = missing || rawValue === null ? '' : String(rawValue);
+    const stepAttr = step ? ` step="${step}"` : '';
+    return `<div class="settings-form-row">
+      <label>${escapeHtml(label)}</label>
+      <input type="number" class="settings-input budget-limit-input" data-budget="${escapeHtml(scope)}" data-field="${field}" data-missing="${missing ? 'true' : 'false'}" value="${escapeHtml(displayValue)}" min="0"${stepAttr} ${unlimited ? 'disabled' : ''}>
+      <label class="budget-unlimited-label" title="Disable this budget limit">
+        <input type="checkbox" class="budget-unlimited-toggle" data-budget-unlimited="${escapeHtml(scope)}" data-field="${field}" ${unlimited ? 'checked' : ''}>
+        <span>Unlimited</span>
+      </label>
+    </div>`;
+  };
+  let html = '<p class="muted">Unlimited stores an explicit null and disables that limit; use it carefully for cost because spend will not be capped.</p>';
   for (const scope of scopes) {
     const cfg = budget[scope] || {};
     html += `<div class="settings-group">
       <div class="settings-group-header"><h4>${escapeHtml(scope)}</h4></div>
       <div class="settings-group-body">
-        <div class="settings-form-row">
-          <label>Max Tokens</label>
-          <input type="number" class="settings-input" data-budget="${escapeHtml(scope)}" data-field="max_tokens" value="${cfg.max_tokens ?? 0}" min="0">
-        </div>
-        <div class="settings-form-row">
-          <label>Max Cost (USD)</label>
-          <input type="number" class="settings-input" data-budget="${escapeHtml(scope)}" data-field="max_cost_usd" value="${cfg.max_cost_usd ?? 0}" min="0" step="0.01">
-        </div>
-        <div class="settings-form-row">
-          <label>Max Calls</label>
-          <input type="number" class="settings-input" data-budget="${escapeHtml(scope)}" data-field="max_calls" value="${cfg.max_calls ?? 0}" min="0">
-        </div>
+        ${limitRow(scope, cfg, 'max_tokens', 'Max Tokens')}
+        ${limitRow(scope, cfg, 'max_cost_usd', 'Max Cost (USD)', '0.01')}
+        ${limitRow(scope, cfg, 'max_calls', 'Max Calls')}
         <div class="settings-form-row">
           <label>Period</label>
           <select class="settings-input" data-budget="${escapeHtml(scope)}" data-field="period">
@@ -805,6 +811,13 @@ function renderBudgetSettings(body, data) {
   body.innerHTML = html;  // aizee-scan: ignore XSS-INNERHTML - static template or escapeHtml-escaped fields
   body.querySelectorAll('.settings-input').forEach(el => {
     el.addEventListener('change', () => { settingsDirty = true; });
+  });
+  body.querySelectorAll('.budget-unlimited-toggle').forEach(el => {
+    el.addEventListener('change', () => {
+      const input = body.querySelector(`[data-budget="${el.dataset.budgetUnlimited}"][data-field="${el.dataset.field}"]`);
+      if (input) input.disabled = el.checked;
+      settingsDirty = true;
+    });
   });
 }
 
@@ -1002,12 +1015,18 @@ function collectSettingsData() {
     result.mcp_servers = servers;
   } else if (section === 'budget') {
     const budget = {};
+    const limitFields = ['max_tokens', 'max_cost_usd', 'max_calls'];
     body.querySelectorAll('[data-budget]').forEach(el => {
       const scope = el.dataset.budget;
       const field = el.dataset.field;
       if (!budget[scope]) budget[scope] = {};
       let val = el.value;
-      if (['max_tokens', 'max_calls'].includes(field)) val = clampInt(val, 0, 0, 100000000);
+      const unlimitedToggle = limitFields.includes(field)
+        ? body.querySelector(`[data-budget-unlimited="${scope}"][data-field="${field}"]`)
+        : null;
+      if (unlimitedToggle && unlimitedToggle.checked) val = null;
+      else if (el.dataset.missing === 'true' && String(el.value).trim() === '') return;
+      else if (['max_tokens', 'max_calls'].includes(field)) val = clampInt(val, 0, 0, 100000000);
       else if (['max_cost_usd', 'finalization_reserve', 'token_weight_input', 'token_weight_output'].includes(field)) val = clampFloat(val, 0, 0, 1000000000);
       else if (field === 'fallback_model') val = val.trim() || null;
       budget[scope][field] = val;

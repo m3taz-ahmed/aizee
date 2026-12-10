@@ -56,12 +56,25 @@ class TestBudgetOverride:
         assert kernel.budget.budgets["global"].max_tokens == 999_999
 
     def test_budget_zero_means_unlimited(self, tmp_root: Path) -> None:
-        """A max_tokens of 0 in settings must NOT impose a zero budget."""
+        """Legacy max_tokens=0 is normalized to BudgetManager's unlimited None."""
         sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
         sm.update_section("budget", {"global": {"max_tokens": 0}})
         kernel = _make_kernel(tmp_root)
-        # 0 should be skipped - the BudgetManager default (1_000_000) stays.
-        assert kernel.budget.budgets["global"].max_tokens != 0
+        assert kernel.budget.budgets["global"].max_tokens is None
+
+    def test_budget_null_means_unlimited(self, tmp_root: Path) -> None:
+        """Explicit null is the dashboard's machine-readable unlimited value."""
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("budget", {"global": {"max_cost_usd": None}})
+        kernel = _make_kernel(tmp_root)
+        assert kernel.budget.budgets["global"].max_cost_usd is None
+
+    def test_budget_missing_numeric_key_does_not_remove_limit(self, tmp_root: Path) -> None:
+        """Partial updates only touch the keys they explicitly include."""
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("budget", {"global": {"on_exceed": "warn"}})
+        kernel = _make_kernel(tmp_root)
+        assert kernel.budget.budgets["global"].max_tokens == 1_000_000
 
     def test_budget_on_exceed_applied(self, tmp_root: Path) -> None:
         sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
