@@ -10,14 +10,14 @@ chcp 65001 >nul
 title aiZee Dashboard
 cd /d "%~dp0"
 
-REM --- Pick a port (first arg or default 8080) ---
-set "PORT=8080"
+REM --- Pick a port (first arg or default 19265) ---
+set "PORT=19265"
 if not "%~1"=="" set "PORT=%~1"
 
 REM --- Find Python ---
 set "PYCMD="
-for %%c in (python py python3) do (
-    where %%c >nul 2>nul && (
+for %%c in (py python python3) do (
+    where %%c >nul 2>nul && %%c --version >nul 2>nul && (
         set "PYCMD=%%c"
         goto :found_py
     )
@@ -55,12 +55,16 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 REM --- Server is ready — open the browser ---
+set "DASH_URL=http://127.0.0.1:%PORT%"
+powershell -NoProfile -Command "try { (Invoke-WebRequest -Uri 'http://aizee:%PORT%/api/health' -UseBasicParsing -TimeoutSec 2).StatusCode | Out-Null; exit 0 } catch { exit 1 }" >nul 2>nul
+if %ERRORLEVEL% EQU 0 set "DASH_URL=http://aizee:%PORT%"
+
 echo [aiZee] Server is ready. Opening browser...
-start "" "http://127.0.0.1:%PORT%"
+start "" "%DASH_URL%"
 
 echo.
 echo  ============================================================
-echo   Dashboard is running at http://127.0.0.1:%PORT%
+echo   Dashboard is running at %DASH_URL%
 echo   Close this window to keep it running in the background.
 echo   To stop: close the "aiZee Dashboard Server" window
 echo   or press Ctrl+C in that window.

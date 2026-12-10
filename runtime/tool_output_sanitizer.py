@@ -36,6 +36,18 @@ from typing import ClassVar
 from runtime.defensive_injection import DefenseResult, DefensiveInjector
 from runtime.injection_detector import InjectionDetector, InjectionVerdict
 
+_RUN_NONCE: str | None = None
+
+
+def _run_nonce() -> str:
+    """Per-process boundary nonce — same run, same nonce (ARTEX per-run)."""
+    global _RUN_NONCE
+    if _RUN_NONCE is None:
+        from runtime.untrusted_frame import make_nonce
+
+        _RUN_NONCE = make_nonce()
+    return _RUN_NONCE
+
 
 @dataclass(frozen=True)
 class ToolSanitizeResult:
@@ -97,9 +109,19 @@ class ToolOutputSanitizer:
         self,
         detector: InjectionDetector | None = None,
         injector: DefensiveInjector | None = None,
+        *,
+        boundary: bool = False,
+        boundary_nonce: str | None = None,
     ) -> None:
         self._detector = detector or InjectionDetector()
         self._injector = injector or DefensiveInjector()
+        # Nonce-framed untrusted boundary (ARTEX ADR-001): when enabled,
+        # every tool output is returned wrapped in a nonce-tagged
+        # "data, not instructions" frame, and any markers embedded INSIDE
+        # the untrusted text are stripped as forgeries. Instance attribute
+        # so settings can toggle it live (see _apply_injection_defense_overrides).
+        self.boundary_enabled = boundary
+        self._boundary_nonce = boundary_nonce
 
     def sanitize(
         self,
@@ -142,7 +164,7 @@ class ToolOutputSanitizer:
             return ToolSanitizeResult(
                 tool_name=tool_name,
                 original_output=output,
-                sanitized_output=output,
+                sanitized_output=self._frame(output, tool_name),
                 was_sanitized=False,
                 verdict=verdict,
                 reason="clean",
@@ -153,12 +175,27 @@ class ToolOutputSanitizer:
         return ToolSanitizeResult(
             tool_name=tool_name,
             original_output=output,
-            sanitized_output=defense.hardened_prompt,
+            sanitized_output=self._frame(defense.hardened_prompt, tool_name),
             was_sanitized=True,
             verdict=verdict,
             defense=defense,
             reason=f"indirect injection detected in {tool_name}: {verdict.reason}",
         )
+
+    def _frame(self, text: str, tool_name: str) -> str:
+        """Wrap output in the nonce boundary when enabled; strip forgeries.
+
+        A boundary marker embedded in untrusted content is an attacker
+        posing as the harness — ``strip_frames`` removes it before the real
+        frame is applied, so the only markers in the context are ours.
+        """
+        if not self.boundary_enabled:
+            return text
+        from runtime.untrusted_frame import nonce_frame, strip_frames
+
+        cleaned, _ = strip_frames(text)
+        nonce = self._boundary_nonce or _run_nonce()
+        return nonce_frame(cleaned, nonce, source=tool_name)
 
     def sanitize_batch(
         self, outputs: list[str], tool_names: list[str] | None = None

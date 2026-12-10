@@ -18,7 +18,7 @@
 15. [CMD] Runtime Gate `[OS-EXE-01]`: Before ANY action, set `AIZEE_ROOT` if missing. Run `aizee check <action> --args '{"tokens":N}'` or `Kernel.act` to validate 6 gates: Probity → Guardian → Policy → LoopDetector → Budget → Audit. If `deny`/`block`, STOP and report.
 16. [CMD] Memory Sync `[OS-MEM-02]`: If `rules/`, `tech-stack/`, or `workflows/` changed, run `aizee memory ingest` and `graphify update .`.
 17. [CMD] MCP Sync `[OS-MCP-02]`: For IDE context, use `aizee_mcp/config.json` or `python aizee_mcp/aizee_server.py`.
-18. [CMD] Dashboard `[OS-DASH-01]`: For local dashboard, use `python dashboard/server.py 8080`. Use `AIZEE_DASHBOARD_TOKEN` (or legacy `AGENT_OS_DASHBOARD_TOKEN`) for auth — see `dashboard/server.py:138`.
+18. [CMD] Dashboard `[OS-DASH-01]`: For local dashboard, use `python dashboard/server.py` (default port `19265`; canonical hostname URL `http://aizee:19265/` when the optional hosts component is installed). Use `AIZEE_DASHBOARD_TOKEN` (or legacy `AGENT_OS_DASHBOARD_TOKEN`) for auth — see `dashboard/server.py:138`.
 19. [CMD] Validation Gate `[OS-VAL-01]`: Before handoff, run `python eval/harness.py` and ensure `all_pass: true`. Fix all `ruff`/`mypy`/`pytest`/`validate-globals` failures first.
 20. [CMD] Project Testing `[OS-TEST-01]`: For ANY project under aiZee, follow two-tier testing `[TEST-07]`:
     - FAST tier (during iteration): run ONLY targeted tests for touched code (~5s max). See `workflows/testing-tiers.md` for per-stack commands. Full fast tier (`aizee test`, all non-slow, no cov) is ~60-120s Linux / ~180s Windows — NOT 12s.

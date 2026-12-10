@@ -39,6 +39,7 @@ from .task_contract import TaskContractManager
 from .tech_stack import detect_stack
 from .telemetry import TelemetryCollector
 from .tracing import ConsoleSpanExporter, TracerProvider, with_span
+from .trusted_folders import TrustedFolders
 
 if TYPE_CHECKING:
     from memory.store import MemoryStore
@@ -80,7 +81,6 @@ class ActionSchema(BaseModel):
 # Single source of truth for status() and `aizee doctor` wiring checks
 # (AUDIT_REPORT H1/H5). Remove a name here when it gains a real caller.
 CONSTRUCTED_ONLY_SERVICES: tuple[str, ...] = (
-    "cross_tool_taint",
     "budget_advanced", "approval_sla", "agent_sli",
     "circuit_breaker", "durable_executor", "llm_attestor",
     "blast_radius",
@@ -700,7 +700,15 @@ class Kernel:
         # surfaced by status() and `aizee doctor` so degraded mode is
         # visible, not just log noise.
         self.disabled_defenses = []
-        self.skill_resolver = skill_resolver or SkillResolver(self.root, self.project_root)
+        # Trust-folder gating (FreeHand): project-level .ai/skills only load
+        # when enforcement is on AND the project root is trusted. Permissive
+        # by default (enforce:false) — no behavior change until opted in.
+        self.trusted_folders = TrustedFolders(
+            self.root / "state" / "trusted-folders.json", os_root=self.root
+        )
+        self.skill_resolver = skill_resolver or SkillResolver(
+            self.root, self.project_root, trust_store=self.trusted_folders
+        )
         self.persona = persona_detector or PersonaDetector(skill_resolver=self.skill_resolver)
         _init_core_services(self)
         _init_managers(self)

@@ -13,7 +13,14 @@ import pytest
 pytestmark = [pytest.mark.slow, pytest.mark.mcp]
 
 # Set up isolated root BEFORE importing the server module
+_PRIOR_ROOT = os.environ.get("AIZEE_ROOT")
 os.environ["AIZEE_ROOT"] = tempfile.mkdtemp(prefix="aizee_mcp_test_")
+_PRIOR_EMBEDDER = os.environ.get("AIZEE_EMBEDDER")
+os.environ["AIZEE_EMBEDDER"] = "fastembed"
+# Force the ONNX embedding backend while calling tools: torch (the
+# sentence-transformers default) hard-crashes natively on Python 3.14 under
+# xdist workers. fastembed is the torch-free path and is stable here; both
+# backends produce the same dims.
 ROOT = Path(os.environ["AIZEE_ROOT"])
 for sub in ("runtime/policies", "workflows", "rules", "tech-stack", "state", "brain"):
     (ROOT / sub).mkdir(parents=True, exist_ok=True)
@@ -31,18 +38,45 @@ for sub in ("runtime/policies", "workflows", "rules", "tech-stack", "state", "br
 from aizee_mcp.aizee_server import mcp  # noqa: E402
 
 
-def _call(name: str, arguments: dict) -> str:
+def _call_raw(name: str, arguments: dict) -> str:
     from aizee_mcp import aizee_server
 
-    os.environ["AIZEE_ROOT"] = str(ROOT)
-    aizee_server.reset_state()
     tool = mcp._tool_manager.get_tool(name)
     assert tool is not None
-    return tool.fn(**arguments)
+    with patch.dict(
+        os.environ,
+        {"AIZEE_ROOT": str(ROOT), "AIZEE_EMBEDDER": "fastembed"},
+    ):
+        aizee_server.reset_state()
+        return tool.fn(**arguments)
+
+
+def _unwrap_frame(result: str) -> str:
+    """Remove the authentic untrusted-output boundary for semantic assertions."""
+    lines = result.splitlines()
+    if (
+        len(lines) >= 3
+        and lines[0].startswith('<<<AIZEE-UNTRUSTED-OUTPUT nonce="')
+        and lines[-1].startswith('<<<END-AIZEE-UNTRUSTED-OUTPUT nonce="')
+    ):
+        return "\n".join(lines[1:-1])
+    return result
+
+
+def _call(name: str, arguments: dict) -> str:
+    return _unwrap_frame(_call_raw(name, arguments))
 
 
 # Ingest initial content so search/query tests have data to match.
 _call("ingest_memory", {})
+if _PRIOR_EMBEDDER is None:
+    os.environ.pop("AIZEE_EMBEDDER", None)
+else:
+    os.environ["AIZEE_EMBEDDER"] = _PRIOR_EMBEDDER
+if _PRIOR_ROOT is None:
+    os.environ.pop("AIZEE_ROOT", None)
+else:
+    os.environ["AIZEE_ROOT"] = _PRIOR_ROOT
 
 
 # ---------------------------------------------------------------------------
@@ -74,6 +108,13 @@ class TestToolsList:
         assert expected.issubset(names), f"Missing tools: {expected - names}"
         marketing = {n for n in names if n.split("_")[0] in ("seo", "ads", "social", "cro")}
         assert marketing == set(), f"Disabled marketing tools registered: {marketing}"
+
+    def test_tool_output_uses_untrusted_boundary(self):
+        raw = _call_raw("check_policy", {"action": "Read"})
+        assert raw.startswith('<<<AIZEE-UNTRUSTED-OUTPUT nonce="')
+        assert '\n<<<END-AIZEE-UNTRUSTED-OUTPUT nonce="' in raw
+        data = json.loads(_unwrap_frame(raw))
+        assert data["ok"] is True
 
 
 # ---------------------------------------------------------------------------

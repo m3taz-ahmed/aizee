@@ -94,6 +94,7 @@ class TestBuildCategories:
         assert "env" in keys
         assert "os_files" in keys
         assert "mcp_configs" in keys
+        assert "local_hostname" in keys
 
     def test_learned_categories_are_marked(self, tmp_path: Path) -> None:
         cats = _build_categories(tmp_path)
@@ -108,6 +109,18 @@ class TestBuildCategories:
         os_keys = {c.key for c in cats if not c.is_learned}
         assert "package" in os_keys
         assert "os_files" in os_keys
+        assert "local_hostname" in os_keys
+
+    def test_local_hostname_is_action_only_delete_default(self, tmp_path: Path) -> None:
+        cats = _build_categories(tmp_path)
+        cat = next(c for c in cats if c.key == "local_hostname")
+        assert cat.label == "Local hostname entry (aizee)"
+        assert cat.paths == []
+        assert cat.is_learned is False
+        assert cat.action is CategoryAction.DELETE
+        assert "managed hosts entry" in cat.description
+        assert "admin/sudo" in cat.description
+        assert cats.index(cat) < next(i for i, c in enumerate(cats) if c.key == "os_files")
 
 
 class TestCreateBackup:
@@ -247,3 +260,21 @@ class TestInteractiveUninstall:
         # Empty directory with no aiZee files
         rc = interactive_uninstall(tmp_path, assume_yes=True)
         assert rc == 0
+
+    def test_local_hostname_included_in_filtered_categories(self, fake_root: Path) -> None:
+        captured: dict[str, list[UninstallCategory]] = {}
+
+        def capture_execute(
+            root: Path,
+            cats: list[UninstallCategory],
+            do_backup: Path | None,
+            assume_yes: bool,
+        ) -> int:
+            captured["cats"] = cats
+            return 0
+
+        with patch("runtime.uninstaller._execute_uninstall", side_effect=capture_execute):
+            rc = interactive_uninstall(fake_root, assume_yes=True)
+
+        assert rc == 0
+        assert "local_hostname" in {c.key for c in captured["cats"]}

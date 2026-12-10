@@ -1,6 +1,6 @@
 {
   "kind": "skill",
-  "count": 371,
+  "count": 372,
   "skills": {
     "ab-testing": {
       "file": "ab-testing/SKILL.md",
@@ -78,6 +78,22 @@
         "run fix"
       ],
       "sha256": "2f943126c86d8cb5214c177650fa2541151204dd9d8b9edbf13e0765d93eb496"
+    },
+    "aeo-audit": {
+      "file": "aeo-audit/SKILL.md",
+      "description": "AEO/GEO audit — measure how a brand shows up in AI answers (ChatGPT, Claude, Gemini, Perplexity, Copilot). Builds buyer-question prompt sets, collects answers, scores mentions vs citations vs recommen",
+      "invoke": "auto",
+      "triggers": [
+        "aeo",
+        "aeo audit",
+        "ai recommendations",
+        "ai search visibility",
+        "answer engine optimization",
+        "chatgpt visibility",
+        "generative engine optimization",
+        "geo"
+      ],
+      "sha256": "1116fabf4302ba22d9d9d5eb6fe0663dc8e5697f128eb35aedb3266cd30801cf"
     },
     "affiliate-manager": {
       "file": "affiliate-manager/SKILL.md",
@@ -2207,7 +2223,7 @@
         "tracked changes",
         "word document"
       ],
-      "sha256": "76ba6d6580a159659c29fb6ab732f27a7873cdfe8d8a31c5be4fbc706d09c37f"
+      "sha256": "dd9f5b14b522acfc24ee96a377531f2cd4e9aa6726f55b6b018772e56033ab5c"
     },
     "durable-execution-lord": {
       "file": "durable-execution-lord/SKILL.md",
@@ -2389,7 +2405,7 @@
         "skill script contract",
         "skill scripts"
       ],
-      "sha256": "b468e591ebe5c0ad4843a027c83e6354e06e8e3313a03a45df71f8b1eb26eabb"
+      "sha256": "dc34839f5dfad3a3b9a4306d4910b9a34cf95a7c3a9642507c0a25d5d999b872"
     },
     "filament-performance-lord": {
       "file": "filament-performance-lord/SKILL.md",
@@ -3755,7 +3771,7 @@
         "مستندات رسمية",
         "وورد عربي"
       ],
-      "sha256": "817807662676d2f6da59df53dfa9dd8733d68460d8284e1c03a853a760cb177c"
+      "sha256": "5ccb73c00f9d66d6b101be082956b565622cb10198c10fe0894d13f150964c63"
     },
     "onboarding": {
       "file": "onboarding/SKILL.md",
@@ -4101,7 +4117,7 @@
         "pdf",
         "split pdf"
       ],
-      "sha256": "21d62f0143ae377e32364c4e47d1f5229e1ea813f69f7a9bdca6de984c55b3eb"
+      "sha256": "10e2ca5e6d112a1ca9944a55be63870d139062287e4b2d93b2242e2fd60c5892"
     },
     "performance-engineer": {
       "file": "performance-engineer.md",
@@ -6011,7 +6027,7 @@
         "workbook",
         "xlsx"
       ],
-      "sha256": "94e1b4add40b54714cf72a5ced08f37fe54041009aa45a3315534aad31ef510a"
+      "sha256": "4e57d43f1da1557f648591cf2af2e713c4316367eac4803a7a4371efac5e1e7c"
     }
   }
 }

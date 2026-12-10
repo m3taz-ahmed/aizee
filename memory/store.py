@@ -208,7 +208,10 @@ class _DecayHelper:
 
         Updates the decay table: increments access count and updates
         last_accessed timestamp. Creates the row if it doesn't exist.
+        No-op when ``memory.decay_enabled`` is false in settings.
         """
+        if not self._store.decay_active():
+            return
         self._ensure_decay_table()
         now = datetime.now(timezone.utc).isoformat()
         with self._store._conn() as conn:
@@ -242,8 +245,11 @@ class _DecayHelper:
 
         Reduces decay_score by decay_rate for all memories. Memories that
         haven't been accessed recently decay faster. Returns the number
-        of memories updated.
+        of memories updated. No-op (returns 0) when ``memory.decay_enabled``
+        is false in settings.
         """
+        if not self._store.decay_active():
+            return 0
         self._ensure_decay_table()
         with self._store._conn() as conn:
             cur = conn.execute(
@@ -326,7 +332,8 @@ class _SearchHelper:
         self, query: str, k: int = 5, kind: str | None = None, source: str | None = None
     ) -> list[dict[str, Any]]:
         """Search using vector index, optionally filtered by kind/source and temporal validity."""
-        if not self._store.vector or not self._store.vector.is_available():
+        vec = self._store.vector
+        if vec is None or not self._store.vector_active():
             return []
         ids: list[str] | None = None
         if kind or source:
@@ -350,14 +357,14 @@ class _SearchHelper:
             ids = [row["id"] for row in rows]
             if not ids:
                 return []
-        return self._store.vector.search(query, k=k, ids=ids)
+        return vec.search(query, k=k, ids=ids)
 
     def search_hybrid(
         self, query: str, k: int = 5, kind: str | None = None,
         source: str | None = None, explain: bool = False
     ) -> list[dict[str, Any]]:
         """Hybrid search combining FTS, vector, and entity boosting."""
-        if not self._store.vector or not self._store.vector.is_available():
+        if not self._store.vector_active():
             return [
                 {"id": m.id, "kind": m.kind, "source": m.source,
                  "content": m.content, "score": None}
@@ -698,6 +705,33 @@ class MemoryStore(BaseRepository):
         # Additive schema-integrity check: warn on drift, never block init.
         self._verify_schema()
 
+    def _memory_flag(self, name: str, default: bool = True) -> bool:
+        """Read a ``memory`` settings-section flag live (settings override layer).
+
+        Flags are read per operation so a dashboard toggle + restart takes
+        effect without rebuilding the store. Fail-safe: any settings error
+        yields the default (feature on). Stores rooted outside the OS root
+        read their own root's settings file - when absent they get defaults,
+        so the toggle governs the OS-root memory (the primary store).
+        """
+        try:
+            from runtime.settings import get_settings_manager
+
+            val = get_settings_manager(self.root).get_section("memory").get(name)
+            return bool(val) if isinstance(val, bool) else default
+        except Exception:
+            return default
+
+    def vector_active(self) -> bool:
+        """True when vector search is both available AND enabled in settings."""
+        if not self.vector or not self.vector.is_available():
+            return False
+        return self._memory_flag("vector_search", True)
+
+    def decay_active(self) -> bool:
+        """True when decay tracking is enabled in settings."""
+        return self._memory_flag("decay_enabled", True)
+
     def _load_integrity_key(self) -> str:
         """Resolve the HMAC key for memory signing.
 
@@ -969,7 +1003,11 @@ class MemoryStore(BaseRepository):
         # Re-ingesting unchanged files produces duplicate IDs that SQLite
         # silently ignores (INSERT OR IGNORE), but faiss's add_with_ids
         # crashes on duplicate IDs ("id already present in index").
-        if self.vector and self.vector.is_available():
+        # Gated on the ``memory.vector_search`` settings toggle: when vector
+        # search is off, embedding cost on writes is skipped too. Caveat:
+        # memories written while disabled are unindexed - re-ingest after
+        # re-enabling to backfill the index.
+        if self.vector is not None and self.vector_active():
             new_memories = [m for m in memories if m.id not in pre_existing]
             if new_memories:
                 self.vector.add_batch(

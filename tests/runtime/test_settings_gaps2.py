@@ -193,6 +193,17 @@ class TestAppliers:
         _apply_injection_defense_overrides(k, {"block_threshold": 5, "suspicious_threshold": 2})
         assert k.injection_detector.block_threshold == 5
 
+    def test_injection_defense_gateway_sync_failure_failsoft(self, monkeypatch):
+        import runtime.agent_gateway as agent_gateway
+
+        def boom(**_kwargs):
+            raise RuntimeError("gateway sync down")
+
+        monkeypatch.setattr(agent_gateway, "configure_shared_detector", boom)
+        k = MagicMock()
+        _apply_injection_defense_overrides(k, {"block_threshold": 5, "injection_detector": False})
+        assert k._settings_injection["injection_detector"] is False
+
     def test_persona_overrides(self):
         p = MagicMock()
         p.PERSONAS = {"coder": {}}

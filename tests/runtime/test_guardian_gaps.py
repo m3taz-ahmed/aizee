@@ -146,6 +146,18 @@ class TestKillSwitch:
         assert triggered is False
 
 
+class TestDisabledRules:
+    def test_disabled_rule_skipped(self):
+        g = Guardian([
+            {"name": "off", "decision": "deny"},
+            {"name": "on", "decision": "allow"},
+        ])
+        g.disabled_rule_names.add("off")
+        d = g.authorize(ActionRequest(tool="T", attributes={}))
+        assert d.status == DecisionStatus.ALLOW
+        assert d.rule_name == "on"
+
+
 class TestInvokeArgs:
     def test_positional_args_mapped(self):
         seen = {}

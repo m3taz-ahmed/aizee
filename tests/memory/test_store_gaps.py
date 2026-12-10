@@ -127,3 +127,22 @@ class TestSchemaVerify:
         with s._conn() as conn:
             conn.execute("CREATE TABLE stray_drift (x)")
         s._verify_schema()  # warns, never raises
+
+
+class TestDecayDisabled:
+    def test_record_access_and_apply_decay_noop(self, tmp_path, monkeypatch):
+        s = _store(tmp_path)
+        monkeypatch.setattr(s, "decay_active", lambda: False)
+        s.record_access("mem_x")
+        assert s.apply_decay() == 0
+
+    def test_memory_flag_settings_error_returns_default(self, tmp_path, monkeypatch):
+        import runtime.settings as settings_mod
+
+        def boom(*_args, **_kwargs):
+            raise RuntimeError("settings down")
+
+        monkeypatch.setattr(settings_mod, "get_settings_manager", boom)
+        s = _store(tmp_path)
+        assert s._memory_flag("vector_search", True) is True
+        assert s._memory_flag("decay_enabled", False) is False

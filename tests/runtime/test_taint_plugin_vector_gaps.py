@@ -602,6 +602,7 @@ class TestVectorMemoryGaps:
             e.embed(["x"])
 
     def test_embedder_singleton_reuse(self, monkeypatch):
+        monkeypatch.setenv("AIZEE_EMBEDDER", "st")
         m1 = type("M", (), {})()
         monkeypatch.setattr(vec_mod.Embedder, "_singleton", m1)
         monkeypatch.setattr(vec_mod.Embedder, "_singleton_model_name", "m1")

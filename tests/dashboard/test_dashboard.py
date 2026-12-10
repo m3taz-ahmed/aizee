@@ -166,6 +166,7 @@ def test_dashboard_payload_size_limit(monkeypatch):
     import dashboard.server as dash_server
     original_max = dash_server._MAX_BODY_SIZE
     dash_server._MAX_BODY_SIZE = 64
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     try:
         server, port = _serve(tmp, monkeypatch)
         try:
@@ -201,6 +202,7 @@ def test_dashboard_rate_limit_exceeded(monkeypatch):
     original_limit = dash_server._rate_limit
     dash_server._rate_limit = 2
     dash_server._rate_state.clear()
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     try:
         server, port = _serve(tmp, monkeypatch)
         try:
@@ -225,6 +227,7 @@ def test_dashboard_rate_limit_disabled(monkeypatch):
     """Line 66: rate limit disabled when _rate_limit <= 0."""
     tmp = Path(tempfile.mkdtemp(prefix="aizee_dash_rld_"))
     import dashboard.server as dash_server
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     original_limit = dash_server._rate_limit
     dash_server._rate_limit = 0
     dash_server._rate_state.clear()
@@ -243,9 +246,10 @@ def test_dashboard_rate_limit_disabled(monkeypatch):
         dash_server._rate_state.clear()
 
 
-def test_dashboard_rate_limit_window_reset():
+def test_dashboard_rate_limit_window_reset(monkeypatch):
     """Line 71: rate limit window resets after _rate_window seconds."""
     import dashboard.server as dash_server
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     dash_server._rate_state.clear()
     dash_server._rate_limit = 120
     dash_server._rate_window = 0.01  # 10ms window
@@ -265,9 +269,10 @@ def test_dashboard_rate_limit_window_reset():
         dash_server._rate_state.clear()
 
 
-def test_dashboard_rate_limit_eviction():
+def test_dashboard_rate_limit_eviction(monkeypatch):
     """Lines 76-81: stale entries are evicted when max entries exceeded."""
     import dashboard.server as dash_server
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     original_max = dash_server._rate_max_entries
     original_window = dash_server._rate_window
     dash_server._rate_state.clear()
@@ -293,9 +298,10 @@ def test_dashboard_rate_limit_eviction():
 # Trusted proxies / X-Forwarded-For
 # ---------------------------------------------------------------------------
 
-def test_dashboard_client_ip_trusted_proxy():
+def test_dashboard_client_ip_trusted_proxy(monkeypatch):
     """Lines 88-90: X-Forwarded-For is used when direct IP is a trusted proxy."""
     import dashboard.server as dash_server
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     original_proxies = dash_server._TRUSTED_PROXIES
     dash_server._TRUSTED_PROXIES = {"127.0.0.1"}
     try:
@@ -312,9 +318,10 @@ def test_dashboard_client_ip_trusted_proxy():
         dash_server._TRUSTED_PROXIES = original_proxies
 
 
-def test_dashboard_client_ip_no_trusted_proxy():
+def test_dashboard_client_ip_no_trusted_proxy(monkeypatch):
     """Lines 88-90: direct IP used when not a trusted proxy."""
     import dashboard.server as dash_server
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     original_proxies = dash_server._TRUSTED_PROXIES
     dash_server._TRUSTED_PROXIES = set()
     try:
@@ -381,9 +388,9 @@ def test_dashboard_origin_from_allowed_origins(monkeypatch):
     try:
         time.sleep(0.1)
         req = Request(f"http://127.0.0.1:{port}/api/status", method="GET")
-        req.add_header("Origin", "http://127.0.0.1:8080")
+        req.add_header("Origin", "http://127.0.0.1:19265")
         with urlopen(req) as resp:
-            assert resp.headers.get("Access-Control-Allow-Origin") == "http://127.0.0.1:8080"
+            assert resp.headers.get("Access-Control-Allow-Origin") == "http://127.0.0.1:19265"
     finally:
         server.shutdown()
 
@@ -1574,10 +1581,10 @@ def test_dashboard_sse_with_allowed_origin(monkeypatch):
     try:
         time.sleep(0.1)
         req = Request(f"http://127.0.0.1:{port}/api/events")
-        req.add_header("Origin", "http://127.0.0.1:8080")
+        req.add_header("Origin", "http://127.0.0.1:19265")
         try:
             resp = urlopen(req, timeout=3)
-            assert resp.headers.get("Access-Control-Allow-Origin") == "http://127.0.0.1:8080"
+            assert resp.headers.get("Access-Control-Allow-Origin") == "http://127.0.0.1:19265"
             resp.close()
         except Exception:  # pragma: no cover
             pass

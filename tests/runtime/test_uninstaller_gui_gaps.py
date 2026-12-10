@@ -391,6 +391,32 @@ class TestHeadlessCallbacks:
             g._create_backup(tmp_path / "b.zip")
         assert any("may be empty" in m for m in logged)
 
+    @pytest.mark.parametrize("ok,status", [
+        (True, "OK"),
+        (False, "not removed"),
+    ])
+    def test_delete_single_local_hostname_headless(self, tmp_path, ok, status):
+        from runtime.uninstaller import UninstallCategory
+        from runtime.uninstaller_gui import UninstallerGUI
+
+        g = UninstallerGUI.__new__(UninstallerGUI)
+        g.root_path = tmp_path
+        cat = UninstallCategory(
+            key="local_hostname", label="Local hostname", paths=[],
+            description="", is_learned=False,
+        )
+        logged = []
+        with patch(
+            "runtime.uninstaller_gui.remove_local_hostname",
+            return_value=(ok, "detail text"),
+        ) as remove_hostname, patch.object(
+            g, "_log", create=True, side_effect=logged.append
+        ):
+            g._delete_single_category(cat)
+
+        remove_hostname.assert_called_once_with(tmp_path)
+        assert logged == [f"local hostname {status}: detail text\n"]
+
 
 class TestWorker:
     def test_run_uninstall_no_backup(self, gui):
@@ -493,6 +519,39 @@ class TestDeleteSingle:
         with patch("runtime.uninstaller_gui.remove_mcp_config_entries", return_value=["a", "b"]):
             gui._delete_single_category(cat)
         assert "configs cleaned: 2" in gui.log_queue.get_nowait()
+
+    def test_local_hostname_success_branch(self, gui):
+        from runtime.uninstaller import UninstallCategory
+
+        cat = UninstallCategory(
+            key="local_hostname", label="Local hostname", paths=[],
+            description="", is_learned=False,
+        )
+        with patch(
+            "runtime.uninstaller_gui.remove_local_hostname",
+            return_value=(True, "exit 0: removed"),
+        ) as remove_hostname:
+            gui._delete_single_category(cat)
+
+        remove_hostname.assert_called_once_with(gui.root_path)
+        assert "local hostname OK: exit 0: removed" in gui.log_queue.get_nowait()
+
+    def test_local_hostname_failure_branch_is_nonfatal(self, gui):
+        from runtime.uninstaller import UninstallCategory
+
+        cat = UninstallCategory(
+            key="local_hostname", label="Local hostname", paths=[],
+            description="", is_learned=False,
+        )
+        with patch(
+            "runtime.uninstaller_gui.remove_local_hostname",
+            return_value=(False, "exit 3: permission/elevation failure"),
+        ):
+            gui._delete_single_category(cat)
+
+        assert "local hostname not removed: exit 3: permission/elevation failure" in (
+            gui.log_queue.get_nowait()
+        )
 
 
 class TestRun:

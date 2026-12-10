@@ -72,17 +72,42 @@ class GuardrailRule:
 
 
 class ForbidCommandPattern(GuardrailRule):
-    """Block shell commands matching a regex."""
+    """Block shell commands matching a regex.
 
-    def __init__(self, name: str, pattern: str, message: str) -> None:
+    ARTEX argv discipline: the pattern is evaluated against the raw line
+    AND against each simple command extracted by ``runtime.argv_guard``
+    (env/sudo/xargs/`bash -c` wrappers unwind to depth 3, pipelines split).
+    A wrapper never hides its payload: ``bash -c "rm -rf /"`` trips a
+    ``rm`` rule. With ``strict: true`` (YAML ``strict`` key), a command the
+    parser cannot fully analyze (``possible_match``) violates the rule —
+    fail-closed, the ARTEX "possible match is a match" convention.
+    """
+
+    def __init__(self, name: str, pattern: str, message: str, strict: bool = False) -> None:
         self.name = name
         self._pattern = re.compile(pattern)
         self._message = message
+        self._strict = strict
 
     def check(self, event: dict[str, Any]) -> GuardrailViolationError | None:
+        if event.get("type") != "exec":
+            return None
         command = event.get("command", "")
-        if event.get("type") == "exec" and isinstance(command, str) and self._pattern.search(command):
+        if not isinstance(command, str):
+            return None
+        if self._pattern.search(command):
             return GuardrailViolationError(self.name, self._message)
+        from runtime.argv_guard import analyze
+
+        report = analyze(command)
+        for simple in report.commands:
+            if self._pattern.search(" ".join(simple.argv)):
+                return GuardrailViolationError(self.name, self._message)
+        if self._strict and report.possible_match:
+            return GuardrailViolationError(
+                self.name,
+                f"{self._message} (unparseable command — fail-closed: {'; '.join(report.notes[:2])})",
+            )
         return None
 
 
@@ -176,7 +201,10 @@ def build_rule(config: dict[str, Any]) -> GuardrailRule | None:
     kind = config.get("kind")
     name = config.get("name", kind or "anonymous")
     if kind == "forbidCommandPattern":
-        return ForbidCommandPattern(name, config["pattern"], config["message"])
+        return ForbidCommandPattern(
+            name, config["pattern"], config["message"],
+            strict=bool(config.get("strict", False)),
+        )
     if kind == "requireCommand":
         return RequireCommand(name, config["before"], config["after"], config["message"])
     if kind == "forbidContentPattern":

@@ -12,6 +12,7 @@
 #   ./install.sh --skip-pip     # Skip pip install
 #   ./install.sh --skip-graphify    # Skip graphify build
 #   ./install.sh --skip-mcp     # Skip MCP config generation
+#   ./install.sh --enable-hostname  # Opt in to managed local hostname (http://aizee:19265/; sudo consent)
 set -euo pipefail
 
 # ---------------------------------------------------------------------------
@@ -23,6 +24,7 @@ UPDATE=false
 SKIP_PIP=false
 SKIP_GRAPHIFY=false
 SKIP_MCP=false
+ENABLE_HOSTNAME=false
 INSTALL_DIR=""
 REPO="$(cd "$(dirname "$0")" && pwd)"
 
@@ -34,6 +36,7 @@ while [[ $# -gt 0 ]]; do
         --skip-pip)      SKIP_PIP=true; shift ;;
         --skip-graphify) SKIP_GRAPHIFY=true; shift ;;
         --skip-mcp)      SKIP_MCP=true; shift ;;
+        --enable-hostname) ENABLE_HOSTNAME=true; shift ;;
         *) echo "Unknown option: $1" >&2; exit 1 ;;
     esac
 done
@@ -628,6 +631,35 @@ EOF
     ok "CLI shim: $BIN_DIR/aizee"
 else
     echo "WhatIf: would write CLI shim $BIN_DIR/aizee -> $PY $ROOT/aizee_cli.py"
+fi
+
+# ---------------------------------------------------------------------------
+# 11a. Optional local hostname setup (explicit opt-in)
+# ---------------------------------------------------------------------------
+
+if $ENABLE_HOSTNAME; then
+    step "Optional local hostname setup"
+    if $WHATIF; then
+        echo "WhatIf: $PY $ROOT/scripts/aizee_hostname.py install --root $ROOT --elevate"
+    elif [[ ! -f "$ROOT/scripts/aizee_hostname.py" ]]; then
+        warn "Local hostname helper not found at $ROOT/scripts/aizee_hostname.py; continuing without it"
+    else
+        hostname_output=""
+        if hostname_output="$("$PY" "$ROOT/scripts/aizee_hostname.py" install --root "$ROOT" --elevate 2>&1)"; then
+            hostname_exit=0
+        else
+            hostname_exit=$?
+        fi
+        if [[ -n "$hostname_output" ]]; then
+            printf '%s\n' "$hostname_output"
+        fi
+        case "$hostname_exit" in
+            0) ok "Local hostname configured: http://aizee:19265/" ;;
+            3) warn "Local hostname not configured: admin/sudo consent unavailable or declined; continuing without it" ;;
+            2) warn "Local hostname not configured: existing conflicting or unparseable hosts entry; continuing without it" ;;
+            *) warn "Local hostname setup failed (exit code $hostname_exit); continuing without it" ;;
+        esac
+    fi
 fi
 
 # ---------------------------------------------------------------------------

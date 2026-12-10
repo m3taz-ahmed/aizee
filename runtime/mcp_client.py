@@ -347,7 +347,8 @@ class McpClient:
             return None
 
     def _enforce_result(
-        self, tool_name: str, result: dict[str, Any]
+        self, tool_name: str, result: dict[str, Any],
+        arguments: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Run post-execution guardrails on a successful tool result.
 
@@ -366,13 +367,17 @@ class McpClient:
         from runtime.enforcement import enforce_tool_result_root
 
         try:
-            ok, out = enforce_tool_result_root(self.os_root, self.server_name, tool_name, text)
+            ok, out = enforce_tool_result_root(self.os_root, self.server_name, tool_name, text, args=arguments)
         except Exception as exc:  # pragma: no cover
             _logger.warning("MCP result enforcement error (degraded): %s", exc, exc_info=True)
             return result
         if not ok:
             return {"ok": False, "error": f"Result blocked by agent_gateway: {out}", "gated": True}
-        if out != text:
+        # Type fidelity: only string payloads are replaced with the enforced
+        # text (framed/redacted). Structured payloads keep their original
+        # type - scanning and blocking still apply, but serializing a clean
+        # dict into a framed string would break programmatic consumers.
+        if out != text and isinstance(payload, str):
             result = dict(result)
             result["result"] = out
         return result
@@ -632,7 +637,7 @@ class McpClient:
             return {"ok": False, "error": str(exc)}
         if "error" in resp:
             return {"ok": False, "error": resp["error"]}
-        return self._enforce_result(tool_name, {"ok": True, "result": resp.get("result")})
+        return self._enforce_result(tool_name, {"ok": True, "result": resp.get("result")}, arguments)
 
     def list_tools(self) -> dict[str, Any]:
         """tools/list — the server's live tool surface (freeze/drift checks)."""
@@ -695,7 +700,7 @@ class McpClient:
             await self._async_terminate(proc)
         if "error" in resp:
             return {"ok": False, "error": resp["error"]}
-        return self._enforce_result(tool_name, {"ok": True, "result": resp.get("result")})
+        return self._enforce_result(tool_name, {"ok": True, "result": resp.get("result")}, arguments)
 
     async def _async_spawn(self) -> asyncio.subprocess.Process | dict[str, Any]:
         """Spawn async subprocess. Returns process or error dict."""

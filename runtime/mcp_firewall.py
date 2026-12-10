@@ -256,6 +256,9 @@ class McpFirewall:
         )
         self.default_action = default_action
         self._denials: dict[str, int] = {}
+        # Rule names disabled via the settings override layer
+        # (``mcp_firewall.rules`` section: ``{rule_name: {"enabled": false}}``).
+        self.disabled_rule_names: set[str] = set()
 
     def add_rule(self, rule: ToolAccessRule) -> None:
         self._rules.append(rule)
@@ -264,6 +267,8 @@ class McpFirewall:
     def evaluate(self, tool_name: str, args: dict[str, Any]) -> FirewallVerdict:
         """Evaluate a tool call against the rule set. First match wins."""
         for rule in self._rules:
+            if rule.name in self.disabled_rule_names:
+                continue
             if not rule.matches_tool(tool_name):
                 continue
             if rule.condition:

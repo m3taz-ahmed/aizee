@@ -288,3 +288,32 @@ def test_gui_installer_has_preflight_checks():
     assert "CheckUvx" in content
     assert "CheckDisk" in content
     assert "Invoke-PreFlightChecks" in content
+
+
+def test_install_ps1_has_hostname_opt_in():
+    """Verify install.ps1 exposes and invokes the opt-in hostname helper."""
+    content = (_REPO / "install.ps1").read_text(encoding="utf-8")
+    assert "[switch]$EnableHostname" in content
+    assert '$hostnameScript = Join-Path $Root "scripts\\aizee_hostname.py"' in content
+    assert "& $PyExe @PyOpt $hostnameScript install --root $Root --elevate" in content
+    assert "http://aizee:19265/" in content
+
+
+def test_install_sh_has_hostname_opt_in():
+    """Verify install.sh exposes and invokes the opt-in hostname helper."""
+    content = (_REPO / "install.sh").read_text(encoding="utf-8")
+    assert "--enable-hostname" in content
+    assert "ENABLE_HOSTNAME" in content
+    assert '"$PY" "$ROOT/scripts/aizee_hostname.py" install --root "$ROOT" --elevate' in content
+    assert "http://aizee:19265/" in content
+
+
+def test_gui_installer_has_hostname_checkbox():
+    """Verify GUI exposes and forwards the local hostname opt-in."""
+    content = (_REPO / "installer" / "gui_installer.ps1").read_text(encoding="utf-8")
+    assert "[switch]$EnableHostname" in content
+    checkbox_lines = [line for line in content.splitlines() if 'x:Name="CompLocalHostname"' in line]
+    assert checkbox_lines, "Missing CompLocalHostname checkbox"
+    assert 'IsChecked="True"' in checkbox_lines[0]
+    assert "writes a managed hosts entry" in checkbox_lines[0]
+    assert '"-EnableHostname"' in content
