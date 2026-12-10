@@ -110,11 +110,10 @@ class TestToolsList:
         marketing = {n for n in names if n.split("_")[0] in ("seo", "ads", "social", "cro")}
         assert marketing == set(), f"Disabled marketing tools registered: {marketing}"
 
-    def test_tool_output_uses_untrusted_boundary(self):
+    def test_tool_output_preserves_machine_json_contract(self):
         raw = _call_raw("check_policy", {"action": "Read"})
-        assert raw.startswith('<<<AIZEE-UNTRUSTED-OUTPUT nonce="')
-        assert '\n<<<END-AIZEE-UNTRUSTED-OUTPUT nonce="' in raw
-        data = json.loads(_unwrap_frame(raw))
+        assert not raw.startswith('<<<AIZEE-UNTRUSTED-OUTPUT nonce="')
+        data = json.loads(raw)
         assert data["ok"] is True
 
 
