@@ -187,12 +187,25 @@ class AuditLogger:
         self._cache_lock = threading.Lock()
         # Dropped-write counter: fail-open writes are counted (never silent).
         self.dropped = 0
-        # Retention period (configurable via env var). Default: 183 days (~6 months).
-        # Set AIZEE_AUDIT_RETENTION_DAYS=0 to disable automatic purge entirely.
+        # Retention period. Default: 183 days (~6 months).
+        # Precedence: explicit AIZEE_AUDIT_RETENTION_DAYS env var wins over
+        # the settings override layer (``audit.retention_days``); settings
+        # apply only when the env var is absent. Set either to 0 to disable
+        # automatic purge entirely.
+        self._retention_from_env = "AIZEE_AUDIT_RETENTION_DAYS" in os.environ
         try:
             self._retention_days = int(os.environ.get("AIZEE_AUDIT_RETENTION_DAYS", self._DEFAULT_RETENTION_DAYS))
         except ValueError:
             self._retention_days = self._DEFAULT_RETENTION_DAYS
+
+    @property
+    def retention_days(self) -> int:
+        """Public accessor for the retention period (settings override layer)."""
+        return self._retention_days
+
+    @retention_days.setter
+    def retention_days(self, days: int) -> None:
+        self._retention_days = int(days)
 
     def _purge_expired_rotations(self) -> None:
         """Delete rotated audit logs older than the retention period.

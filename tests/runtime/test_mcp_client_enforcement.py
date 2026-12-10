@@ -1,4 +1,4 @@
-"""Coverage tests: McpClient enforcement paths + protocol negotiation errors."""
+﻿"""Coverage tests: McpClient enforcement paths + protocol negotiation errors."""
 
 from __future__ import annotations
 
@@ -142,7 +142,7 @@ def test_enforce_result_passthrough_not_ok(tmp_path: Path) -> None:
 def test_enforce_result_clean_payload(tmp_path: Path) -> None:
     client = McpClient("test", _enforce_root(tmp_path), enforce=True)
     r = client._enforce_result("read_file", {"ok": True, "result": "a clean result"})
-    assert r["ok"] is True and r["result"] == "a clean result"
+    assert r["ok"] is True and "a clean result" in r["result"]
 
 
 def test_enforce_result_dict_payload(tmp_path: Path) -> None:

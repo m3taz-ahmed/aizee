@@ -164,3 +164,177 @@ class TestReapplyOnReload:
         reload_settings_manager(tmp_root)
         kernel2 = _make_kernel(tmp_root)
         assert kernel2.policy.default_action == "deny"
+
+
+# --- Behavioral enforcement tests: the toggle must actually DO something ---
+
+
+class TestGuardianKillSwitchBehavior:
+    def test_kill_switch_rule_created_from_settings(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("guardian", {"kill_switch": {"cost_ceiling": 0.5}})
+        kernel = _make_kernel(tmp_root)
+        rules = kernel.guardian.settings_kill_switch_rules
+        assert len(rules) == 1
+        assert rules[0].rule_type == "cost_ceiling"
+        assert rules[0].limit == 0.5
+
+    def test_kill_switch_zero_disables_type(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("guardian", {"kill_switch": {"cost_ceiling": 0, "tool_call_count": 0}})
+        kernel = _make_kernel(tmp_root)
+        assert kernel.guardian.settings_kill_switch_rules == []
+
+    def test_cost_ceiling_rule_triggers_behaviorally(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("guardian", {"kill_switch": {"cost_ceiling": 0.5}})
+        kernel = _make_kernel(tmp_root)
+        rule = kernel.guardian.settings_kill_switch_rules[0]
+        triggered, reason = rule.evaluate({"total_cost": 1.0})
+        assert triggered is True
+        assert "ceiling" in reason
+        triggered_below, _ = rule.evaluate({"total_cost": 0.1})
+        assert triggered_below is False
+
+    def test_file_touched_count_rule_triggers(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("guardian", {"kill_switch": {"file_touched_count": 2}})
+        kernel = _make_kernel(tmp_root)
+        rule = kernel.guardian.settings_kill_switch_rules[0]
+        assert rule.rule_type == "file_touched_count"
+        triggered, _ = rule.evaluate({"files_touched": ["a.py", "b.py"]})
+        assert triggered is True
+        not_triggered, _ = rule.evaluate({"files_touched": ["a.py"]})
+        assert not_triggered is False
+
+    def test_disabled_rule_names_collected(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("guardian", {"rules": {"some_rule": {"enabled": False}, "other": {"enabled": True}}})
+        kernel = _make_kernel(tmp_root)
+        assert "some_rule" in kernel.guardian.disabled_rule_names
+        assert "other" not in kernel.guardian.disabled_rule_names
+
+    def test_firewall_disabled_rule_names_collected(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("mcp_firewall", {"rules": {"fw_rule": {"enabled": False}}})
+        kernel = _make_kernel(tmp_root)
+        assert "fw_rule" in kernel.mcp_firewall.disabled_rule_names
+
+
+class TestTelemetryBehavior:
+    def test_disabled_collector_writes_nothing(self, tmp_root: Path) -> None:
+        from runtime.telemetry import TelemetryCollector
+        tc = TelemetryCollector(tmp_root)
+        tc.enabled = False
+        tc.record("action", "test_action", "ok")
+        log = tmp_root / "state" / "telemetry.jsonl"
+        assert not log.exists() or log.read_text(encoding="utf-8").strip() == ""
+
+    def test_enabled_collector_writes_event(self, tmp_root: Path) -> None:
+        from runtime.telemetry import TelemetryCollector
+        tc = TelemetryCollector(tmp_root)
+        tc.enabled = True
+        tc.record("action", "test_action", "ok")
+        log = tmp_root / "state" / "telemetry.jsonl"
+        content = log.read_text(encoding="utf-8")
+        assert "test_action" in content
+
+    def test_settings_toggle_reaches_kernel_collector(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("telemetry", {"enabled": False})
+        kernel = _make_kernel(tmp_root)
+        assert kernel.telemetry.enabled is False
+        kernel.telemetry.record("action", "should_not_persist", "ok")
+        log = tmp_root / "state" / "telemetry.jsonl"
+        assert not log.exists() or "should_not_persist" not in log.read_text(encoding="utf-8")
+
+
+class TestMemorySettingsGate:
+    def test_vector_search_flag_false_when_disabled(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("memory", {"vector_search": False, "decay_enabled": False})
+        from memory.store import MemoryStore
+        store = MemoryStore(tmp_root)
+        try:
+            assert store.vector_active() is False
+            assert store.decay_active() is False
+        finally:
+            store.close()
+
+    def test_vector_search_defaults_true(self, tmp_root: Path) -> None:
+        get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        from memory.store import MemoryStore
+        store = MemoryStore(tmp_root)
+        try:
+            # vector_active() also requires the sqlite-vec backend, which may
+            # be absent in CI - assert the settings layer itself instead.
+            assert store._memory_flag("vector_search", True) is True
+            assert store.decay_active() is True
+        finally:
+            store.close()
+
+
+class TestPersonaBehavior:
+    def test_multi_false_clamps_to_single_persona(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("persona", {"multi": False})
+        kernel = _make_kernel(tmp_root)
+        text = "security audit the authentication flow and design the marketing page and deploy kubernetes"
+        result = kernel.persona.detect_multiple(text)
+        assert len(result["personas"]) == 1
+
+    def test_autoload_lords_false_yields_no_lords(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("persona", {"autoload_lords": False})
+        kernel = _make_kernel(tmp_root)
+        text = "security audit the authentication flow and review the code architecture"
+        result = kernel.persona.detect_multiple(text)
+        assert result["lords"] == []
+
+
+class TestInjectionEnforcementMap:
+    def test_toggle_map_stored_on_kernel(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("injection_defense", {"taint_enforcement": False, "agent_baseline": False})
+        kernel = _make_kernel(tmp_root)
+        inj = getattr(kernel, "_settings_injection", {})
+        assert inj.get("taint_enforcement") is False
+        assert inj.get("agent_baseline") is False
+
+    def test_untrusted_boundary_toggle_reaches_sanitizer(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("injection_defense", {"untrusted_boundary": False})
+        kernel = _make_kernel(tmp_root)
+        assert kernel.tool_output_sanitizer.boundary_enabled is False
+
+    def test_semantic_jailbreak_toggle_reaches_detector(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("injection_defense", {"semantic_jailbreak": False})
+        kernel = _make_kernel(tmp_root)
+        assert kernel.injection_detector.semantic_jailbreak_enabled is False
+
+
+class TestDesignToggleStorage:
+    def test_design_settings_stored_on_kernel(self, tmp_root: Path) -> None:
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("design", {"slop_verifier": False, "library_autoload": False})
+        kernel = _make_kernel(tmp_root)
+        design = getattr(kernel, "_settings_design", {})
+        assert design.get("slop_verifier") is False
+        assert design.get("library_autoload") is False
+
+
+class TestAuditEnvPrecedence:
+    def test_env_var_beats_settings(self, tmp_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("AIZEE_AUDIT_RETENTION_DAYS", "30")
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("audit", {"retention_days": 90})
+        kernel = _make_kernel(tmp_root)
+        assert kernel.audit.retention_days == 30
+
+    def test_settings_apply_when_env_absent(self, tmp_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("AIZEE_AUDIT_RETENTION_DAYS", raising=False)
+        sm = get_settings_manager(tmp_root, tmp_root / "aizee_mcp" / "config.json")
+        sm.update_section("audit", {"retention_days": 90})
+        kernel = _make_kernel(tmp_root)
+        assert kernel.audit.retention_days == 90

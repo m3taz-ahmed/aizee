@@ -1032,6 +1032,10 @@ def cmd_design(args: argparse.Namespace) -> int:
         return 0
 
     if sub == "slop":
+        design_cfg = getattr(k, "_settings_design", {}) or {}
+        if design_cfg.get("slop_verifier", True) is False:
+            console.print("[yellow]Design slop verifier is disabled in settings (design.slop_verifier=false).[/yellow]")
+            return 1
         html = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
         verdict = k.design_slop_verifier.verify(html)
         if args.json:
@@ -1045,6 +1049,10 @@ def cmd_design(args: argparse.Namespace) -> int:
         return 0 if verdict.passed else 1
 
     if sub == "lint":
+        design_cfg = getattr(k, "_settings_design", {}) or {}
+        if design_cfg.get("library_autoload", True) is False:
+            console.print("[yellow]Design library autoload is disabled in settings (design.library_autoload=false).[/yellow]")
+            return 1
         if not args.all and not args.brand:
             console.print("[red]Give a brand name or --all.[/red]")
             return 1

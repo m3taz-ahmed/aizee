@@ -33,6 +33,7 @@ from memory.store import MemoryStore
 from runtime.astryx import AstryxLinter
 from runtime.kernel import Kernel
 from runtime.metrics import format_metrics
+from runtime.plugin_transactions import mutate_plugins_yaml, set_plugin_enabled
 from runtime.settings import SECTIONS as SETTINGS_SECTIONS
 from runtime.settings import SettingsManager, get_settings_manager, reload_settings_manager
 from runtime.telemetry import system_metrics
@@ -247,20 +248,62 @@ def _sync_claude_mcp_settings(root: Path, mcp_settings: dict[str, Any]) -> None:
         claude_path.write_text(json.dumps(claude_cfg, indent=2), encoding="utf-8")
 
 
+def _dashboard_settings() -> dict[str, Any]:
+    """Read the ``dashboard`` settings section live (fail-safe: empty).
+
+    The settings manager is process-wide and reloaded by the restart
+    endpoint, so values read here pick up dashboard saves without a server
+    restart. Precedence: explicit env var wins over settings (the env
+    fallback chain above resolves first; settings only fill keys the env
+    did not explicitly set).
+    """
+    try:
+        return _settings_instance().get_section("dashboard")
+    except Exception:
+        return {}
+
+
+def _rate_cfg() -> tuple[int, float]:
+    """Effective (rate_limit, rate_window): env explicit > settings > default."""
+    cfg = _dashboard_settings()
+    limit = _rate_limit
+    window = _rate_window
+    if "AIZEE_DASHBOARD_RATE_LIMIT" not in os.environ and "AGENT_OS_DASHBOARD_RATE_LIMIT" not in os.environ:
+        val = cfg.get("rate_limit")
+        if isinstance(val, int) and val >= 0:
+            limit = val
+    if "AIZEE_DASHBOARD_RATE_WINDOW" not in os.environ and "AGENT_OS_DASHBOARD_RATE_WINDOW" not in os.environ:
+        val = cfg.get("rate_window")
+        if isinstance(val, (int, float)) and val > 0:
+            window = float(val)
+    return limit, window
+
+
+def _max_body_size() -> int:
+    """Effective max body size: env explicit > settings > default."""
+    if "AIZEE_DASHBOARD_MAX_BODY_SIZE" in os.environ or "AGENT_OS_DASHBOARD_MAX_BODY_SIZE" in os.environ:
+        return _MAX_BODY_SIZE
+    val = _dashboard_settings().get("max_body_size")
+    if isinstance(val, int) and val > 0:
+        return val
+    return _MAX_BODY_SIZE
+
+
 def _check_rate_limit(client_ip: str) -> bool:
-    if _rate_limit <= 0:
+    rate_limit, rate_window = _rate_cfg()
+    if rate_limit <= 0:
         return True  # Explicit 0 disables rate limiting (for tests); env var is clamped to >=1.
     now = time.time()
     needs_cleanup = False
     with _rate_lock:
         count, window_start = _rate_state.get(client_ip, (0, now))
-        if now - window_start > _rate_window:
+        if now - window_start > rate_window:
             count, window_start = 0, now
         count += 1
         _rate_state[client_ip] = (count, window_start)
         # Defer expensive cleanup outside lock to avoid blocking hot path.
         needs_cleanup = len(_rate_state) > _rate_max_entries * 0.9
-        result = count <= _rate_limit
+        result = count <= rate_limit
     if needs_cleanup:
         _evict_stale_entries(now)
     return result
@@ -295,6 +338,18 @@ def _evict_stale_entries(now: float) -> None:
             _rate_state.pop(ip, None)
 
 
+def _trusted_proxies() -> set[str]:
+    """Effective trusted-proxy set: env explicit > settings > default empty."""
+    if "AIZEE_DASHBOARD_TRUSTED_PROXIES" in os.environ or "AGENT_OS_DASHBOARD_TRUSTED_PROXIES" in os.environ:
+        return _TRUSTED_PROXIES
+    val = _dashboard_settings().get("trusted_proxies")
+    if isinstance(val, str):
+        return {ip.strip() for ip in val.split(",") if ip.strip()}
+    if isinstance(val, list):
+        return {str(ip).strip() for ip in val if str(ip).strip()}
+    return _TRUSTED_PROXIES
+
+
 def _client_ip(handler: DashboardHandler) -> str:
     """Resolve client IP when the direct peer is a trusted proxy.
 
@@ -305,8 +360,9 @@ def _client_ip(handler: DashboardHandler) -> str:
     closest trusted proxy. If all entries are trusted proxies, fall back to
     the left-most entry (single-proxy case).
     """
+    trusted = _trusted_proxies()
     direct = handler.client_address[0]
-    if direct in _TRUSTED_PROXIES:
+    if direct in trusted:
         raw = handler.headers.get("X-Forwarded-For", "")
         parts = [p.strip() for p in raw.split(",") if p.strip()]
         if parts:
@@ -318,7 +374,7 @@ def _client_ip(handler: DashboardHandler) -> str:
                     ipaddress.ip_address(candidate)
                 except ValueError:
                     continue
-                if candidate not in _TRUSTED_PROXIES:
+                if candidate not in trusted:
                     return candidate
             # All entries were trusted proxies (unusual) - use left-most.
             try:
@@ -639,7 +695,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return None
         if content_length <= 0:
             return {}
-        if content_length > _MAX_BODY_SIZE:
+        if content_length > _max_body_size():
             self._send(413, b"Payload too large")
             return None
         try:
@@ -870,6 +926,27 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     # --- Settings API ---
 
+    def _canonical_plugin_states(self) -> dict[str, dict[str, Any]]:
+        """Read canonical enabled states from ``plugins.yaml`` (read-only).
+
+        ``plugins.yaml`` is the source of truth consumed by the plugin
+        loader; the settings ``plugins`` section is a UI mirror. Reading
+        under the lease with a ``None``-returning mutator performs no write.
+        """
+        states: dict[str, dict[str, Any]] = {}
+
+        def _probe(cfg: dict[str, Any]) -> None:
+            for name, entry in cfg.get("plugins", {}).items():
+                if isinstance(entry, dict):
+                    states[name] = {"enabled": bool(entry.get("enabled", False))}
+            return None
+
+        try:
+            mutate_plugins_yaml(self.root, _probe)
+        except Exception:
+            return {}
+        return states
+
     def _send_settings_get(self) -> None:
         sm = _settings_instance()
         section = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("section", [""])[0]
@@ -878,8 +955,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._send(400, b"Invalid section")
                 return
             data = sm.get_section(section)
+            if section == "plugins":
+                # Overlay canonical plugins.yaml truth so the dashboard
+                # shows the state the loader actually enforces, even if the
+                # settings mirror drifted (e.g. CLI enable/disable).
+                canonical = self._canonical_plugin_states()
+                if canonical:
+                    merged = dict(data) if isinstance(data, dict) else {}
+                    merged.update(canonical)
+                    data = merged
         else:
             data = sm.get_all()
+            canonical = self._canonical_plugin_states()
+            if canonical and isinstance(data, dict):
+                mirror = dict(data.get("plugins", {})) if isinstance(data.get("plugins"), dict) else {}
+                mirror.update(canonical)
+                data = dict(data)
+                data["plugins"] = mirror
         self._send(200, json.dumps(data, default=str).encode("utf-8"), "application/json")
 
     def _send_settings_update(self) -> None:
@@ -906,6 +998,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if section == "mcp_servers":
             with contextlib.suppress(Exception):
                 _sync_ide_mcp_configs(self.root, data)
+        if section == "plugins":
+            # Write-through to canonical plugins.yaml - the settings section
+            # is only a UI mirror; the plugin loader reads plugins.yaml.
+            # Without this, toggling a plugin here was governance theater:
+            # saved in settings.json but never enforced anywhere.
+            canonical = self._canonical_plugin_states()
+            for name, entry in data.items():
+                if not isinstance(entry, dict) or "enabled" not in entry:
+                    continue
+                if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(name)):
+                    continue
+                desired = bool(entry.get("enabled"))
+                current = canonical.get(name, {}).get("enabled")
+                if current != desired:
+                    with contextlib.suppress(Exception):
+                        set_plugin_enabled(self.root, str(name), desired)
         self._send(200, json.dumps({"ok": True, "section": section, "data": updated}, default=str).encode("utf-8"), "application/json")
 
     def _send_settings_defaults(self) -> None:
@@ -1150,8 +1258,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Origin")
         self.end_headers()
         try:
-            # 10 min max (120 iterations x 5s), down from 60s x 1s polling
-            for _ in range(120):
+            # 10 min max connection lifetime (EventSource auto-reconnects).
+            # Poll cadence comes from telemetry.sse_interval (settings
+            # override, default 5s) read live each iteration so a settings
+            # apply + restart adjusts the stream without a code change.
+            # Iteration count is derived to keep the ~10-min lifetime.
+            elapsed = 0.0
+            while elapsed < 600:
+                # Fail-safe chain: a kernel without a telemetry member (or
+                # test doubles) must never break the stream.
+                telemetry = getattr(self.kernel, "telemetry", None)
+                raw_interval = getattr(telemetry, "sse_interval", 5) if telemetry is not None else 5
+                try:
+                    interval = max(1, int(raw_interval or 5))
+                except (TypeError, ValueError):
+                    interval = 5
                 status = self.kernel.status()
                 payload = json.dumps({
                     "version": status.get("version"),
@@ -1166,7 +1287,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 }, default=str)
                 self.wfile.write(f"data: {payload}\n\n".encode())
                 self.wfile.flush()
-                time.sleep(5)  # 5s poll interval (was 1s)
+                time.sleep(interval)
+                elapsed += interval
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):  # aizee-scan: ignore A10-SWALLOW — SSE client disconnect is normal
             pass
         finally:
@@ -1227,6 +1349,13 @@ if __name__ == "__main__":
     if not 0 <= port <= 65535:  # 0 = OS-assigned ephemeral port
         raise SystemExit(f"Invalid port {port}: must be 0..65535")
     host = _env_first("AIZEE_DASHBOARD_HOST", "AGENT_OS_HOST", default="127.0.0.1")
+    # Settings override layer: ``dashboard.bind_host`` applies when no env
+    # var explicitly set the host (env wins). Bind-time only - changing it
+    # requires a server restart, unlike the rate-limit values read live.
+    if "AIZEE_DASHBOARD_HOST" not in os.environ and "AGENT_OS_HOST" not in os.environ:
+        cfg_host = _dashboard_settings().get("bind_host")
+        if isinstance(cfg_host, str) and cfg_host.strip():
+            host = cfg_host.strip()
     token = _dashboard_token(Path(os.environ.get("AIZEE_ROOT", ".")))
     # SEC-W1: refuse to bind non-loopback host without authentication. When no
     # token is configured we generate a cryptographically random one so the

@@ -81,7 +81,6 @@ class ActionSchema(BaseModel):
 # Single source of truth for status() and `aizee doctor` wiring checks
 # (AUDIT_REPORT H1/H5). Remove a name here when it gains a real caller.
 CONSTRUCTED_ONLY_SERVICES: tuple[str, ...] = (
-    "cross_tool_taint",
     "budget_advanced", "approval_sla", "agent_sli",
     "circuit_breaker", "durable_executor", "llm_attestor",
     "blast_radius",

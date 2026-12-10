@@ -172,6 +172,63 @@ def secret_leak_guardrail(ctx: GuardrailContext) -> GuardrailResult:
 _DETECTOR: Any = None
 _DETECTOR_LOCK = threading.Lock()
 
+# Settings-driven defense configuration for the gateway. The gateway is
+# process-global (like the shared detector), so these flags are module-level;
+# ``apply_settings_to_kernel`` pushes updates on kernel init and on every
+# dashboard restart. Flags are read per-scan so toggles are live - no restart
+# required beyond the settings apply that the dashboard already performs.
+_DEFENSE_CONFIG: dict[str, Any] = {
+    "injection_detector_enabled": True,
+}
+_DEFENSE_CONFIG_LOCK = threading.Lock()
+
+
+def configure_defenses(*, injection_detector_enabled: bool | None = None) -> None:
+    """Update gateway defense flags from the settings override layer.
+
+    Called by ``runtime.settings._apply_injection_defense_overrides`` -
+    never call directly from request-path code.
+    """
+    with _DEFENSE_CONFIG_LOCK:
+        if injection_detector_enabled is not None:
+            _DEFENSE_CONFIG["injection_detector_enabled"] = bool(injection_detector_enabled)
+
+
+def defense_enabled(flag: str) -> bool:
+    """Read a gateway defense flag (default True when unknown)."""
+    with _DEFENSE_CONFIG_LOCK:
+        return bool(_DEFENSE_CONFIG.get(flag, True))
+
+
+def configure_shared_detector(
+    *,
+    block_threshold: int | None = None,
+    suspicious_threshold: int | None = None,
+    semantic_jailbreak: bool | None = None,
+) -> None:
+    """Sync settings onto the gateway's shared InjectionDetector.
+
+    Constructs the detector lazily if needed (regex-only construction is
+    cheap). Instance attributes are read per-scan, so the new values take
+    effect on the next ``detect()`` call.
+    """
+    detector = _shared_injection_detector()
+    if block_threshold is not None:
+        detector.block_threshold = block_threshold
+    if suspicious_threshold is not None:
+        detector.suspicious_threshold = suspicious_threshold
+    if semantic_jailbreak is not None:
+        detector.semantic_jailbreak_enabled = semantic_jailbreak
+
+
+def reset_gateway_state() -> None:
+    """Drop the shared detector + defense flags (test helper)."""
+    global _DETECTOR
+    with _DETECTOR_LOCK:
+        _DETECTOR = None
+    with _DEFENSE_CONFIG_LOCK:
+        _DEFENSE_CONFIG["injection_detector_enabled"] = True
+
 
 def _shared_injection_detector() -> Any:
     """Lazy shared InjectionDetector for the gateway (L1 regex stack).
@@ -205,8 +262,12 @@ def prompt_injection_guardrail(ctx: GuardrailContext) -> GuardrailResult:
 
     Uses the shared 13-technique InjectionDetector (L1) plus the legacy
     fast-path indicator list. BLOCK on ``is_injection``; SUSPICIOUS verdicts
-    still pass (logged) unless the detector escalates them.
+    still pass (logged) unless the detector escalates them. When the
+    ``injection_detector`` settings toggle is off, detection is skipped
+    entirely (operator override - audited by the settings layer).
     """
+    if not defense_enabled("injection_detector_enabled"):
+        return GuardrailResult(Verdict.ALLOW, "prompt_injection", reason="detector disabled by settings")
     text = ctx.response or ctx.prompt
     if not text:
         return GuardrailResult(Verdict.ALLOW, "prompt_injection")

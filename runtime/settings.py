@@ -778,7 +778,14 @@ def _apply_budget_overrides(budget_mgr: Any, cfg: dict[str, Any]) -> None:
 
 
 def _apply_guardian_overrides(guardian: Any, cfg: dict[str, Any]) -> None:
-    """Override Guardian default_decision / on_evaluation_error from settings."""
+    """Override Guardian defaults, kill-switch rules, and rule toggles.
+
+    Kill-switch semantics: a numeric value ``> 0`` for one of the four
+    settings keys upserts a settings-sourced kill-switch rule of that type
+    (stored separately from canonical YAML rules); ``0`` means the type is
+    disabled. Because settings rules live in their own list, canonical
+    ``guardian.yaml`` kill-switch rules are never mutated or removed.
+    """
     from runtime.enums import Decision
     # Guardian stores config on guardian.config (GuardConfig). The settings
     # values are strings ("allow"/"deny"/"ask"/"require_approval") that map
@@ -791,18 +798,49 @@ def _apply_guardian_overrides(guardian: Any, cfg: dict[str, Any]) -> None:
         "require_approval": Decision.ASK,
     }
     config = getattr(guardian, "config", None)
-    if config is None:
-        return
-    dd = cfg.get("default_decision")
-    if dd and dd in decision_map:
-        config.default_decision = decision_map[dd]
-    oe = cfg.get("on_evaluation_error")
-    if oe and oe in decision_map:
-        config.on_evaluation_error = decision_map[oe]
+    if config is not None:
+        dd = cfg.get("default_decision")
+        if dd and dd in decision_map:
+            config.default_decision = decision_map[dd]
+        oe = cfg.get("on_evaluation_error")
+        if oe and oe in decision_map:
+            config.on_evaluation_error = decision_map[oe]
+
+    # Kill-switch rules: rebuild the settings-sourced list each apply.
+    ks = cfg.get("kill_switch")
+    if isinstance(ks, dict):
+        from runtime.guardian import KillSwitchRule
+
+        settings_rules: list[Any] = []
+        for key, rule_type in (
+            ("cost_ceiling", "cost_ceiling"),
+            ("file_touched_count", "file_touched_count"),
+            ("tool_call_count", "tool_call_count"),
+            ("time_limit", "time_limit"),
+        ):
+            val = ks.get(key, 0)
+            if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0:
+                settings_rules.append(
+                    KillSwitchRule(
+                        rule_type=rule_type,
+                        limit=float(val),
+                        description=f"settings kill-switch: {key}",
+                    )
+                )
+        guardian.settings_kill_switch_rules = settings_rules
+
+    # Per-rule enable/disable: {rule_name: {"enabled": bool}}.
+    rules_cfg = cfg.get("rules")
+    if isinstance(rules_cfg, dict):
+        guardian.disabled_rule_names = {
+            str(name)
+            for name, entry in rules_cfg.items()
+            if isinstance(entry, dict) and entry.get("enabled") is False
+        }
 
 
 def _apply_firewall_overrides(firewall: Any, cfg: dict[str, Any]) -> None:
-    """Override McpFirewall default_action from settings (catch_all_action in UI)."""
+    """Override McpFirewall default_action + per-rule toggles from settings."""
     from runtime.mcp_firewall import FirewallAction
     fw_map = {
         "allow": FirewallAction.ALLOW,
@@ -814,6 +852,14 @@ def _apply_firewall_overrides(firewall: Any, cfg: dict[str, Any]) -> None:
     action = cfg.get("catch_all_action")
     if action and action in fw_map:
         firewall.default_action = fw_map[action]
+    # Per-rule enable/disable: {rule_name: {"enabled": bool}}.
+    rules_cfg = cfg.get("rules")
+    if isinstance(rules_cfg, dict):
+        firewall.disabled_rule_names = {
+            str(name)
+            for name, entry in rules_cfg.items()
+            if isinstance(entry, dict) and entry.get("enabled") is False
+        }
 
 
 def _apply_policy_overrides(policy: Any, cfg: dict[str, Any]) -> None:
@@ -832,22 +878,56 @@ def _apply_loop_detector_overrides(ld: Any, cfg: dict[str, Any]) -> None:
 
 
 def _apply_injection_defense_overrides(kernel: Any, cfg: dict[str, Any]) -> None:
-    """Override injection defense module thresholds + enable toggles."""
+    """Override injection defense module thresholds + enable toggles.
+
+    Applies to three enforcement surfaces:
+    1. The kernel-owned detector/sanitizer (CLI scans, direct use).
+    2. The agent gateway's process-wide shared detector - the production
+       scan path for MCP tool results (UEP). Without this sync the toggles
+       never reached live traffic.
+    3. ``kernel._settings_injection`` - the raw toggle map consulted by
+       ``runtime.enforcement`` per call so module enable/disable switches
+       are live.
+    """
+    block_t = cfg.get("block_threshold") if isinstance(cfg.get("block_threshold"), int) else None
+    susp_t = cfg.get("suspicious_threshold") if isinstance(cfg.get("suspicious_threshold"), int) else None
+    jb = cfg.get("semantic_jailbreak") if isinstance(cfg.get("semantic_jailbreak"), bool) else None
+
     det = getattr(kernel, "injection_detector", None)
     if det is not None:
         # BLOCK_THRESHOLD / SUSPICIOUS_THRESHOLD are ClassVar defaults; setting
         # instance attributes shadows them so per-kernel overrides work.
-        if "block_threshold" in cfg and isinstance(cfg["block_threshold"], int):
-            det.block_threshold = cfg["block_threshold"]
-        if "suspicious_threshold" in cfg and isinstance(cfg["suspicious_threshold"], int):
-            det.suspicious_threshold = cfg["suspicious_threshold"]
+        if block_t is not None:
+            det.block_threshold = block_t
+        if susp_t is not None:
+            det.suspicious_threshold = susp_t
         # Semantic-jailbreak (JB-*) group toggle - read per-scan so a toggle
         # takes effect on the next detect() call, no restart needed.
-        if "semantic_jailbreak" in cfg and isinstance(cfg["semantic_jailbreak"], bool):
-            det.semantic_jailbreak_enabled = cfg["semantic_jailbreak"]
+        if jb is not None:
+            det.semantic_jailbreak_enabled = jb
     san = getattr(kernel, "tool_output_sanitizer", None)
     if san is not None and "untrusted_boundary" in cfg and isinstance(cfg["untrusted_boundary"], bool):
         san.boundary_enabled = cfg["untrusted_boundary"]
+
+    # Store the raw toggle map for the enforcement path (read per call).
+    _store_kernel_map(kernel, "_settings_injection", dict(cfg))
+
+    # Sync the gateway's shared detector + master toggle. The gateway is the
+    # live scan path for tool results; the kernel-owned detector alone never
+    # reaches it. Fail-soft: a gateway import problem must not break apply.
+    try:
+        from runtime.agent_gateway import configure_defenses, configure_shared_detector
+
+        configure_shared_detector(
+            block_threshold=block_t,
+            suspicious_threshold=susp_t,
+            semantic_jailbreak=jb,
+        )
+        master = cfg.get("injection_detector")
+        if isinstance(master, bool):
+            configure_defenses(injection_detector_enabled=master)
+    except Exception as exc:
+        _logger.warning("settings: failed to sync gateway detector: %s", exc)
 
 
 def _apply_persona_overrides(persona: Any, cfg: dict[str, Any]) -> None:
@@ -863,25 +943,42 @@ def _apply_persona_overrides(persona: Any, cfg: dict[str, Any]) -> None:
         persona.autoload_lords = autoload
 
 
+def _store_kernel_map(kernel: Any, name: str, value: dict[str, Any]) -> None:
+    """Store a settings map on the kernel, tolerating bare test doubles.
+
+    Real kernels always carry ``__dict__``; a bare ``object()`` double
+    cannot hold attributes, and the applier must never crash on it.
+    """
+    try:
+        setattr(kernel, name, value)
+    except AttributeError:
+        _logger.debug("settings: kernel double cannot carry %s (skipped)", name)
+
+
 def _apply_memory_overrides(kernel: Any, cfg: dict[str, Any]) -> None:
     """Override memory settings (decay_enabled, vector_search)."""
     # These are read lazily by the memory store; store on kernel for access.
-    kernel._settings_memory = cfg
+    _store_kernel_map(kernel, "_settings_memory", cfg)
 
 
 def _apply_design_overrides(kernel: Any, cfg: dict[str, Any]) -> None:
     """Override design module toggles from settings."""
-    kernel._settings_design = cfg
+    _store_kernel_map(kernel, "_settings_design", cfg)
 
 
 def _apply_audit_overrides(audit: Any, cfg: dict[str, Any]) -> None:
     """Override AuditLogger retention_days from settings.
 
-    Stored as an instance attribute for future retention-based pruning; the
-    current AuditLogger rotates by file size (``_MAX_LOG_SIZE``), not by age.
+    Now live: the retention purge in ``_purge_expired_rotations`` reads this
+    value on every rotation check. Precedence: an explicit
+    ``AIZEE_AUDIT_RETENTION_DAYS`` env var wins over settings (operator-level
+    override); settings apply only when the env var is absent.
     """
-    if "retention_days" in cfg and isinstance(cfg["retention_days"], int):
-        audit.retention_days = cfg["retention_days"]
+    if "retention_days" not in cfg or not isinstance(cfg["retention_days"], int):
+        return
+    if getattr(audit, "_retention_from_env", False) is True:
+        return  # explicit env var beats the settings override layer
+    audit.retention_days = cfg["retention_days"]
 
 
 def _apply_telemetry_overrides(telemetry: Any, cfg: dict[str, Any]) -> None:

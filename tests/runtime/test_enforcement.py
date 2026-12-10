@@ -1,4 +1,4 @@
-"""Tests for the Unified Enforcement Path (runtime/enforcement.py).
+﻿"""Tests for the Unified Enforcement Path (runtime/enforcement.py).
 
 Covers the firewall + agent-gateway integration on outbound MCP calls and
 the kernel-level entry points (check_tool_call / check_tool_result), plus
@@ -102,7 +102,7 @@ def test_call_firewall_exception_fail_closed(tmp_path, monkeypatch):
 def test_result_allow_clean(tmp_path):
     k = _kernel(tmp_path)
     ok, text = enforcement.enforce_tool_result(k, "srv", "read", "file contents")
-    assert ok and text == "file contents"
+    assert ok and "file contents" in text
 
 
 def test_result_redacts_secret(tmp_path):
@@ -140,7 +140,7 @@ def test_kernel_check_tool_call_and_result(tmp_path):
     k = _kernel(tmp_path)
     assert k.check_tool_call("srv", "read_file", {"action": "read"}) is None
     ok, text = k.check_tool_result("srv", "read", "fine")
-    assert ok and text == "fine"
+    assert ok and "fine" in text
 
 
 # -- act() prompt gate --------------------------------------------------------
@@ -219,7 +219,7 @@ def test_root_helpers_success_path(tmp_path):
         ok, text = enforcement.enforce_tool_result_root(
             tmp_path, "srv", "read_file", "clean output"
         )
-        assert ok is True and text == "clean output"
+        assert ok is True and "clean output" in text
     finally:
         enforcement.reset_shared_kernels()
 

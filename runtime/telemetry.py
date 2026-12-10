@@ -36,6 +36,12 @@ class TelemetryCollector:
         self.project_root = project_root
         self.log_path = project_root / "state" / "telemetry.jsonl"
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        # Settings override layer (``telemetry`` section): when ``enabled``
+        # is False, record() is a no-op. ``sse_interval`` is the dashboard
+        # SSE push cadence in seconds. Both default to the schema values and
+        # are overridden by apply_settings_to_kernel.
+        self.enabled = True
+        self.sse_interval = 5
 
     def _rotate_if_needed(self) -> None:
         """Rotate the telemetry log if it exceeds the max size."""
@@ -61,6 +67,8 @@ class TelemetryCollector:
         cost: float = 0.0,
         metadata: dict[str, Any] | None = None,
     ) -> None:
+        if not self.enabled:
+            return  # telemetry.enabled=false in settings - collection is off
         event = TelemetryEvent(
             timestamp=datetime.now(timezone.utc).isoformat(),
             type=event_type,

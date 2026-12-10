@@ -151,7 +151,7 @@ class KillSwitchRule:
     - time_limit: Stop when elapsed time exceeds a limit (seconds).
     """
 
-    rule_type: str  # "cost_ceiling", "file_touched", "tool_call_count", "time_limit"
+    rule_type: str  # "cost_ceiling", "file_touched", "file_touched_count", "tool_call_count", "time_limit"
     limit: float = 0.0
     pattern: str = ""  # For file_touched: glob pattern (e.g., "protected/*")
     description: str = ""
@@ -174,6 +174,10 @@ class KillSwitchRule:
                     for f in files_touched:
                         if isinstance(f, str) and _glob_match(self.pattern, f):
                             return True, f"Protected file {f!r} touched (pattern {self.pattern!r})"
+            elif self.rule_type == "file_touched_count":
+                files_touched = context.get("files_touched", [])
+                if isinstance(files_touched, list) and len(files_touched) >= int(self.limit):
+                    return True, f"Files touched count {len(files_touched)} exceeded limit {int(self.limit)}"
             elif self.rule_type == "tool_call_count":
                 call_count = int(context.get("tool_call_count", 0))
                 if call_count >= int(self.limit):
@@ -330,6 +334,13 @@ class Guardian:
         self.guardrail_registry = guardrail_registry or default_guardrail_registry
         # Kill-switch rules (from agent-trace): hard stops that cannot be overridden.
         self.kill_switch_rules = kill_switch_rules or []
+        # Settings-sourced kill-switch rules (dashboard override layer).
+        # Kept separate from the canonical YAML rules so a settings reset
+        # never mutates the canonical set; both are evaluated in authorize().
+        self.settings_kill_switch_rules: list[KillSwitchRule] = []
+        # Rule names disabled via the settings override layer
+        # (``guardian.rules`` section: ``{rule_name: {"enabled": false}}``).
+        self.disabled_rule_names: set[str] = set()
 
     @classmethod
     def from_yaml(cls, path: str | Path, config: GuardConfig | None = None) -> Guardian:
@@ -357,6 +368,8 @@ class Guardian:
         evaluator = _PredicateEvaluator(request.attributes)
         for rule in self.rules:
             name = rule.get("name", "unnamed")
+            if name in self.disabled_rule_names:
+                continue
             tool = rule.get("tool")
             if tool is not None:
                 # Alias-aware matching (GATE-02 / B1 fix): normalize both the
@@ -397,7 +410,8 @@ class Guardian:
     def authorize(self, request: ActionRequest) -> Decision:
         # Kill-switch rules (from agent-trace): evaluated first, always DENY.
         # These are hard stops that cannot be overridden by any other rule.
-        for ks_rule in self.kill_switch_rules:
+        # Canonical YAML rules and settings-sourced rules are both enforced.
+        for ks_rule in [*self.kill_switch_rules, *self.settings_kill_switch_rules]:
             triggered, reason = ks_rule.evaluate(request.attributes)
             if triggered:
                 return Decision(

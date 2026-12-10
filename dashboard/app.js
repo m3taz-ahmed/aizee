@@ -862,24 +862,36 @@ function renderGuardianSettings(body, data) {
 
 function renderInjectionSettings(body, data) {
   const inj = data.injection_defense || {};
-  const boolFields = ['injection_detector', 'defensive_injector', 'tool_output_sanitizer', 'baseline_registry', 'dual_llm', 'taint_enforcement', 'agent_baseline', 'semantic_jailbreak'];
+  const boolFields = ['injection_detector', 'defensive_injector', 'tool_output_sanitizer', 'untrusted_boundary', 'baseline_registry', 'dual_llm', 'taint_enforcement', 'agent_baseline', 'semantic_jailbreak'];
   const labels = {
     injection_detector: 'Injection Detector (14-technique scanner)',
     defensive_injector: 'Defensive Injector (active counter-injection)',
     tool_output_sanitizer: 'Tool Output Sanitizer (indirect injection)',
-    baseline_registry: 'Baseline Registry (behavioral anomaly)',
-    dual_llm: 'Dual LLM (Simon Willison pattern)',
-    taint_enforcement: 'Taint Enforcement (Bell-LaPadula)',
-    agent_baseline: 'Agent Baseline (anomaly detection)',
+    untrusted_boundary: 'Untrusted Boundary (nonce-frame tool output as data)',
+    baseline_registry: 'Baseline Registry (behavioral anomaly, audit-only)',
+    dual_llm: 'Dual LLM (not implemented - reserved)',
+    taint_enforcement: 'Taint Enforcement (toxic-flow egress blocking)',
+    agent_baseline: 'Agent Baseline (anomaly detection, audit-only)',
     semantic_jailbreak: 'Semantic Jailbreak Shield (policy-spoof / refusal-suppression)',
   };
+  // dual_llm has no implementation in the runtime - rendering it as an
+  // active toggle would be governance theater. Show it disabled with the
+  // honest state instead of a switch that silently does nothing.
+  const unimplemented = new Set(['dual_llm']);
   let html = '<div class="settings-group"><div class="settings-group-header"><h4>Defense Modules</h4></div><div class="settings-group-body">';
   for (const f of boolFields) {
     const checked = inj[f] !== false;
-    html += `<div class="settings-row">
-      <span class="settings-label">${escapeHtml(labels[f] || f)}</span>
-      <label class="toggle-switch"><input type="checkbox" data-injection="${escapeHtml(f)}" ${checked ? 'checked' : ''}><span class="toggle-slider"></span></label>
-    </div>`;
+    if (unimplemented.has(f)) {
+      html += `<div class="settings-row">
+        <span class="settings-label">${escapeHtml(labels[f] || f)}</span>
+        <label class="toggle-switch"><input type="checkbox" disabled ${checked ? 'checked' : ''}><span class="toggle-slider"></span></label>
+      </div>`;
+    } else {
+      html += `<div class="settings-row">
+        <span class="settings-label">${escapeHtml(labels[f] || f)}</span>
+        <label class="toggle-switch"><input type="checkbox" data-injection="${escapeHtml(f)}" ${checked ? 'checked' : ''}><span class="toggle-slider"></span></label>
+      </div>`;
+    }
   }
   html += '</div></div>';
   html += '<div class="settings-group"><div class="settings-group-header"><h4>Thresholds</h4></div><div class="settings-group-body">';

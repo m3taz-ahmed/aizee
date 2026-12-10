@@ -1,4 +1,4 @@
-"""Comprehensive tests for aizee_mcp/aizee_server.py MCP tools."""
+﻿"""Comprehensive tests for aizee_mcp/aizee_server.py MCP tools."""
 
 from __future__ import annotations
 
@@ -14,6 +14,10 @@ pytestmark = [pytest.mark.slow, pytest.mark.mcp]
 
 # Set up isolated root BEFORE importing the server module
 os.environ["AIZEE_ROOT"] = tempfile.mkdtemp(prefix="aizee_mcp_test_")
+# Force the ONNX embedding backend: torch (the sentence-transformers default)
+# hard-crashes natively on Python 3.14 under xdist workers. fastembed is the
+# torch-free path and is stable here; both backends produce the same dims.
+os.environ["AIZEE_EMBEDDER"] = "fastembed"
 ROOT = Path(os.environ["AIZEE_ROOT"])
 for sub in ("runtime/policies", "workflows", "rules", "tech-stack", "state", "brain"):
     (ROOT / sub).mkdir(parents=True, exist_ok=True)
@@ -68,7 +72,7 @@ class TestToolsList:
             "run_workflow",
             "query_rules",
             # Marketing/social/freelance modules are disabled via
-            # aizee_mcp/config.json disabledToolModules (v6.1.0) — their
+            # aizee_mcp/config.json disabledToolModules (v6.1.0) â€” their
             # tools must NOT appear on the registered surface.
         }
         assert expected.issubset(names), f"Missing tools: {expected - names}"

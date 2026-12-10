@@ -329,6 +329,12 @@ class PersonaDetector:
         self.default = default
         self.skill_resolver = skill_resolver or SkillResolver()
         self._phase_detector = phase_detector if phase_detector is not None else detect_phase
+        # Settings override layer (``persona`` section): ``multi=False``
+        # clamps detection to the single top persona; ``autoload_lords=False``
+        # suppresses lord-skill composition. Both are consumed in
+        # detect_multiple() and applied by apply_settings_to_kernel.
+        self.multi = True
+        self.autoload_lords = True
 
     def list_personas(self) -> list[str]:
         """Return all defined persona codes."""
@@ -431,7 +437,16 @@ class PersonaDetector:
           bias), not from keyword evidence. Callers (CLI, command templates,
           kernel injection) should escalate to semantic model selection
           instead of silently adopting the default.
+
+        Settings overrides (``persona`` section): when ``self.multi`` is
+        False the selection is clamped to the single top persona; when
+        ``self.autoload_lords`` is False lord-skill composition is skipped
+        regardless of the ``include_lords`` argument.
         """
+        if not getattr(self, "multi", True):
+            max_personas = 1
+        if not getattr(self, "autoload_lords", True):
+            include_lords = False
         scores = self._score_personas(text)
         low_confidence = not any(v > 0 for v in scores.values())
         phase = self._phase_detector()
