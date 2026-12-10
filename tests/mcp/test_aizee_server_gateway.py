@@ -84,22 +84,60 @@ def test_post_check_kernel_error_returns_result():
 
 
 def test_post_check_blocked_result():
-    k = SimpleNamespace(check_tool_result=lambda s, n, t: (False, "secret"))
+    k = SimpleNamespace(check_tool_result=lambda s, n, t, **_kw: (False, "secret"))
     with patch.object(srv, "kernel", return_value=k):
         out = srv._gateway_post_check("t", "leak: AKIA...")
     assert json.loads(out)["gate"] == "agent_gateway"
 
 
 def test_post_check_redacted_str_result():
-    k = SimpleNamespace(check_tool_result=lambda s, n, t: (True, "[REDACTED]"))
+    k = SimpleNamespace(check_tool_result=lambda s, n, t, **_kw: (True, "[REDACTED]"))
     with patch.object(srv, "kernel", return_value=k):
         assert srv._gateway_post_check("t", "secret") == "[REDACTED]"
 
 
-def test_post_check_redacted_non_str_result_unchanged():
-    k = SimpleNamespace(check_tool_result=lambda s, n, t: (True, "{}"))
+def test_post_check_enforced_non_str_result_decodes_json():
+    k = SimpleNamespace(check_tool_result=lambda s, n, t, **_kw: (True, "{}"))
     with patch.object(srv, "kernel", return_value=k):
-        assert srv._gateway_post_check("t", {"a": 1}) == {"a": 1}
+        assert srv._gateway_post_check("t", {"a": 1}) == {}
+
+
+def test_post_check_non_str_result_strips_boundary_and_decodes():
+    from runtime.untrusted_frame import nonce_frame
+
+    payload = {"a": 1}
+    out = nonce_frame(json.dumps(payload), "abcdef12")
+    k = SimpleNamespace(check_tool_result=lambda s, n, t, **_kw: (True, out))
+    with patch.object(srv, "kernel", return_value=k):
+        assert srv._gateway_post_check("t", payload) == payload
+
+
+def test_post_check_unrecoverable_non_str_result_blocked():
+    k = SimpleNamespace(check_tool_result=lambda s, n, t, **_kw: (True, "not json"))
+    with patch.object(srv, "kernel", return_value=k):
+        out = json.loads(srv._gateway_post_check("t", {"a": 1}))
+    assert out["ok"] is False and "structured payload" in out["error"]
+
+
+def test_post_check_unchanged_non_str_result_passthrough():
+    payload = {"a": 1}
+    text = json.dumps(payload)
+    k = SimpleNamespace(check_tool_result=lambda s, n, t, **_kw: (True, text))
+    with patch.object(srv, "kernel", return_value=k):
+        assert srv._gateway_post_check("t", payload) == payload
+
+
+def test_post_check_passes_preserve_json_flag():
+    calls = []
+
+    def check(s, n, t, **kw):
+        calls.append(kw)
+        return True, t
+
+    k = SimpleNamespace(check_tool_result=check)
+    with patch.object(srv, "kernel", return_value=k):
+        assert srv._gateway_post_check("t", "x") == "x"
+    assert calls[0]["preserve_json"] is True
 
 
 # --- _wrap_tool_with_rbac --------------------------------------------------

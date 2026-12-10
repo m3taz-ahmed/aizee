@@ -1,4 +1,4 @@
-﻿"""Comprehensive tests for aizee_mcp/aizee_server.py MCP tools."""
+"""Comprehensive tests for aizee_mcp/aizee_server.py MCP tools."""
 
 from __future__ import annotations
 
@@ -14,9 +14,11 @@ pytestmark = [pytest.mark.slow, pytest.mark.mcp]
 
 # Set up isolated root BEFORE importing the server module
 os.environ["AIZEE_ROOT"] = tempfile.mkdtemp(prefix="aizee_mcp_test_")
-# Force the ONNX embedding backend: torch (the sentence-transformers default)
-# hard-crashes natively on Python 3.14 under xdist workers. fastembed is the
-# torch-free path and is stable here; both backends produce the same dims.
+# Force the ONNX embedding backend while importing/priming this module: torch
+# (the sentence-transformers default) hard-crashes natively on Python 3.14
+# under xdist workers. Restore the process env immediately afterwards so this
+# module cannot leak backend selection into unrelated tests sharing a worker.
+_PREV_EMBEDDER = os.environ.get("AIZEE_EMBEDDER")
 os.environ["AIZEE_EMBEDDER"] = "fastembed"
 ROOT = Path(os.environ["AIZEE_ROOT"])
 for sub in ("runtime/policies", "workflows", "rules", "tech-stack", "state", "brain"):
@@ -47,6 +49,15 @@ def _call(name: str, arguments: dict) -> str:
 
 # Ingest initial content so search/query tests have data to match.
 _call("ingest_memory", {})
+if _PREV_EMBEDDER is None:
+    os.environ.pop("AIZEE_EMBEDDER", None)
+else:
+    os.environ["AIZEE_EMBEDDER"] = _PREV_EMBEDDER
+
+
+@pytest.fixture(autouse=True)
+def _force_fastembed_for_module(monkeypatch):
+    monkeypatch.setenv("AIZEE_EMBEDDER", "fastembed")
 
 
 # ---------------------------------------------------------------------------
@@ -72,7 +83,7 @@ class TestToolsList:
             "run_workflow",
             "query_rules",
             # Marketing/social/freelance modules are disabled via
-            # aizee_mcp/config.json disabledToolModules (v6.1.0) â€” their
+            # aizee_mcp/config.json disabledToolModules (v6.1.0) — their
             # tools must NOT appear on the registered surface.
         }
         assert expected.issubset(names), f"Missing tools: {expected - names}"

@@ -313,6 +313,17 @@ class TestInjectionEnforcementMap:
         kernel = _make_kernel(tmp_root)
         assert kernel.injection_detector.semantic_jailbreak_enabled is False
 
+    def test_gateway_sync_failure_is_fail_soft(self, tmp_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        import runtime.agent_gateway as gateway
+
+        monkeypatch.setattr(
+            gateway,
+            "configure_shared_detector",
+            lambda **_kw: (_ for _ in ()).throw(RuntimeError("gateway unavailable")),
+        )
+        kernel = _make_kernel(tmp_root)
+        assert kernel is not None
+
 
 class TestDesignToggleStorage:
     def test_design_settings_stored_on_kernel(self, tmp_root: Path) -> None:

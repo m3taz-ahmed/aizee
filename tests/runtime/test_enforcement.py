@@ -1,4 +1,4 @@
-﻿"""Tests for the Unified Enforcement Path (runtime/enforcement.py).
+"""Tests for the Unified Enforcement Path (runtime/enforcement.py).
 
 Covers the firewall + agent-gateway integration on outbound MCP calls and
 the kernel-level entry points (check_tool_call / check_tool_result), plus
@@ -6,7 +6,9 @@ the act() PRE_LLM prompt gate.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from runtime import enforcement
 from runtime.kernel import Kernel
@@ -103,6 +105,198 @@ def test_result_allow_clean(tmp_path):
     k = _kernel(tmp_path)
     ok, text = enforcement.enforce_tool_result(k, "srv", "read", "file contents")
     assert ok and "file contents" in text
+
+
+def test_result_preserve_json_keeps_machine_contract(tmp_path):
+    k = _kernel(tmp_path)
+    payload = json.dumps({"ok": True, "items": [1, 2]})
+    ok, text = enforcement.enforce_tool_result(k, "srv", "read", payload, preserve_json=True)
+    assert ok
+    assert json.loads(text) == {"ok": True, "items": [1, 2]}
+    assert not text.startswith("<<<AIZEE-UNTRUSTED-OUTPUT")
+
+
+def test_result_preserve_json_redacts_secret_and_stays_valid(tmp_path):
+    k = _kernel(tmp_path)
+    secret = "AKIAIOSFODNN7EXAMPLE"
+    payload = json.dumps({"ok": True, "key": secret})
+    ok, text = enforcement.enforce_tool_result(k, "srv", "read", payload, preserve_json=True)
+    assert ok
+    data = json.loads(text)
+    assert data["ok"] is True
+    assert secret not in text
+
+
+def test_result_preserve_json_unchanged_enforcement(tmp_path, monkeypatch):
+    k = _kernel(tmp_path)
+    payload = json.dumps({"ok": True})
+    monkeypatch.setattr(enforcement, "_sanitize_tool_result", lambda _k, _s, _t, text: (True, text))
+    ok, text = enforcement.enforce_tool_result(k, "srv", "read", payload, preserve_json=True)
+    assert ok and text == payload
+
+
+def test_result_preserve_json_blocks_unrecoverable_mutation(tmp_path, monkeypatch):
+    k = _kernel(tmp_path)
+    payload = json.dumps({"ok": True})
+    monkeypatch.setattr(enforcement, "_sanitize_tool_result", lambda *_a: (True, "not json"))
+    ok, text = enforcement.enforce_tool_result(k, "srv", "read", payload, preserve_json=True)
+    assert not ok and "machine-readable JSON" in text
+
+
+def test_result_preserve_json_non_json_input_uses_normal_path(tmp_path):
+    k = _kernel(tmp_path)
+    ok, text = enforcement.enforce_tool_result(k, "srv", "read", "plain text", preserve_json=True)
+    assert ok and "plain text" in text
+
+
+
+
+def test_taint_egress_check_exception_degrades():
+    tracker = SimpleNamespace(
+        check_egress=lambda *_a: (_ for _ in ()).throw(RuntimeError("taint boom"))
+    )
+    kernel = SimpleNamespace(cross_tool_taint=tracker)
+    assert enforcement._run_taint_egress_check(kernel, "srv", "tool", {}) is None
+
+
+def test_taint_egress_check_denies_completed_flow():
+    flow = SimpleNamespace(path=["a", "b"], byte_count=12)
+    tracker = SimpleNamespace(check_egress=lambda *_a: flow)
+    logs = []
+    kernel = SimpleNamespace(
+        cross_tool_taint=tracker,
+        audit=SimpleNamespace(log=lambda *a, **k: logs.append((a, k))),
+    )
+    decision = enforcement._run_taint_egress_check(kernel, "srv", "tool", {})
+    assert decision["gate"] == "taint_enforcement"
+    assert decision["rule"] == "toxic_flow"
+    assert logs
+
+
+def test_baseline_observation_logs_anomaly():
+    alert = SimpleNamespace(
+        is_anomalous=True,
+        anomaly_type="novel_tool",
+        severity="high",
+        reason="unusual tool",
+    )
+    registry = SimpleNamespace(
+        check=lambda *_a: alert,
+        observe=lambda *_a: None,
+    )
+    logs = []
+    kernel = SimpleNamespace(
+        baseline_registry=registry,
+        audit=SimpleNamespace(log=lambda *a, **k: logs.append((a, k))),
+        _settings_injection={"agent_baseline": True},
+    )
+    enforcement._run_baseline_observation(kernel, "srv", "tool", "agent")
+    assert logs and logs[0][0][0] == "agent_baseline.anomaly"
+
+
+def test_baseline_observation_disabled_still_observes():
+    observed = []
+    registry = SimpleNamespace(
+        check=lambda *_a: (_ for _ in ()).throw(AssertionError("must not check")),
+        observe=lambda *a: observed.append(a),
+    )
+    kernel = SimpleNamespace(
+        baseline_registry=registry,
+        _settings_injection={"agent_baseline": False},
+    )
+    enforcement._run_baseline_observation(kernel, "srv", "tool", "")
+    assert observed
+
+
+def test_baseline_observation_failure_is_fail_soft():
+    registry = SimpleNamespace(
+        check=lambda *_a: (_ for _ in ()).throw(RuntimeError("baseline boom")),
+        observe=lambda *_a: None,
+    )
+    kernel = SimpleNamespace(baseline_registry=registry, _settings_injection={})
+    enforcement._run_baseline_observation(kernel, "srv", "tool", "")
+
+
+def test_call_taint_deny_short_circuits_and_baseline_can_be_disabled(tmp_path, monkeypatch):
+    k = _kernel(tmp_path)
+    k._settings_injection = {"baseline_registry": False, "taint_enforcement": True}
+    denial = {"ok": False, "decision": "deny", "gate": "taint_enforcement"}
+    monkeypatch.setattr(enforcement, "_run_taint_egress_check", lambda *_a: denial)
+    assert enforcement.enforce_tool_call(k, "srv", "read_file", {"action": "read"}) is denial
+
+
+def test_call_taint_disabled_uses_firewall_path(tmp_path, monkeypatch):
+    k = _kernel(tmp_path)
+    k._settings_injection = {"baseline_registry": False, "taint_enforcement": False}
+    monkeypatch.setattr(
+        enforcement,
+        "_run_taint_egress_check",
+        lambda *_a: (_ for _ in ()).throw(AssertionError("must not run")),
+    )
+    assert enforcement.enforce_tool_call(k, "srv", "read_file", {"action": "read"}) is None
+
+
+def test_record_taint_call_failure_is_fail_soft():
+    tracker = SimpleNamespace(
+        record_call=lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("record boom"))
+    )
+    kernel = SimpleNamespace(cross_tool_taint=tracker)
+    enforcement._record_taint_call(kernel, "srv", "tool", {}, "result")
+
+
+def test_sanitize_tool_result_without_sanitizer_passthrough():
+    assert enforcement._sanitize_tool_result(SimpleNamespace(), "srv", "tool", "text") == (True, "text")
+
+
+def test_sanitize_tool_result_exception_degrades_open():
+    sanitizer = SimpleNamespace(
+        sanitize=lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("sanitize boom"))
+    )
+    kernel = SimpleNamespace(tool_output_sanitizer=sanitizer)
+    assert enforcement._sanitize_tool_result(kernel, "srv", "tool", "text") == (True, "text")
+
+
+def test_sanitize_tool_result_defends_suspicious_output():
+    outcome = SimpleNamespace(was_sanitized=True, sanitized_output="hardened", reason="suspicious")
+    logs = []
+    kernel = SimpleNamespace(
+        tool_output_sanitizer=SimpleNamespace(sanitize=lambda *_a, **_k: outcome),
+        audit=SimpleNamespace(log=lambda *a, **k: logs.append((a, k))),
+        _settings_injection={},
+    )
+    assert enforcement._sanitize_tool_result(kernel, "srv", "tool", "text") == (True, "hardened")
+    assert logs and logs[0][0][0] == "injection.defended"
+
+
+def test_sanitize_tool_result_blocks_when_injector_disabled():
+    outcome = SimpleNamespace(was_sanitized=True, sanitized_output="hardened", reason="suspicious")
+    logs = []
+    kernel = SimpleNamespace(
+        tool_output_sanitizer=SimpleNamespace(sanitize=lambda *_a, **_k: outcome),
+        audit=SimpleNamespace(log=lambda *a, **k: logs.append((a, k))),
+        _settings_injection={"defensive_injector": False},
+    )
+    ok, text = enforcement._sanitize_tool_result(kernel, "srv", "tool", "text")
+    assert not ok and "defensive injector disabled" in text
+    assert logs and logs[0][0][0] == "injection.blocked_no_injector"
+
+
+def test_machine_json_candidate_returns_altered_valid_json():
+    assert enforcement._machine_json_candidate('{"a": 1}', '\n{"a": 2}\n') == '{"a": 2}'
+
+
+def test_result_preserve_json_sanitizer_block_stays_blocked(tmp_path, monkeypatch):
+    k = _kernel(tmp_path)
+    monkeypatch.setattr(enforcement, "_sanitize_tool_result", lambda *_a: (False, "blocked"))
+    ok, text = enforcement.enforce_tool_result(k, "srv", "read", '{"ok": true}', preserve_json=True)
+    assert not ok and text == "blocked"
+
+
+def test_result_taint_and_sanitizer_disabled_passthrough(tmp_path):
+    k = _kernel(tmp_path)
+    k._settings_injection = {"taint_enforcement": False, "tool_output_sanitizer": False}
+    ok, text = enforcement.enforce_tool_result(k, "srv", "read", "plain result")
+    assert ok and text == "plain result"
 
 
 def test_result_redacts_secret(tmp_path):

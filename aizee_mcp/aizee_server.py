@@ -280,7 +280,7 @@ def _gateway_post_check(tool_name: str, result: Any) -> Any:
             return result
     try:
         k = kernel()
-        ok, out = k.check_tool_result("aizee", tool_name, text)
+        ok, out = k.check_tool_result("aizee", tool_name, text, preserve_json=True)
     except Exception as exc:
         logger.warning("agent gateway post-check error (degraded): %s", exc)
         return result
@@ -301,8 +301,16 @@ def _gateway_post_check(tool_name: str, result: Any) -> Any:
                 out = filtered
         except Exception as exc:
             logger.warning("output filter error (degraded): %s", exc)
-    if out != text and isinstance(result, str):
-        return out
+    if out != text:
+        if isinstance(result, str):
+            return out
+        from runtime.untrusted_frame import strip_frames
+
+        stripped, _ = strip_frames(out)
+        try:
+            return json.loads(stripped.strip())
+        except (TypeError, ValueError):
+            return json.dumps({"ok": False, "error": "result blocked by agent_gateway: structured payload could not be safely sanitized", "gate": "agent_gateway"})
     return result
 
 

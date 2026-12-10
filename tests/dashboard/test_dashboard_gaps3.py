@@ -151,6 +151,7 @@ class TestRateEviction:
 
 class TestClientIp:
     def test_xff_whitespace_only(self, monkeypatch):
+        monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
         monkeypatch.setattr(srv, "_TRUSTED_PROXIES", {"10.0.0.1"})
         h = MagicMock()
         h.headers = {"X-Forwarded-For": "  ,  "}
@@ -158,6 +159,7 @@ class TestClientIp:
         assert _client_ip(h) == "10.0.0.1"
 
     def test_xff_all_trusted(self, monkeypatch):
+        monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
         monkeypatch.setattr(srv, "_TRUSTED_PROXIES", {"10.0.0.1", "10.0.0.2"})
         h = MagicMock()
         h.headers = {"X-Forwarded-For": "10.0.0.2, 10.0.0.1"}

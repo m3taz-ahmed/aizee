@@ -987,6 +987,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send(400, b"data must be an object")
             return
         sm = _settings_instance()
+        if section == "dashboard" and "trusted_proxies" not in data:
+            existing_proxies = sm.get_section("dashboard").get("trusted_proxies")
+            if existing_proxies is not None:
+                data = {**data, "trusted_proxies": existing_proxies}
         try:
             updated = sm.update_section(section, data)
         except Exception as exc:
@@ -998,6 +1002,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if section == "mcp_servers":
             with contextlib.suppress(Exception):
                 _sync_ide_mcp_configs(self.root, data)
+        plugin_errors: list[str] = []
         if section == "plugins":
             # Write-through to canonical plugins.yaml - the settings section
             # is only a UI mirror; the plugin loader reads plugins.yaml.
@@ -1012,9 +1017,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 desired = bool(entry.get("enabled"))
                 current = canonical.get(name, {}).get("enabled")
                 if current != desired:
-                    with contextlib.suppress(Exception):
+                    try:
                         set_plugin_enabled(self.root, str(name), desired)
-        self._send(200, json.dumps({"ok": True, "section": section, "data": updated}, default=str).encode("utf-8"), "application/json")
+                    except Exception as exc:
+                        plugin_errors.append(f"{name}: {exc}")
+        ok = not plugin_errors
+        payload = {"ok": ok, "section": section, "data": updated}
+        if plugin_errors:
+            payload["plugin_write_errors"] = plugin_errors
+        self._send(200 if ok else 500, json.dumps(payload, default=str).encode("utf-8"), "application/json")
 
     def _send_settings_defaults(self) -> None:
         # Read-only preview of defaults. MUST NOT mutate: a previous version

@@ -71,6 +71,38 @@ class TestDeduplication:
         assert m1.id != m2.id
 
 
+
+
+class TestMemorySettingsGates:
+    def test_decay_disabled_makes_record_and_apply_noop(self, tmp_path: Path) -> None:
+        from runtime.settings import get_settings_manager
+
+        get_settings_manager(tmp_path).update_section("memory", {"decay_enabled": False})
+        store = _store(tmp_path)
+        try:
+            memory = store.add("semantic", "decay disabled gate")
+            store.record_access(memory.id)
+            assert store.apply_decay(decay_rate=0.5) == 0
+            assert store.get_decay_score(memory.id) == 1.0
+        finally:
+            store.close()
+
+    def test_memory_flag_error_uses_default(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        import runtime.settings as settings_module
+
+        store = _store(tmp_path)
+        try:
+            monkeypatch.setattr(
+                settings_module,
+                "get_settings_manager",
+                lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("settings unavailable")),
+            )
+            assert store._memory_flag("vector_search", True) is True
+            assert store._memory_flag("vector_search", False) is False
+        finally:
+            store.close()
+
+
 # ---------------------------------------------------------------------------
 # WS-F W3: Fact extraction
 # ---------------------------------------------------------------------------

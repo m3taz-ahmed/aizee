@@ -373,13 +373,23 @@ class McpClient:
             return result
         if not ok:
             return {"ok": False, "error": f"Result blocked by agent_gateway: {out}", "gated": True}
-        # Type fidelity: only string payloads are replaced with the enforced
-        # text (framed/redacted). Structured payloads keep their original
-        # type - scanning and blocking still apply, but serializing a clean
-        # dict into a framed string would break programmatic consumers.
-        if out != text and isinstance(payload, str):
-            result = dict(result)
-            result["result"] = out
+        # Type fidelity: strings keep their enforced text. Structured payloads
+        # are decoded back after boundary removal so redactions propagate
+        # without turning programmatic JSON into a framed string.
+        if out != text:
+            if isinstance(payload, str):
+                result = dict(result)
+                result["result"] = out
+            else:
+                from runtime.untrusted_frame import strip_frames
+
+                stripped, _ = strip_frames(out)
+                try:
+                    decoded = json.loads(stripped.strip())
+                except (TypeError, ValueError):
+                    return {"ok": False, "error": "Result blocked by agent_gateway: structured payload could not be safely sanitized", "gated": True}
+                result = dict(result)
+                result["result"] = decoded
         return result
 
     def _load_config(self) -> dict[str, Any]:

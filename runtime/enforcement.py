@@ -342,6 +342,35 @@ def _sanitize_tool_result(
     return True, outcome.sanitized_output
 
 
+def _valid_json_text(text: str) -> bool:
+    """True when ``text`` is valid JSON."""
+    try:
+        json.loads(text)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _machine_json_candidate(machine_text: str, enforced_text: str) -> str | None:
+    """Recover a valid machine-JSON payload after enforcement.
+
+    Boundary frames are transport hardening, not payload data. If defensive
+    hardening made the payload non-JSON, return ``None`` so callers fail
+    closed instead of leaking unsanitized machine output.
+    """
+    if enforced_text == machine_text:
+        return machine_text
+    from runtime.untrusted_frame import strip_frames
+
+    stripped, _ = strip_frames(enforced_text)
+    candidate = stripped.strip()
+    if candidate == machine_text.strip():
+        return machine_text
+    if not _valid_json_text(candidate):
+        return None
+    return candidate
+
+
 def enforce_tool_result(
     kernel: Any,
     server: str,
@@ -352,6 +381,7 @@ def enforce_tool_result(
     user_id: str = "",
     session_id: str = "",
     args: dict[str, Any] | None = None,
+    preserve_json: bool = False,
 ) -> tuple[bool, str]:
     """Run post-execution guardrails on a tool result.
 
@@ -359,9 +389,11 @@ def enforce_tool_result(
     caller; on REDACT the returned text has secrets stripped. When the
     ``tool_output_sanitizer`` settings toggle is on, the text is also framed
     as untrusted data (nonce boundary) and suspicious content is hardened
-    by the defensive injector.
+    by the defensive injector. ``preserve_json`` is opt-in for machine APIs:
+    valid JSON stays parseable, while unsafe mutations become a block.
     """
     inj = _injection_settings(kernel)
+    machine_json = preserve_json and _valid_json_text(result_text)
     if inj.get("taint_enforcement", True):
         _record_taint_call(kernel, server, tool, args, result_text)
     ctx = GuardrailContext(
@@ -392,7 +424,13 @@ def enforce_tool_result(
             _logger.debug("enforcement audit log failed: %s", exc)
         result_text = redacted
     if inj.get("tool_output_sanitizer", True):
-        return _sanitize_tool_result(kernel, server, tool, result_text)
+        ok, sanitized = _sanitize_tool_result(kernel, server, tool, result_text)
+        if ok and machine_json:
+            candidate = _machine_json_candidate(result_text, sanitized)
+            if candidate is None:
+                return False, f"{tool} output blocked: machine-readable JSON could not be safely sanitized"
+            return True, candidate
+        return ok, sanitized
     return True, result_text
 
 

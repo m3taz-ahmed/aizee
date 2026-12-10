@@ -103,6 +103,13 @@ class TestLoaders:
             Guardian.from_json(f)
 
 
+def test_disabled_rule_is_skipped():
+    g = Guardian([{"name": "disabled-rule", "decision": "deny"}])
+    g.disabled_rule_names.add("disabled-rule")
+    decision = g.authorize(ActionRequest(tool="T", attributes={}))
+    assert decision.status == DecisionStatus.ALLOW
+
+
 class TestKillSwitch:
     def test_cost_ceiling(self):
         ks = KillSwitchRule("cost_ceiling", limit=10.0, pattern="")

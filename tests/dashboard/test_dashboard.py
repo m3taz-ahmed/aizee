@@ -166,6 +166,7 @@ def test_dashboard_payload_size_limit(monkeypatch):
     import dashboard.server as dash_server
     original_max = dash_server._MAX_BODY_SIZE
     dash_server._MAX_BODY_SIZE = 64
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     try:
         server, port = _serve(tmp, monkeypatch)
         try:
@@ -200,6 +201,7 @@ def test_dashboard_rate_limit_exceeded(monkeypatch):
     import dashboard.server as dash_server
     original_limit = dash_server._rate_limit
     dash_server._rate_limit = 2
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     dash_server._rate_state.clear()
     try:
         server, port = _serve(tmp, monkeypatch)
@@ -243,12 +245,13 @@ def test_dashboard_rate_limit_disabled(monkeypatch):
         dash_server._rate_state.clear()
 
 
-def test_dashboard_rate_limit_window_reset():
+def test_dashboard_rate_limit_window_reset(monkeypatch):
     """Line 71: rate limit window resets after _rate_window seconds."""
     import dashboard.server as dash_server
     dash_server._rate_state.clear()
     dash_server._rate_limit = 120
     dash_server._rate_window = 0.01  # 10ms window
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     try:
         # First request sets the window
         assert dash_server._check_rate_limit("1.2.3.4") is True
@@ -293,11 +296,12 @@ def test_dashboard_rate_limit_eviction():
 # Trusted proxies / X-Forwarded-For
 # ---------------------------------------------------------------------------
 
-def test_dashboard_client_ip_trusted_proxy():
+def test_dashboard_client_ip_trusted_proxy(monkeypatch):
     """Lines 88-90: X-Forwarded-For is used when direct IP is a trusted proxy."""
     import dashboard.server as dash_server
     original_proxies = dash_server._TRUSTED_PROXIES
     dash_server._TRUSTED_PROXIES = {"127.0.0.1"}
+    monkeypatch.setattr(dash_server, "_dashboard_settings", lambda: {})
     try:
         handler = MagicMock()
         handler.client_address = ("127.0.0.1", 12345)

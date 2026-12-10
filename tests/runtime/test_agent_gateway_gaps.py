@@ -119,6 +119,32 @@ class TestPromptInjectionEdges:
         assert r.verdict is Verdict.BLOCK and "indicator" in r.reason.lower()
 
 
+class TestGatewayRuntimeToggles:
+    def test_reset_gateway_state_restores_detector_and_defense(self) -> None:
+        import runtime.agent_gateway as gw
+
+        gw.configure_defenses()
+        gw.configure_defenses(injection_detector_enabled=False)
+        gw.reset_gateway_state()
+        assert gw.defense_enabled("injection_detector_enabled") is True
+
+    def test_injection_detector_disabled_allows_without_scan(self, monkeypatch) -> None:
+        import runtime.agent_gateway as gw
+
+        class _Boom:
+            def detect(self, _text):
+                raise AssertionError("detector must not run")
+
+        monkeypatch.setattr(gw, "_DETECTOR", _Boom())
+        gw.configure_defenses(injection_detector_enabled=False)
+        try:
+            result = prompt_injection_guardrail(GuardrailContext(prompt="hello"))
+            assert result.verdict is Verdict.ALLOW
+            assert "disabled" in result.reason
+        finally:
+            gw.reset_gateway_state()
+
+
 class TestFactForce:
     def test_recoverable_blocked_without_facts(self) -> None:
         ctx = GuardrailContext(tool_payload={"command": "git reset --hard"})

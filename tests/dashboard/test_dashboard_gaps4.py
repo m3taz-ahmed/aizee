@@ -67,6 +67,66 @@ def _post(port: int, path: str, raw_body: bytes | None = None,
         return e.code, e.read().decode()
 
 
+class TestDashboardSettingsPreserve:
+    def test_partial_save_preserves_trusted_proxies(self, tmp_path, monkeypatch):
+        server, port = _serve(tmp_path, monkeypatch)
+        try:
+            full = {
+                "rate_limit": 120,
+                "rate_window": 60,
+                "max_body_size": 1048576,
+                "trusted_proxies": ["10.0.0.1"],
+                "bind_host": "127.0.0.1",
+            }
+            body = json.dumps({"section": "dashboard", "data": full}).encode()
+            status, _ = _post(port, "/api/settings", body)
+            assert status == 200
+            partial = {"rate_limit": 100, "rate_window": 60, "max_body_size": 1048576, "bind_host": "127.0.0.1"}
+            body = json.dumps({"section": "dashboard", "data": partial}).encode()
+            status, _ = _post(port, "/api/settings", body)
+            assert status == 200
+            assert srv._settings_instance().get_section("dashboard")["trusted_proxies"] == ["10.0.0.1"]
+        finally:
+            server.shutdown()
+
+
+class TestPluginSettingsWriteThrough:
+    def test_plugin_write_success(self, tmp_path, monkeypatch):
+        server, port = _serve(tmp_path, monkeypatch)
+        calls = []
+
+        def fake_write(_root, name, enabled):
+            calls.append((name, enabled))
+            return True
+
+        monkeypatch.setattr(srv, "set_plugin_enabled", fake_write)
+        try:
+            body = json.dumps({"section": "plugins", "data": {"weather": {"enabled": False}}}).encode()
+            status, raw = _post(port, "/api/settings", body)
+            assert status == 200
+            assert json.loads(raw)["ok"] is True
+            assert calls == [("weather", False)]
+        finally:
+            server.shutdown()
+
+    def test_plugin_write_failure_is_reported(self, tmp_path, monkeypatch):
+        server, port = _serve(tmp_path, monkeypatch)
+
+        def fail_write(_root, _name, _enabled):
+            raise RuntimeError("canonical write failed")
+
+        monkeypatch.setattr(srv, "set_plugin_enabled", fail_write)
+        try:
+            body = json.dumps({"section": "plugins", "data": {"weather": {"enabled": False}}}).encode()
+            status, raw = _post(port, "/api/settings", body)
+            data = json.loads(raw)
+            assert status == 500
+            assert data["ok"] is False
+            assert "canonical write failed" in data["plugin_write_errors"][0]
+        finally:
+            server.shutdown()
+
+
 class TestDevinSync:
     def test_reenabled_server_popped_when_empty(self, tmp_path):
         (tmp_path / ".devin").mkdir()

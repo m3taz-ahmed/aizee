@@ -103,6 +103,7 @@ class TestRateLimit:
 
     def test_exceeded(self, monkeypatch):
         monkeypatch.setattr(srv, "_rate_limit", 2)
+        monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
         srv._rate_state.clear()
         assert _check_rate_limit("1.1.1.1")
         assert _check_rate_limit("1.1.1.1")
@@ -145,25 +146,30 @@ class TestClientIp:
         return h
 
     def test_direct(self, monkeypatch):
+        monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
         monkeypatch.setattr(srv, "_TRUSTED_PROXIES", {"10.0.0.1"})
         assert _client_ip(self._handler("8.8.8.8")) == "8.8.8.8"
 
     def test_via_proxy(self, monkeypatch):
+        monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
         monkeypatch.setattr(srv, "_TRUSTED_PROXIES", {"10.0.0.1"})
         h = self._handler("10.0.0.1", "1.2.3.4, 10.0.0.1")
         assert _client_ip(h) == "1.2.3.4"
 
     def test_via_proxy_invalid_candidate(self, monkeypatch):
+        monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
         monkeypatch.setattr(srv, "_TRUSTED_PROXIES", {"10.0.0.1"})
         h = self._handler("10.0.0.1", "5.6.7.8, garbage, 10.0.0.1")
         assert _client_ip(h) == "5.6.7.8"
 
     def test_all_proxies_fallback(self, monkeypatch):
+        monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
         monkeypatch.setattr(srv, "_TRUSTED_PROXIES", {"10.0.0.1", "10.0.0.2"})
         h = self._handler("10.0.0.1", "10.0.0.2, 10.0.0.1")
         assert _client_ip(h) == "10.0.0.2"
 
     def test_all_proxies_invalid_first(self, monkeypatch):
+        monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
         monkeypatch.setattr(srv, "_TRUSTED_PROXIES", {"10.0.0.1"})
         h = self._handler("10.0.0.1", "not-an-ip")
         assert _client_ip(h) == "10.0.0.1"

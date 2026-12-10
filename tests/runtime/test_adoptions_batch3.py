@@ -436,7 +436,8 @@ class TestServerFilterResidual:
         monkeypatch.setattr(srv, "kernel", lambda: kernel)
         monkeypatch.setenv("AIZEE_OUTPUT_FILTER", "1")
         out = srv._gateway_post_check("t", result)
-        assert out == result  # non-str results keep original object
+        blocked = json.loads(out)
+        assert blocked["ok"] is False and "structured payload" in blocked["error"]
 
     def test_filter_exception_degrades(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import aizee_mcp.aizee_server as srv

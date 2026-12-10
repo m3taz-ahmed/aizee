@@ -158,6 +158,15 @@ class TestMcpFirewall:
         fw.evaluate("x", {})
         assert fw.denials == {"d": 2}
 
+    def test_disabled_rule_is_skipped(self):
+        fw = McpFirewall(
+            rules=[ToolAccessRule(name="disabled", tool="x", action=FirewallAction.DENY)]
+        )
+        fw.disabled_rule_names.add("disabled")
+        verdict = fw.evaluate("x", {})
+        assert verdict.action is FirewallAction.ALLOW
+        assert verdict.rule_name == "default"
+
     def test_add_rule_inserts_by_priority(self):
         fw = McpFirewall(rules=[ToolAccessRule(name="a", tool="x", action=FirewallAction.ALLOW, priority=1)])
         fw.add_rule(ToolAccessRule(name="b", tool="x", action=FirewallAction.DENY, priority=5))

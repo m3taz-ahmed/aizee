@@ -1,4 +1,4 @@
-﻿"""Coverage tests: McpClient enforcement paths + protocol negotiation errors."""
+"""Coverage tests: McpClient enforcement paths + protocol negotiation errors."""
 
 from __future__ import annotations
 
@@ -149,6 +149,35 @@ def test_enforce_result_dict_payload(tmp_path: Path) -> None:
     client = McpClient("test", _enforce_root(tmp_path), enforce=True)
     r = client._enforce_result("read_file", {"ok": True, "result": {"a": 1}})
     assert r["ok"] is True and r["result"] == {"a": 1}
+
+
+def test_enforce_result_dict_secret_is_redacted_without_type_loss(tmp_path: Path) -> None:
+    client = McpClient("test", _enforce_root(tmp_path), enforce=True)
+    secret = "AKIAIOSFODNN7EXAMPLE"
+    r = client._enforce_result("read_file", {"ok": True, "result": {"key": secret}})
+    assert r["ok"] is True
+    assert isinstance(r["result"], dict)
+    assert secret not in str(r["result"])
+
+
+def test_enforce_result_dict_unrecoverable_mutation_is_blocked(tmp_path: Path, monkeypatch) -> None:
+    client = McpClient("test", _enforce_root(tmp_path), enforce=True)
+    monkeypatch.setattr(
+        "runtime.enforcement.enforce_tool_result_root",
+        lambda *_a, **_k: (True, "not json"),
+    )
+    r = client._enforce_result("read_file", {"ok": True, "result": {"a": 1}})
+    assert r["ok"] is False and "structured payload" in r["error"]
+
+
+def test_enforce_result_unchanged_payload_passthrough(tmp_path: Path, monkeypatch) -> None:
+    client = McpClient("test", _enforce_root(tmp_path), enforce=True)
+    payload = {"ok": True, "result": {"a": 1}}
+    monkeypatch.setattr(
+        "runtime.enforcement.enforce_tool_result_root",
+        lambda *_a, **_k: (True, json.dumps(payload["result"], ensure_ascii=False, default=str)),
+    )
+    assert client._enforce_result("read_file", payload) == payload
 
 
 def test_enforce_result_empty_text(tmp_path: Path) -> None:
