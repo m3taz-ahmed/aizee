@@ -80,6 +80,7 @@ class TestUninstallerGUI:
             assert "package" in keys
             assert "memory" in keys
             assert "state" in keys
+            assert "local_hostname" in keys
         finally:
             gui.win.destroy()
 

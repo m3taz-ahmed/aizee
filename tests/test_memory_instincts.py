@@ -12,6 +12,19 @@ from memory.instincts import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _disable_vector_index(monkeypatch: pytest.MonkeyPatch) -> None:
+    from memory.store import MemoryStore
+
+    original_init = MemoryStore.__init__
+
+    def _init_without_vector(store: MemoryStore, *args, **kwargs) -> None:
+        kwargs.setdefault("enable_vector", False)
+        original_init(store, *args, **kwargs)
+
+    monkeypatch.setattr(MemoryStore, "__init__", _init_without_vector)
+
+
 class TestAddInstinct:
     def test_add_returns_confidence_baseline(self, tmp_path: Path) -> None:
         res = add_instinct(tmp_path, "tests fail", "run the focused file")
@@ -87,7 +100,7 @@ class TestStoreUpdateMeta:
     def test_update_meta_resigns_row(self, tmp_path: Path) -> None:
         from memory.store import MemoryStore
 
-        store = MemoryStore(tmp_path)
+        store = MemoryStore(tmp_path, enable_vector=False)
         mem = store.add("note", "content", meta={"a": 1})
         assert store.update_meta(mem.id, {"b": 2})
         fresh = store.get(mem.id)
@@ -99,7 +112,7 @@ class TestStoreUpdateMeta:
     def test_update_meta_strips_identity_keys(self, tmp_path: Path) -> None:
         from memory.store import MemoryStore
 
-        store = MemoryStore(tmp_path)
+        store = MemoryStore(tmp_path, enable_vector=False)
         mem = store.add("note", "content")
         assert store.update_meta(mem.id, {"user_id": "evil", "ok": 1})
         meta = json.loads(store.get(mem.id).meta)
@@ -108,12 +121,12 @@ class TestStoreUpdateMeta:
     def test_update_meta_missing_returns_false(self, tmp_path: Path) -> None:
         from memory.store import MemoryStore
 
-        assert not MemoryStore(tmp_path).update_meta("mem_nope", {"a": 1})
+        assert not MemoryStore(tmp_path, enable_vector=False).update_meta("mem_nope", {"a": 1})
 
     def test_update_meta_tombstoned_returns_false(self, tmp_path: Path) -> None:
         from memory.store import MemoryStore
 
-        store = MemoryStore(tmp_path)
+        store = MemoryStore(tmp_path, enable_vector=False)
         mem = store.add("note", "content")
         store.soft_delete(mem.id)
         assert not store.update_meta(mem.id, {"a": 1})

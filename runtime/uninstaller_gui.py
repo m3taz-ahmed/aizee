@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING
 
 # Reuse the core logic from the CLI uninstaller
 from runtime.uninstaller import (
+    ACTION_CATEGORY_KEYS,
     CategoryAction,
     UninstallCategory,
     _build_categories,
@@ -38,6 +39,7 @@ from runtime.uninstaller import (
     is_aizee_root,
     pip_uninstall,
     remove_cli_shim,
+    remove_local_hostname,
     remove_mcp_config_entries,
 )
 
@@ -251,7 +253,7 @@ class UninstallerGUI:
         all_cats = _build_categories(self.root_path)
         self.categories = [
             c for c in all_cats
-            if c.exists() or c.key in ("package", "cli_shim", "symlinks")
+            if c.exists() or c.key in ACTION_CATEGORY_KEYS
         ]
 
         if not self.categories:
@@ -446,6 +448,10 @@ class UninstallerGUI:
             self._log(f"configs cleaned: {len(removed)}\n")
         elif cat.key == "symlinks":
             self._log("symlinks: checked\n")
+        elif cat.key == "local_hostname":
+            ok, detail = remove_local_hostname(self.root_path)
+            status = "OK" if ok else "not removed"
+            self._log(f"local hostname {status}: {detail}\n")
         else:
             removed = delete_category(cat)
             self._log(f"removed {len(removed)} paths\n")

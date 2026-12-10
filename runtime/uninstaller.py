@@ -5,6 +5,7 @@ Categories:
   - Package: pip uninstall aizee + CLI shim + PATH entry
   - MCP configs: .devin/.claude/.cursor/.windsurf/.clinerules/.aider entries
   - Symlinks: global agent config symlinks
+  - Local hostname: aiZee's managed hosts entry for http://aizee:19265/
   - OS files: rules/, workflows/, skills/, tech-stack/, runtime/, aizee_mcp/, etc.
   - Learned data (keep by default): memory/, state/, brain/, graphify-out/, .env
 """
@@ -31,6 +32,20 @@ if TYPE_CHECKING:
     pass
 
 console = Console()
+
+# Action-only categories live outside ``root`` (or have no fixed path) but must
+# still be offered in interactive and GUI flows. ``local_hostname`` precedes
+# ``os_files`` in the canonical category order; execution also invokes it before
+# file deletion because the helper lives under ``scripts/``.
+ACTION_CATEGORY_KEYS = ("package", "cli_shim", "symlinks", "local_hostname")
+
+_HOSTNAME_DETAIL_KEYS = ("message", "detail", "error", "state", "status")
+_HOSTNAME_EXIT_DETAILS = {
+    0: "removed or already absent",
+    1: "helper error",
+    2: "hosts entry conflict or malformed hosts file",
+    3: "permission/elevation failure",
+}
 
 
 class CategoryAction(str, Enum):
@@ -111,6 +126,16 @@ def _build_categories(root: Path) -> list[UninstallCategory]:
             label="Global symlinks",
             paths=[],
             description="Remove global agent config symlinks (home directory).",
+        ),
+        UninstallCategory(
+            key="local_hostname",
+            label="Local hostname entry (aizee)",
+            paths=[],
+            description=(
+                "Remove aiZee's managed hosts entry (127.0.0.1 aizee) for "
+                "http://aizee:19265/. Editing the system hosts file may prompt "
+                "for admin/sudo approval."
+            ),
         ),
         UninstallCategory(
             key="os_files",
@@ -325,6 +350,84 @@ def remove_mcp_config_entries(root: Path) -> list[str]:
     return removed
 
 
+# --- Local hostname cleanup ---
+
+def _first_output_line(output: str) -> str:
+    """Return the first non-whitespace output line, or an empty string."""
+    stripped = output.strip()
+    if not stripped:
+        return ""
+    return stripped.splitlines()[0].strip()
+
+
+def _json_stdout_detail(stdout: str) -> str:
+    """Extract a concise detail string from helper stdout."""
+    output = stdout.strip()
+    if not output:
+        return ""
+    first_line = output.splitlines()[0].strip()
+    try:
+        payload = json.loads(output)
+    except json.JSONDecodeError:
+        return first_line
+    if not isinstance(payload, dict):
+        return first_line
+    for key in _HOSTNAME_DETAIL_KEYS:
+        value = payload.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return first_line
+
+
+def _local_hostname_detail(stdout: str, stderr: str) -> str:
+    """Return concise helper output, preferring structured stdout details."""
+    detail = _json_stdout_detail(stdout)
+    if detail:
+        return detail
+    return _first_output_line(stderr)
+
+
+def remove_local_hostname(root: Path) -> tuple[bool, str]:
+    """Remove aiZee's managed hosts entry through the hostname helper.
+
+    The helper owns the system hosts mutation and any UAC/sudo elevation. This
+    function never elevates directly; it returns ``(success, detail)`` so the
+    uninstall can continue when the helper is missing, declined, or fails.
+    """
+    helper = root / "scripts" / "aizee_hostname.py"
+    if not helper.exists():
+        return False, f"helper missing; local hostname cleanup skipped: {helper}"
+
+    command = [
+        sys.executable,
+        str(helper),
+        "remove",
+        "--root",
+        str(root),
+        "--elevate",
+        "--json",
+    ]
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            shell=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"helper failed to start: {exc}"
+
+    detail = _local_hostname_detail(result.stdout or "", result.stderr or "")
+    if detail in ("{", "["):
+        detail = ""
+    if not detail:
+        detail = _HOSTNAME_EXIT_DETAILS.get(
+            result.returncode,
+            f"unexpected helper error (exit {result.returncode})",
+        )
+    return result.returncode == 0, f"exit {result.returncode}: {detail[:180]}"
+
+
 # --- Interactive UI ---
 
 def _display_menu(categories: list[UninstallCategory]) -> None:
@@ -392,10 +495,10 @@ def interactive_uninstall(root: Path, assume_yes: bool = False) -> int:
     categories = _build_categories(root)
 
     # "Nothing to uninstall" means no on-disk content matched - the
-    # package/cli_shim/symlinks action-categories are always listed but
-    # count as content only when a file/dir actually exists.
+    # action-only categories (package/cli_shim/symlinks/local_hostname) are
+    # always listed but count as content only when a file/dir actually exists.
     has_content = any(c.exists() for c in categories)
-    categories = [c for c in categories if c.exists() or c.key in ("package", "cli_shim", "symlinks")]
+    categories = [c for c in categories if c.exists() or c.key in ACTION_CATEGORY_KEYS]
 
     if not has_content:
         console.print("[yellow]Nothing to uninstall - no aiZee files found.[/yellow]")
@@ -526,7 +629,15 @@ def _execute_uninstall(
         else:
             console.print("  [yellow]Backup completed (may be empty if no files to keep).[/yellow]")
 
-    # Step 2: Execute deletions
+    # Step 2: Execute deletions. Run the hosts helper before any os_files
+    # deletion, regardless of input category order, because the helper itself
+    # lives under scripts/.
+    hostname_result: tuple[bool, str] = (False, "local hostname cleanup not run")
+    for cat in categories:
+        if cat.key == "local_hostname" and cat.action == CategoryAction.DELETE:
+            hostname_result = remove_local_hostname(root)
+            break
+
     results_table = Table(title="Uninstall Results", show_lines=True)
     results_table.add_column("Category", style="cyan")
     results_table.add_column("Action", style="bold")
@@ -547,6 +658,10 @@ def _execute_uninstall(
                 details_parts.append(f"configs cleaned: {len(removed)}")
             elif cat.key == "symlinks":
                 details_parts.append("symlinks: checked")
+            elif cat.key == "local_hostname":
+                ok, detail = hostname_result
+                status = "OK" if ok else "not removed"
+                details_parts.append(f"local hostname {status}: {detail}")
             else:
                 removed = delete_category(cat)
                 details_parts.append(f"removed {len(removed)} paths")

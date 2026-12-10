@@ -133,7 +133,9 @@ class TestRbacWrap:
         tool = self._fake_tool("ok_tool")
         with patch.object(srv, "check_tool_permission", return_value=True):
             srv._wrap_tool_with_rbac(tool)
-            assert "ran" in tool.fn()
+            out = tool.fn()
+            assert out.startswith('<<<AIZEE-UNTRUSTED-OUTPUT nonce="')
+            assert '\nran\n<<<END-AIZEE-UNTRUSTED-OUTPUT nonce="' in out
         srv._GUARDED_TOOL_NAMES.discard("ok_tool")
 
     def test_async_denied(self):
@@ -177,7 +179,9 @@ class TestRbacWrap:
         tool.fn = aorig
         with patch.object(srv, "check_tool_permission", return_value=True):
             srv._wrap_tool_with_rbac(tool)
-            assert "ran" in asyncio.run(tool.fn())
+            out = asyncio.run(tool.fn())
+            assert out.startswith('<<<AIZEE-UNTRUSTED-OUTPUT nonce="')
+            assert '\nran\n<<<END-AIZEE-UNTRUSTED-OUTPUT nonce="' in out
         srv._GUARDED_TOOL_NAMES.discard("async_ok")
 
 

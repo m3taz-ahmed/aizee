@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -14,6 +15,7 @@ from runtime import uninstaller
 from runtime.uninstaller import (
     CategoryAction,
     UninstallCategory,
+    _ask_backup,
     _build_categories,
     _format_size,
     _toggle_category,
@@ -23,6 +25,7 @@ from runtime.uninstaller import (
     is_aizee_root,
     pip_uninstall,
     remove_cli_shim,
+    remove_local_hostname,
     remove_mcp_config_entries,
 )
 
@@ -168,6 +171,217 @@ class TestMcpConfigEntries:
 
     def test_missing_files(self, tmp_path):
         assert remove_mcp_config_entries(tmp_path) == []
+
+
+class TestRemoveLocalHostname:
+    def _invoke(self, tmp_path, returncode=0, stdout="", stderr=""):
+        with patch.object(Path, "exists", return_value=True), \
+             patch("runtime.uninstaller.subprocess.run") as run:
+            run.return_value = MagicMock(
+                returncode=returncode,
+                stdout=stdout,
+                stderr=stderr,
+            )
+            result = remove_local_hostname(tmp_path)
+        return result, run
+
+    def test_invokes_helper_contract_and_parses_message(self, tmp_path):
+        payload = json.dumps(
+            {
+                "message": "managed hosts entry removed",
+                "status": "removed",
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        (ok, detail), run = self._invoke(tmp_path, returncode=0, stdout=payload)
+
+        helper = tmp_path / "scripts" / "aizee_hostname.py"
+        run.assert_called_once_with(
+            [
+                sys.executable,
+                str(helper),
+                "remove",
+                "--root",
+                str(tmp_path),
+                "--elevate",
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            shell=False,
+        )
+        assert ok is True
+        assert detail == "exit 0: managed hosts entry removed"
+
+    @pytest.mark.parametrize("payload,expected", [
+        ({"detail": "already absent"}, "already absent"),
+        ({"error": "permission denied"}, "permission denied"),
+        ({"state": "conflict"}, "conflict"),
+        ({"status": "conflict"}, "conflict"),
+    ])
+    def test_parses_json_detail_fields_on_failure(self, tmp_path, payload, expected):
+        (ok, detail), _run = self._invoke(
+            tmp_path,
+            returncode=2,
+            stdout=json.dumps(payload),
+        )
+
+        assert ok is False
+        assert detail == f"exit 2: {expected}"
+
+    def test_valid_json_without_known_detail_fields_falls_back_to_stdout(self, tmp_path):
+        stdout = json.dumps({"ok": False, "reason": "manual entry present"})
+        (ok, detail), _run = self._invoke(tmp_path, returncode=2, stdout=stdout)
+
+        assert ok is False
+        assert detail == f"exit 2: {stdout}"
+
+    def test_non_dict_json_falls_back_to_stdout(self, tmp_path):
+        stdout = json.dumps(["removed"])
+        (ok, detail), _run = self._invoke(tmp_path, returncode=0, stdout=stdout)
+
+        assert ok is True
+        assert detail == f"exit 0: {stdout}"
+
+    def test_malformed_json_uses_first_stdout_line(self, tmp_path):
+        (ok, detail), _run = self._invoke(
+            tmp_path,
+            returncode=2,
+            stdout="not json\nsecond line",
+        )
+
+        assert ok is False
+        assert detail == "exit 2: not json"
+
+    def test_uninformative_json_fragment_uses_exit_detail(self, tmp_path):
+        (ok, detail), _run = self._invoke(
+            tmp_path,
+            returncode=2,
+            stdout="{\n  not valid json",
+        )
+
+        assert ok is False
+        assert detail == "exit 2: hosts entry conflict or malformed hosts file"
+
+    def test_missing_json_uses_first_stderr_line(self, tmp_path):
+        (ok, detail), _run = self._invoke(
+            tmp_path,
+            returncode=3,
+            stderr="sudo authentication required\nsecond line",
+        )
+
+        assert ok is False
+        assert detail == "exit 3: sudo authentication required"
+
+    def test_missing_output_uses_known_exit_detail(self, tmp_path):
+        (ok, detail), _run = self._invoke(tmp_path, returncode=3)
+
+        assert ok is False
+        assert detail == "exit 3: permission/elevation failure"
+
+    def test_missing_output_uses_unknown_exit_detail(self, tmp_path):
+        (ok, detail), _run = self._invoke(tmp_path, returncode=4)
+
+        assert ok is False
+        assert detail == "exit 4: unexpected helper error (exit 4)"
+
+    def test_missing_helper_is_skipped_without_subprocess(self, tmp_path):
+        with patch.object(Path, "exists", return_value=False), \
+             patch("runtime.uninstaller.subprocess.run") as run:
+            ok, detail = remove_local_hostname(tmp_path)
+
+        assert ok is False
+        assert "helper missing" in detail
+        assert "skipped" in detail
+        run.assert_not_called()
+
+    def test_subprocess_exception_is_nonfatal(self, tmp_path):
+        with patch.object(Path, "exists", return_value=True), \
+             patch("runtime.uninstaller.subprocess.run", side_effect=OSError("launch denied")):
+            ok, detail = remove_local_hostname(tmp_path)
+
+        assert ok is False
+        assert "helper failed to start" in detail
+        assert "launch denied" in detail
+
+
+class TestExecuteLocalHostname:
+    @pytest.mark.parametrize("ok", [True, False])
+    def test_execute_reports_detail_and_is_nonfatal(self, tmp_path, ok):
+        cat = UninstallCategory(
+            key="local_hostname",
+            label="Local hostname entry (aizee)",
+            paths=[],
+        )
+        with patch(
+            "runtime.uninstaller.remove_local_hostname",
+            return_value=(ok, "detail text"),
+        ) as remove_hostname:
+            rc = uninstaller._execute_uninstall(tmp_path, [cat], None, True)
+
+        assert rc == 0
+        remove_hostname.assert_called_once_with(tmp_path)
+
+    def test_keep_action_skips_helper(self, tmp_path):
+        cat = UninstallCategory(
+            key="local_hostname",
+            label="Local hostname entry (aizee)",
+            paths=[],
+        )
+        cat.action = CategoryAction.KEEP
+        with patch("runtime.uninstaller.remove_local_hostname") as remove_hostname:
+            rc = uninstaller._execute_uninstall(tmp_path, [cat], None, True)
+
+        assert rc == 0
+        remove_hostname.assert_not_called()
+
+    def test_runs_before_os_files_deletion_even_when_input_is_reversed(self, tmp_path):
+        events = []
+        os_cat = UninstallCategory(
+            key="os_files",
+            label="OS files",
+            paths=[tmp_path / "scripts"],
+        )
+        hostname_cat = UninstallCategory(
+            key="local_hostname",
+            label="Local hostname entry (aizee)",
+            paths=[],
+        )
+        cats = [os_cat, hostname_cat]
+
+        def record_hostname(root):
+            events.append("local_hostname")
+            return True, "removed"
+
+        def record_delete(cat):
+            events.append(cat.key)
+            return []
+
+        with patch("runtime.uninstaller.remove_local_hostname", side_effect=record_hostname), \
+             patch("runtime.uninstaller.delete_category", side_effect=record_delete):
+            rc = uninstaller._execute_uninstall(tmp_path, cats, None, True)
+
+        assert rc == 0
+        assert events == ["local_hostname", "os_files"]
+
+
+class TestAskBackup:
+    def test_non_backup_choice_returns_none(self, tmp_path):
+        keep = tmp_path / "memory"
+        keep.mkdir()
+        (keep / "m.db").write_text("db")
+        cat = UninstallCategory("memory", "Memory", [keep], is_learned=True)
+        with patch("builtins.input", return_value="n"):
+            assert _ask_backup([cat]) is None
+
+    def test_blank_custom_backup_path_returns_none(self, tmp_path):
+        keep = tmp_path / "memory"
+        keep.mkdir()
+        (keep / "m.db").write_text("db")
+        cat = UninstallCategory("memory", "Memory", [keep], is_learned=True)
+        with patch("builtins.input", side_effect=iter(["p", ""])):
+            assert _ask_backup([cat]) is None
 
 
 class TestCreateBackup:

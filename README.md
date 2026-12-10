@@ -7,7 +7,7 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="CI status"></a>
     <img src="https://img.shields.io/badge/Version-6.21.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.21.0">
-    <img src="https://img.shields.io/badge/Tests-8916%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 8916 passed">
+    <img src="https://img.shields.io/badge/Tests-9023%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 9023 passed">
     <img src="https://img.shields.io/badge/Coverage-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="Coverage 100%">
     <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="License: MIT">
   </p>
@@ -457,7 +457,7 @@ one command that fixes it.
 ├── AGENTS.md                # Cross-tool canonical bootloader
 ├── global-roles.md          # 29 personas + operational rules
 ├── global-workflow.md       # Cognitive loading & execution protocol
-├── runtime/                 # Kernel: policy, budget, audit, 176 governance modules
+├── runtime/                 # Kernel: policy, budget, audit, 177 governance modules
 │   ├── kernel.py            # Facade — Probity → Guardian → Policy → Loop → Budget → Audit
 │   ├── enforcement.py       # Unified firewall+gateway enforcement helper
 │   ├── agent_gateway.py     # Request/response guardrails (ALLOW/REDACT/BLOCK)
@@ -560,9 +560,11 @@ Persona detection is local (pure Python, zero LLM tokens). Code Mode replaces to
 ## Dashboard
 
 ```bash
-python dashboard/server.py 8080
-# → http://127.0.0.1:8080
+python dashboard/server.py
+# → aiZee dashboard: http://127.0.0.1:19265
 ```
+
+Canonical browser URL: `http://aizee:19265/`. It works when the optional installer hostname mapping (`127.0.0.1 aizee`) is enabled; otherwise use the printed loopback URL `http://127.0.0.1:19265/`. The hostname mapping is strictly optional installer integration, manages only aiZee's marker-delimited hosts block, and requires explicit admin/sudo consent. Hosts entries cannot encode ports, so the canonical URL includes `:19265` explicitly; HTTP is intentional for this loopback-only alias.
 
 Dark-first command-center UI: command palette (`Ctrl+K`), bento-grid metrics, status pills, glass panels. Optional Bearer auth via `AIZEE_DASHBOARD_TOKEN`.
 

@@ -16,13 +16,15 @@
 #   .\gui_installer.ps1                # Launch GUI
 #   .\gui_installer.ps1 -Silent        # Silent install (no GUI, uses defaults)
 #   .\gui_installer.ps1 -InstallDir D:\custom  # Pre-set install location
+#   .\gui_installer.ps1 -Silent -EnableHostname  # Silent install + opt in to managed local hostname
 
 param(
     [switch]$Silent,
     [string]$InstallDir,
     [switch]$SkipPip,
     [switch]$SkipGraphify,
-    [switch]$SkipMCP
+    [switch]$SkipMCP,
+    [switch]$EnableHostname
 )
 
 $ErrorActionPreference = "Stop"
@@ -56,6 +58,9 @@ if ($Silent) {
     if ($SkipPip) { $installArgs += "-SkipPip" }
     if ($SkipGraphify) { $installArgs += "-SkipGraphify" }
     if ($SkipMCP) { $installArgs += "-SkipMCP" }
+    if ($EnableHostname) { $installArgs += "-EnableHostname" }
+    $hostnameChoice = if ($EnableHostname) { "enabled" } else { "disabled" }
+    Write-Host "[aizee] Silent install: local hostname setup $hostnameChoice"
     & powershell -ExecutionPolicy Bypass -File $installScript @installArgs
     exit $LASTEXITCODE
 }
@@ -252,6 +257,7 @@ Add-Type -AssemblyName System.Windows.Forms
                         <TextBlock Style="{StaticResource BodyText}" Text="System Integration" FontWeight="Bold" Foreground="#0969DA" Margin="0,15,0,5"/>
                         <CheckBox x:Name="CompCLIShim" Style="{StaticResource CheckboxStyle}" Content="CLI shim (aizee command in PATH)" IsChecked="True"/>
                         <CheckBox x:Name="CompEnvVar" Style="{StaticResource CheckboxStyle}" Content="Set AIZEE_ROOT environment variable" IsChecked="True"/>
+                        <CheckBox x:Name="CompLocalHostname" Style="{StaticResource CheckboxStyle}" Content="Local hostname http://aizee:19265/ - writes a managed hosts entry; requires one-time admin/sudo consent" IsChecked="True"/>
                         <CheckBox x:Name="CompStartMenu" Style="{StaticResource CheckboxStyle}" Content="Create Start Menu shortcut" IsChecked="True"/>
                         <CheckBox x:Name="CompDesktop" Style="{StaticResource CheckboxStyle}" Content="Create Desktop shortcut" IsChecked="False"/>
                         </StackPanel>
@@ -727,7 +733,7 @@ function Invoke-PreFlightChecks {
     $Window.FindName("SummaryLocation").Text = "Location: $installPath"
 
     $compCount = 0
-    $allChecks = @("CompPip","CompGraphify","CompDashboard","CompMCPGraphify","CompMCPContext7","CompMCPUpwork","CompMCPFreelancer","CompMCPFiverr","CompMCPLinkedIn","CompPluginGraphify","CompPluginContext7","CompPluginUpwork","CompPluginFreelancer","CompPluginFiverr","CompPluginLinkedIn","CompAgentClaude","CompAgentWindsurf","CompAgentCursor","CompAgentAider","CompAgentDevin","CompAgentCopilot","CompAgentCline","CompCLIShim","CompEnvVar","CompStartMenu","CompDesktop")
+    $allChecks = @("CompPip","CompGraphify","CompDashboard","CompMCPGraphify","CompMCPContext7","CompMCPUpwork","CompMCPFreelancer","CompMCPFiverr","CompMCPLinkedIn","CompPluginGraphify","CompPluginContext7","CompPluginUpwork","CompPluginFreelancer","CompPluginFiverr","CompPluginLinkedIn","CompAgentClaude","CompAgentWindsurf","CompAgentCursor","CompAgentAider","CompAgentDevin","CompAgentCopilot","CompAgentCline","CompCLIShim","CompEnvVar","CompLocalHostname","CompStartMenu","CompDesktop")
     foreach ($c in $allChecks) {
         if ($Window.FindName($c).IsChecked) { $compCount++ }
     }
@@ -845,10 +851,13 @@ function Start-Installation {
     if (-not $Window.FindName("CompMCPGraphify").IsChecked -and -not $Window.FindName("CompMCPContext7").IsChecked -and -not $Window.FindName("CompMCPUpwork").IsChecked -and -not $Window.FindName("CompMCPFreelancer").IsChecked -and -not $Window.FindName("CompMCPFiverr").IsChecked -and -not $Window.FindName("CompMCPLinkedIn").IsChecked) {
         $installArgs += "-SkipMCP"
     }
+    $hostnameEnabled = [bool]$Window.FindName("CompLocalHostname").IsChecked
+    if ($hostnameEnabled) { $installArgs += "-EnableHostname" }
 
     Write-LogMessage "=== aiZee Installation ==="
     Write-LogMessage "Root: $installRoot"
     Write-LogMessage "Copy mode: $copyMode"
+    Write-LogMessage "Local hostname setup: $(if ($hostnameEnabled) { 'enabled (-EnableHostname)' } else { 'disabled' })"
     Write-LogMessage "Arguments: $($installArgs -join ' ')"
 
     # Log selected/deselected enhancement modules
@@ -1177,7 +1186,7 @@ function Start-Installation {
     $Window.FindName("FinishLog").Text += "`nGUI log: $InstallLogPath"
 
     $compCount = 0
-    $allChecks = @("CompPip","CompGraphify","CompDashboard","CompMCPGraphify","CompMCPContext7","CompMCPUpwork","CompMCPFreelancer","CompMCPFiverr","CompMCPLinkedIn","CompAgentClaude","CompAgentWindsurf","CompAgentCursor","CompAgentAider","CompAgentDevin","CompAgentCopilot","CompAgentCline","CompCLIShim","CompEnvVar","CompStartMenu","CompDesktop")
+    $allChecks = @("CompPip","CompGraphify","CompDashboard","CompMCPGraphify","CompMCPContext7","CompMCPUpwork","CompMCPFreelancer","CompMCPFiverr","CompMCPLinkedIn","CompAgentClaude","CompAgentWindsurf","CompAgentCursor","CompAgentAider","CompAgentDevin","CompAgentCopilot","CompAgentCline","CompCLIShim","CompEnvVar","CompLocalHostname","CompStartMenu","CompDesktop")
     foreach ($c in $allChecks) {
         if ($Window.FindName($c).IsChecked) { $compCount++ }
     }

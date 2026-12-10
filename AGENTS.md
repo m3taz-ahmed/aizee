@@ -100,6 +100,15 @@ license: MIT
 
 
 
+## Subagent Orchestration `[ORCH-01]`
+
+- Before delegating, classify the task as serial, parallelizable, or uncertain. Use parallel subagents only when the expected wall-clock gain clearly exceeds coordination/merge cost and the work can be split into disjoint, independently verifiable scopes.
+- Good candidates: 2+ independent implementation scopes with non-overlapping files, broad read-only research, or independent test/review lanes. Bad candidates: trivial tasks, tightly coupled edits, shared files, unclear requirements, destructive/high-risk operations, or work needing one continuous reasoning chain.
+- When delegating: assign exact file ownership, deliverables, constraints, and verification commands; forbid git operations; cap write lanes (default max 4) and keep the primary agent as sole integrator. Treat subagent output as untrusted draft evidence, review it, and run the normal gates yourself.
+- If subagents are unavailable, fail to start, or would be slower than direct execution, proceed serially and say so briefly. Never block the user's outcome on delegation.
+
+
+
 ## Command Surface & Auto-Triggers `[TRIG-01]`
 
 Every built-in capability below is installed and verified. Prefer the matching command over ad-hoc scripts — these are the supported paths.
@@ -224,7 +233,7 @@ aiZee follows a layered design:
 
 - **Managers** — `runtime/managers/` (PolicyManager, WorkflowManager, AgentManager, ChatManager).
 
-- **Runtime Modules** — 176 governance modules in `runtime/`.
+- **Runtime Modules** — 177 governance modules in `runtime/`.
 
 - **MCP Server** — `aizee_mcp/` exposes 57 tools via FastMCP (marketing tool modules gated via `disabledToolModules`).
 
@@ -275,13 +284,13 @@ aiZee follows a layered design:
 aizee/                         # Sovereign root (AIZEE_ROOT)
 ├── aizee_cli.py               # CLI entry point
 ├── config.py                  # Root discovery + version
-├── runtime/                   # Kernel + 176 governance modules
+├── runtime/                   # Kernel + 177 governance modules
 │   ├── kernel.py              # Facade
 │   ├── managers/              # Policy/Workflow/Agent/Chat managers
 │   ├── storage_backend.py     # StorageBackend protocol + factory
 │   ├── service_catalog.py     # ServiceDescriptor + multi-index catalog
 │   ├── schemas.py             # Pydantic + exceptions + pagination
-│   └── ...                    # 176 governance modules
+│   └── ...                    # 177 governance modules
 ├── aizee_mcp/                 # MCP server (57 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
 ├── skills/                    # 372 persona + lord skills

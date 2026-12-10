@@ -23,6 +23,11 @@ from dashboard.server import (
 pytestmark = pytest.mark.slow
 
 
+@pytest.fixture(autouse=True)
+def _isolate_dashboard_settings(monkeypatch):
+    monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
+
+
 def _serve(tmp_root: Path, monkeypatch: pytest.MonkeyPatch):
     import threading
     for sub in ("runtime/policies", "workflows", "rules", "tech-stack", "state", "brain"):
@@ -147,6 +152,20 @@ class TestRateEviction:
             srv._rate_state[f"old{i}"] = (1, now - 99999)
         _evict_stale_entries(now)  # all stale -> emptied -> 283 return
         assert not srv._rate_state
+
+    def test_configured_window_controls_stale_eviction(self, monkeypatch):
+        # Entries older than the 60s import-time default but younger than the
+        # configured 3600s window are fresh: only LRU excess may be evicted.
+        monkeypatch.setattr(
+            srv,
+            "_dashboard_settings",
+            lambda: {"rate_limit": 120, "rate_window": 3600},
+        )
+        now = time.time()
+        for i in range(10):
+            srv._rate_state[f"aged{i}"] = (1, now - 120)
+        _evict_stale_entries(now)
+        assert len(srv._rate_state) == 9
 
 
 class TestClientIp:

@@ -32,6 +32,11 @@ from dashboard.server import (
 pytestmark = pytest.mark.slow
 
 
+@pytest.fixture(autouse=True)
+def _isolate_dashboard_settings(monkeypatch):
+    monkeypatch.setattr(srv, "_dashboard_settings", lambda: {})
+
+
 def _serve(tmp_root: Path, monkeypatch: pytest.MonkeyPatch):
     for sub in ("runtime/policies", "workflows", "rules", "tech-stack", "state", "brain"):
         (tmp_root / sub).mkdir(parents=True, exist_ok=True)

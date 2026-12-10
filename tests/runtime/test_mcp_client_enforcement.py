@@ -1,4 +1,4 @@
-"""Coverage tests: McpClient enforcement paths + protocol negotiation errors."""
+﻿"""Coverage tests: McpClient enforcement paths + protocol negotiation errors."""
 
 from __future__ import annotations
 

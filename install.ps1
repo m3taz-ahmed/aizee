@@ -12,6 +12,7 @@
 #   .\install.ps1 -SkipPip           # Skip pip install
 #   .\install.ps1 -SkipGraphify      # Skip graphify build
 #   .\install.ps1 -SkipMCP           # Skip MCP config generation
+#   .\install.ps1 -EnableHostname    # Opt in to managed local hostname (http://aizee:19265/; admin consent)
 #   .\install.ps1 -Gui              # Launch WPF GUI installer
 param(
     [switch]$WhatIf,
@@ -19,6 +20,7 @@ param(
     [switch]$SkipPip,
     [switch]$SkipGraphify,
     [switch]$SkipMCP,
+    [switch]$EnableHostname,
     [switch]$Update,
     [switch]$Gui,
     [string]$InstallDir
@@ -31,13 +33,18 @@ if ($Gui) {
     $guiScript = Join-Path $PSScriptRoot "installer\gui_installer.ps1"
     if (Test-Path $guiScript) {
         # gui_installer.ps1 only accepts Silent/InstallDir/SkipPip/SkipGraphify/
-        # SkipMCP — forwarding $Gui/$WhatIf/$PlanJson/$Update would crash the
-        # nested powershell with "parameter not found".
-        $guiParams = @{}
-        foreach ($k in @("Silent", "InstallDir", "SkipPip", "SkipGraphify", "SkipMCP")) {
-            if ($PSBoundParameters.ContainsKey($k)) { $guiParams[$k] = $PSBoundParameters[$k] }
+        # SkipMCP/EnableHostname — forwarding $Gui/$WhatIf/$PlanJson/$Update would
+        # crash the nested powershell with "parameter not found". Use an argument
+        # array (not hashtable splatting) so switches arrive as switches.
+        $guiArgs = @()
+        foreach ($k in @("Silent", "SkipPip", "SkipGraphify", "SkipMCP", "EnableHostname")) {
+            if ($PSBoundParameters.ContainsKey($k) -and $PSBoundParameters[$k]) { $guiArgs += "-$k" }
         }
-        & powershell -ExecutionPolicy Bypass -File $guiScript @guiParams
+        if ($PSBoundParameters.ContainsKey("InstallDir")) {
+            $guiArgs += "-InstallDir"
+            $guiArgs += [string]$PSBoundParameters["InstallDir"]
+        }
+        & powershell -ExecutionPolicy Bypass -File $guiScript @guiArgs
         exit $LASTEXITCODE
     } else {
         Write-Err "GUI installer not found at $guiScript"
@@ -498,7 +505,9 @@ if ($PlanJson) {
     if (-not $SkipPip) { $planSteps += "pip install -e ." }
     if (-not $SkipGraphify) { $planSteps += "graphify index" }
     if (-not $SkipMCP) { $planSteps += "MCP config sync (aizee_mcp/config.json -> clients)" }
-    $planSteps += @("CLI shim refresh", "settings migration", "post-install verification")
+    $planSteps += @("CLI shim refresh", "settings migration")
+    if ($EnableHostname) { $planSteps += "python scripts/aizee_hostname.py install --root $Root --elevate" }
+    $planSteps += "post-install verification"
     [ordered]@{
         action = "install"
         repo = $Repo
@@ -1011,6 +1020,34 @@ if (-not $WhatIf) {
             Write-Ok "Global Devin AGENTS.md updated to root: $Root"
         } catch {
             Write-Warn "Could not update global Devin AGENTS.md: $_"
+        }
+    }
+}
+
+# ---------------------------------------------------------------------------
+# 11c. Optional local hostname setup (explicit opt-in)
+# ---------------------------------------------------------------------------
+
+if ($EnableHostname) {
+    Write-Step "Optional local hostname setup"
+    $hostnameScript = Join-Path $Root "scripts\aizee_hostname.py"
+    if ($WhatIf) {
+        Write-Host "WhatIf: $PyExe $($PyOpt -join ' ') `"$hostnameScript`" install --root `"$Root`" --elevate"
+    } elseif (-not (Test-Path $hostnameScript)) {
+        Write-Warn "Local hostname helper not found at $hostnameScript; continuing without it"
+    } else {
+        $prevEAP = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+        $hostnameOutput = & $PyExe @PyOpt $hostnameScript install --root $Root --elevate 2>&1
+        $hostnameExit = $LASTEXITCODE
+        $ErrorActionPreference = $prevEAP
+        foreach ($line in @($hostnameOutput)) {
+            if ($null -ne $line) { Write-Host $line }
+        }
+        switch ($hostnameExit) {
+            0 { Write-Ok "Local hostname configured: http://aizee:19265/" }
+            3 { Write-Warn "Local hostname not configured: admin/sudo consent unavailable or declined; continuing without it" }
+            2 { Write-Warn "Local hostname not configured: existing conflicting or unparseable hosts entry; continuing without it" }
+            default { Write-Warn "Local hostname setup failed (exit code $hostnameExit); continuing without it" }
         }
     }
 }

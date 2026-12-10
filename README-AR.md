@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="حالة CI"></a>
     <img src="https://img.shields.io/badge/%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-6.21.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="الإصدار 6.21.0">
-    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-8916%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="8916 اختبار ناجح">
+    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-9023%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="9023 اختبار ناجح">
     <img src="https://img.shields.io/badge/%D8%AA%D8%BA%D8%B7%D9%8A%D8%A9-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="تغطية 100%">
     <img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B1%D8%AE%D8%B5%D8%A9-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="الرخصة: MIT">
   </p>
@@ -480,9 +480,11 @@ python eval/harness.py       # تقييم E2E: ruff + mypy + pytest + validate-g
 ## لوحة القيادة
 
 ```bash
-python dashboard/server.py 8080
-# → http://127.0.0.1:8080
+python dashboard/server.py
+# → aiZee dashboard: http://127.0.0.1:19265
 ```
+
+عنوان المتصفح القياسي: `http://aizee:19265/`. يعمل عند تفعيل ربط اسم المضيف الاختياري في المثبّت (`127.0.0.1 aizee`)؛ وبدونه استخدم عنوان loopback المطبوع `http://127.0.0.1:19265/`. هذا الربط تكامل اختياري تمامًا في المثبّت، ولا يدير سوى كتلة hosts المحددة بعلامات aiZee، ويتطلب موافقة صريحة على صلاحيات المسؤول/sudo. لا تستطيع مدخلات hosts ترميز رقم منفذ، لذلك يتضمن العنوان القياسي `:19265` صراحة؛ وHTTP مقصود لهذا الاسم المستعار العامل على loopback فقط.
 
 واجهة مركز قيادة داكنة أولًا: لوحة أوامر (`Ctrl+K`)، مقاييس bento، حبوب حالة، ألواح زجاجية. مصادقة Bearer اختيارية عبر `AIZEE_DASHBOARD_TOKEN`.
 

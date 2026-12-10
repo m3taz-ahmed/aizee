@@ -150,8 +150,9 @@ class TestEmbedder:
             emb = Embedder()
             assert emb.is_available() is False
 
-    def test_reset_singleton_clears_cached_model(self):
+    def test_reset_singleton_clears_cached_model(self, monkeypatch):
         """Lines 75-76: _reset_singleton sets _singleton and _singleton_model_name to None."""
+        monkeypatch.setenv("AIZEE_EMBEDDER", "st")
         st_instance = _make_st_mock()
         mock_st_cls = MagicMock(return_value=st_instance)
         with patch.object(vector_module, "SentenceTransformer", mock_st_cls):

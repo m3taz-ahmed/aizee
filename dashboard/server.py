@@ -86,8 +86,26 @@ def _valid_action(action: object) -> bool:
     return isinstance(action, str) and bool(_ACTION_RE.fullmatch(action))
 
 
+# Canonical local dashboard port: outside the Windows/Linux default ephemeral
+# ranges and not browser-restricted.
+DEFAULT_PORT = 19265
+_DEFAULT_ORIGINS = ",".join(
+    (
+        f"http://127.0.0.1:{DEFAULT_PORT}",
+        f"http://localhost:{DEFAULT_PORT}",
+        f"http://aizee:{DEFAULT_PORT}",
+    )
+)
 _MAX_BODY_SIZE = _env_int("AIZEE_DASHBOARD_MAX_BODY_SIZE", "AGENT_OS_DASHBOARD_MAX_BODY_SIZE", default=1048576)
-_ALLOWED_ORIGINS = {o.strip() for o in _env_first("AIZEE_DASHBOARD_ORIGINS", "AGENT_OS_DASHBOARD_ORIGINS", default="http://127.0.0.1:8080,http://localhost:8080").split(",") if o.strip()}
+_ALLOWED_ORIGINS = {
+    o.strip()
+    for o in _env_first(
+        "AIZEE_DASHBOARD_ORIGINS",
+        "AGENT_OS_DASHBOARD_ORIGINS",
+        default=_DEFAULT_ORIGINS,
+    ).split(",")
+    if o.strip()
+}
 _TRUSTED_PROXIES = {ip.strip() for ip in _env_first("AIZEE_DASHBOARD_TRUSTED_PROXIES", "AGENT_OS_DASHBOARD_TRUSTED_PROXIES", default="").split(",") if ip.strip()}
 
 # Shared instances so state (budget, audit, chat) is consistent across requests.
@@ -311,13 +329,16 @@ def _check_rate_limit(client_ip: str) -> bool:
 
 def _evict_stale_entries(now: float) -> None:
     """Evict stale/LRU entries without holding lock during sort."""
+    # Use the same effective window as _check_rate_limit; a longer configured
+    # window must not be shortened by the import-time default.
+    _, rate_window = _rate_cfg()
     # Snapshot keys to avoid holding lock during O(n log n) sort.
     with _rate_lock:
         if len(_rate_state) <= _rate_max_entries * 0.9:
             return
         snapshot = list(_rate_state.items())
     # Stale eviction outside lock
-    stale_ips = [ip for ip, (_, ws) in snapshot if now - ws > _rate_window]
+    stale_ips = [ip for ip, (_, ws) in snapshot if now - ws > rate_window]
     if stale_ips:
         with _rate_lock:
             for ip in stale_ips:
@@ -1354,7 +1375,7 @@ def _is_loopback_host(host: str) -> bool:
 
 if __name__ == "__main__":
     try:
-        port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+        port = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_PORT
     except (ValueError, TypeError) as exc:
         raise SystemExit(f"Invalid port {sys.argv[1]!r}: must be an integer 0..65535") from exc
     if not 0 <= port <= 65535:  # 0 = OS-assigned ephemeral port
