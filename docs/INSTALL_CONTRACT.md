@@ -42,7 +42,7 @@ workspace:
       target: hosts_file_managed_block_only
 optional_components:
   local_hostname:
-    purpose: Optional friendly dashboard URL http://aizee:19265/
+    purpose: Optional friendly dashboard URL http://aizee:29265/
     enabled_by_default: false
     required_for_core_install: false
     activation:
@@ -63,7 +63,7 @@ optional_components:
       begin_marker: "# >>> aizee local dashboard >>>"
       end_marker: "# <<< aizee local dashboard <<<"
       managed_entry: "127.0.0.1 aizee"
-      canonical_url: "http://aizee:19265/"
+      canonical_url: "http://aizee:29265/"
     safety_rules:
       - Never alter, delete, reorder, or rely on unmanaged hosts entries.
       - The managed block contains only its markers, optional comments or blank lines, and the single managed entry.
@@ -72,7 +72,7 @@ optional_components:
       - If marker lines are malformed or orphaned, abort installation and leave them untouched; uninstall may remove only valid paired blocks.
       - Write only after inspecting the full hosts file; preserve unmanaged lines byte-exactly and preserve the hosts file's existing permissions/ACLs.
       - Uninstall may remove only the marker-delimited managed block; a missing block is success.
-      - The dashboard remains available at http://127.0.0.1:19265/ when this component is disabled or fails.
+      - The dashboard remains available at http://127.0.0.1:29265/ when this component is disabled or fails.
 verify:
   # Run AFTER install/update — must all pass before declaring done.
   - aizee doctor                  # 49/49 checks

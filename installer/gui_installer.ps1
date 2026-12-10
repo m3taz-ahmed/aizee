@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 # aiZee - Professional WPF GUI Installer for Windows
 #
 # Features:
@@ -257,7 +257,7 @@ Add-Type -AssemblyName System.Windows.Forms
                         <TextBlock Style="{StaticResource BodyText}" Text="System Integration" FontWeight="Bold" Foreground="#0969DA" Margin="0,15,0,5"/>
                         <CheckBox x:Name="CompCLIShim" Style="{StaticResource CheckboxStyle}" Content="CLI shim (aizee command in PATH)" IsChecked="True"/>
                         <CheckBox x:Name="CompEnvVar" Style="{StaticResource CheckboxStyle}" Content="Set AIZEE_ROOT environment variable" IsChecked="True"/>
-                        <CheckBox x:Name="CompLocalHostname" Style="{StaticResource CheckboxStyle}" Content="Local hostname http://aizee:19265/ - writes a managed hosts entry; requires one-time admin/sudo consent" IsChecked="True"/>
+                        <CheckBox x:Name="CompLocalHostname" Style="{StaticResource CheckboxStyle}" Content="Local hostname http://aizee:29265/ - writes a managed hosts entry; requires one-time admin/sudo consent" IsChecked="True"/>
                         <CheckBox x:Name="CompStartMenu" Style="{StaticResource CheckboxStyle}" Content="Create Start Menu shortcut" IsChecked="True"/>
                         <CheckBox x:Name="CompDesktop" Style="{StaticResource CheckboxStyle}" Content="Create Desktop shortcut" IsChecked="False"/>
                         </StackPanel>

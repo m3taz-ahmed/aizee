@@ -19,7 +19,7 @@ _SCRIPT = Path(__file__).resolve().parent.parent.parent / "scripts" / "aizee_hos
 
 BLOCK = (
     "# >>> aizee local dashboard >>>\n"
-    "# aiZee local dashboard - http://aizee:19265/\n"
+    "# aiZee local dashboard - http://aizee:29265/\n"
     "127.0.0.1 aizee\n"
     "# <<< aizee local dashboard <<<\n"
 )
@@ -172,7 +172,7 @@ class TestCliSubprocess:
         payload = json.loads(out)
         assert payload["state"] == "managed"
         assert payload["resolves"] is True
-        assert payload["dashboard_url"] == "http://aizee:19265/"
+        assert payload["dashboard_url"] == "http://aizee:29265/"
 
         code, out = _run("remove", "--hosts-file", str(hosts), "--root", str(root))
         assert code == 0

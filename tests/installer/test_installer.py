@@ -296,7 +296,7 @@ def test_install_ps1_has_hostname_opt_in():
     assert "[switch]$EnableHostname" in content
     assert '$hostnameScript = Join-Path $Root "scripts\\aizee_hostname.py"' in content
     assert "& $PyExe @PyOpt $hostnameScript install --root $Root --elevate" in content
-    assert "http://aizee:19265/" in content
+    assert "http://aizee:29265/" in content
 
 
 def test_install_sh_has_hostname_opt_in():
@@ -305,7 +305,7 @@ def test_install_sh_has_hostname_opt_in():
     assert "--enable-hostname" in content
     assert "ENABLE_HOSTNAME" in content
     assert '"$PY" "$ROOT/scripts/aizee_hostname.py" install --root "$ROOT" --elevate' in content
-    assert "http://aizee:19265/" in content
+    assert "http://aizee:29265/" in content
 
 
 def test_gui_installer_has_hostname_checkbox():

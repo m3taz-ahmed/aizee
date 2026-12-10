@@ -88,7 +88,7 @@ def _valid_action(action: object) -> bool:
 
 # Canonical local dashboard port: outside the Windows/Linux default ephemeral
 # ranges and not browser-restricted.
-DEFAULT_PORT = 19265
+DEFAULT_PORT = 29265
 _DEFAULT_ORIGINS = ",".join(
     (
         f"http://127.0.0.1:{DEFAULT_PORT}",

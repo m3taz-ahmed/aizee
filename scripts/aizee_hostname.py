@@ -2,7 +2,7 @@
 """Manage the local ``aizee`` hostname for the aiZee dashboard.
 
 Installs or removes a managed hosts-file block mapping ``aizee`` to
-``127.0.0.1`` so the dashboard is reachable at ``http://aizee:19265/``.
+``127.0.0.1`` so the dashboard is reachable at ``http://aizee:29265/``.
 
 Usage:
     python scripts/aizee_hostname.py status|install|remove \\

@@ -391,9 +391,9 @@ def test_dashboard_origin_from_allowed_origins(monkeypatch):
     try:
         time.sleep(0.1)
         req = Request(f"http://127.0.0.1:{port}/api/status", method="GET")
-        req.add_header("Origin", "http://127.0.0.1:19265")
+        req.add_header("Origin", "http://127.0.0.1:29265")
         with urlopen(req) as resp:
-            assert resp.headers.get("Access-Control-Allow-Origin") == "http://127.0.0.1:19265"
+            assert resp.headers.get("Access-Control-Allow-Origin") == "http://127.0.0.1:29265"
     finally:
         server.shutdown()
 
@@ -1584,10 +1584,10 @@ def test_dashboard_sse_with_allowed_origin(monkeypatch):
     try:
         time.sleep(0.1)
         req = Request(f"http://127.0.0.1:{port}/api/events")
-        req.add_header("Origin", "http://127.0.0.1:19265")
+        req.add_header("Origin", "http://127.0.0.1:29265")
         try:
             resp = urlopen(req, timeout=3)
-            assert resp.headers.get("Access-Control-Allow-Origin") == "http://127.0.0.1:19265"
+            assert resp.headers.get("Access-Control-Allow-Origin") == "http://127.0.0.1:29265"
             resp.close()
         except Exception:  # pragma: no cover
             pass

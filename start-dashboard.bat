@@ -10,8 +10,8 @@ chcp 65001 >nul
 title aiZee Dashboard
 cd /d "%~dp0"
 
-REM --- Pick a port (first arg or default 19265) ---
-set "PORT=19265"
+REM --- Pick a port (first arg or default 29265) ---
+set "PORT=29265"
 if not "%~1"=="" set "PORT=%~1"
 
 REM --- Find Python ---

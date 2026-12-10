@@ -34,7 +34,7 @@ from runtime.local_hostname import (
 
 BLOCK_LF = (
     f"{BEGIN_MARKER}\n"
-    "# aiZee local dashboard - http://aizee:19265/\n"
+    "# aiZee local dashboard - http://aizee:29265/\n"
     f"{LOOPBACK_IP} {HOSTNAME}\n"
     f"{END_MARKER}\n"
 )
@@ -53,7 +53,7 @@ class TestConstants:
     def test_exact_values(self):
         assert HOSTNAME == "aizee"
         assert LOOPBACK_IP == "127.0.0.1"
-        assert DASHBOARD_PORT == 19265
+        assert DASHBOARD_PORT == 29265
         assert BEGIN_MARKER == "# >>> aizee local dashboard >>>"
         assert END_MARKER == "# <<< aizee local dashboard <<<"
 

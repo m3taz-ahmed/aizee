@@ -1,4 +1,4 @@
-﻿# aiZee installer for Windows
+# aiZee installer for Windows
 # Idempotent: safe to run on first install, reinstall, or after a git pull update.
 # Preserves runtime state, runs migrations, verifies dependencies, and self-heals
 # broken symlinks / stale paths.
@@ -12,7 +12,7 @@
 #   .\install.ps1 -SkipPip           # Skip pip install
 #   .\install.ps1 -SkipGraphify      # Skip graphify build
 #   .\install.ps1 -SkipMCP           # Skip MCP config generation
-#   .\install.ps1 -EnableHostname    # Opt in to managed local hostname (http://aizee:19265/; admin consent)
+#   .\install.ps1 -EnableHostname    # Opt in to managed local hostname (http://aizee:29265/; admin consent)
 #   .\install.ps1 -Gui              # Launch WPF GUI installer
 param(
     [switch]$WhatIf,
@@ -1044,7 +1044,7 @@ if ($EnableHostname) {
             if ($null -ne $line) { Write-Host $line }
         }
         switch ($hostnameExit) {
-            0 { Write-Ok "Local hostname configured: http://aizee:19265/" }
+            0 { Write-Ok "Local hostname configured: http://aizee:29265/" }
             3 { Write-Warn "Local hostname not configured: admin/sudo consent unavailable or declined; continuing without it" }
             2 { Write-Warn "Local hostname not configured: existing conflicting or unparseable hosts entry; continuing without it" }
             default { Write-Warn "Local hostname setup failed (exit code $hostnameExit); continuing without it" }

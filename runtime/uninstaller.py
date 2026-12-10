@@ -5,7 +5,7 @@ Categories:
   - Package: pip uninstall aizee + CLI shim + PATH entry
   - MCP configs: .devin/.claude/.cursor/.windsurf/.clinerules/.aider entries
   - Symlinks: global agent config symlinks
-  - Local hostname: aiZee's managed hosts entry for http://aizee:19265/
+  - Local hostname: aiZee's managed hosts entry for http://aizee:29265/
   - OS files: rules/, workflows/, skills/, tech-stack/, runtime/, aizee_mcp/, etc.
   - Learned data (keep by default): memory/, state/, brain/, graphify-out/, .env
 """
@@ -133,7 +133,7 @@ def _build_categories(root: Path) -> list[UninstallCategory]:
             paths=[],
             description=(
                 "Remove aiZee's managed hosts entry (127.0.0.1 aizee) for "
-                "http://aizee:19265/. Editing the system hosts file may prompt "
+                "http://aizee:29265/. Editing the system hosts file may prompt "
                 "for admin/sudo approval."
             ),
         ),

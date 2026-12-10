@@ -2,8 +2,8 @@
 """Local hostname governance for the aiZee dashboard.
 
 Maps the local hostname ``aizee`` to loopback (``127.0.0.1``) in the OS
-hosts file so the dashboard is reachable at ``http://aizee:19265/``.
-Port 19265 is uncommon, outside the Windows/Linux default ephemeral
+hosts file so the dashboard is reachable at ``http://aizee:29265/``.
+Port 29265 is uncommon, outside the Windows/Linux default ephemeral
 ranges, unassigned in the IANA service-name registry, and not on any
 browser restricted-port list.
 
@@ -53,7 +53,7 @@ from runtime.schemas import AizeeError, ErrorSeverity
 
 HOSTNAME = "aizee"
 LOOPBACK_IP = "127.0.0.1"
-DASHBOARD_PORT = 19265
+DASHBOARD_PORT = 29265
 BEGIN_MARKER = "# >>> aizee local dashboard >>>"
 END_MARKER = "# <<< aizee local dashboard <<<"
 

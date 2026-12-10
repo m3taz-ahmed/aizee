@@ -12,7 +12,7 @@
 #   ./install.sh --skip-pip     # Skip pip install
 #   ./install.sh --skip-graphify    # Skip graphify build
 #   ./install.sh --skip-mcp     # Skip MCP config generation
-#   ./install.sh --enable-hostname  # Opt in to managed local hostname (http://aizee:19265/; sudo consent)
+#   ./install.sh --enable-hostname  # Opt in to managed local hostname (http://aizee:29265/; sudo consent)
 set -euo pipefail
 
 # ---------------------------------------------------------------------------
@@ -654,7 +654,7 @@ if $ENABLE_HOSTNAME; then
             printf '%s\n' "$hostname_output"
         fi
         case "$hostname_exit" in
-            0) ok "Local hostname configured: http://aizee:19265/" ;;
+            0) ok "Local hostname configured: http://aizee:29265/" ;;
             3) warn "Local hostname not configured: admin/sudo consent unavailable or declined; continuing without it" ;;
             2) warn "Local hostname not configured: existing conflicting or unparseable hosts entry; continuing without it" ;;
             *) warn "Local hostname setup failed (exit code $hostname_exit); continuing without it" ;;
