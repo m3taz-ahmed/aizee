@@ -77,8 +77,8 @@ class TestNearestIntegerRecovery:
         scaled = upscale_nearest(art, 4).astype(np.float32)
         result = pgr.recover_pixels(scaled)
         recovered = np.clip(np.round(result.image[:, :, :3]), 0, 255).astype(np.uint8)
-        if recovered.shape == art.shape:
-            assert np.array_equal(recovered, art)
+        assert recovered.shape == art.shape
+        assert np.array_equal(recovered, art)
 
     def test_sprite_flat_regions(self):
         art = make_sprite()
@@ -87,6 +87,8 @@ class TestNearestIntegerRecovery:
         assert result.width == art.shape[1]
         assert result.height == art.shape[0]
         assert result.confidence in (pgr.Confidence.HIGH, pgr.Confidence.MEDIUM)
+        recovered = np.clip(np.round(result.image[:, :, :3]), 0, 255).astype(np.uint8)
+        assert np.array_equal(recovered, art)
 
     def test_large_scale_factor(self):
         art = make_random_art(width=10, height=8)
@@ -94,6 +96,26 @@ class TestNearestIntegerRecovery:
         result = pgr.recover_pixels(scaled)
         assert result.width == art.shape[1]
         assert result.height == art.shape[0]
+
+    def test_cropped_nearest_recovers_original_grid(self):
+        art = make_random_art()
+        scaled = upscale_nearest(art, 4).astype(np.float32)
+        cropped = scaled[1:, 2:, :]
+        result = pgr.recover_pixels(cropped)
+        assert result.width == art.shape[1]
+        assert result.height == art.shape[0]
+        recovered = np.clip(np.round(result.image[:, :, :3]), 0, 255).astype(np.uint8)
+        assert np.array_equal(recovered, art)
+
+    def test_cropped_large_scale_rejects_third_harmonic(self):
+        art = make_random_art()
+        scaled = upscale_nearest(art, 8).astype(np.float32)
+        cropped = scaled[1:, 2:, :]
+        result = pgr.recover_pixels(cropped)
+        assert result.width == art.shape[1]
+        assert result.height == art.shape[0]
+        recovered = np.clip(np.round(result.image[:, :, :3]), 0, 255).astype(np.uint8)
+        assert np.array_equal(recovered, art)
 
 
 class TestSmoothScaling:
@@ -108,10 +130,11 @@ class TestSmoothScaling:
         art = make_random_art()
         scaled = resize_bilinear(art, 200, 150).astype(np.float32)
         result = pgr.recover_pixels(scaled)
-        if result.width == art.shape[1] and result.height == art.shape[0]:
-            recovered = result.image[:, :, :3]
-            mae = float(np.mean(np.abs(recovered - art.astype(np.float32))))
-            assert mae < 60.0
+        assert result.width == art.shape[1]
+        assert result.height == art.shape[0]
+        recovered = result.image[:, :, :3]
+        mae = float(np.mean(np.abs(recovered - art.astype(np.float32))))
+        assert mae < 60.0
 
 
 class TestJpegNoise:
@@ -146,6 +169,31 @@ class TestHonestFailureModes:
         with pytest.raises(pgr.RecoveryError):
             pgr.recover_pixels(flat)
 
+    def test_input_pixel_bound_fails_closed(self):
+        image = np.zeros((20, 20, 3), dtype=np.float32)
+        options = pgr.RecoverOptions(max_input_pixels=100)
+        with pytest.raises(pgr.RecoveryError, match="input safety bound"):
+            pgr.recover_pixels(image, options)
+
+    def test_load_image_enforces_pixel_bound_before_decode(self, tmp_path: Path):
+        path = tmp_path / "small.png"
+        save_image(path, np.zeros((20, 20, 3), dtype=np.uint8))
+        with pytest.raises(pgr.RecoveryError, match="input safety bound"):
+            pgr.load_image(path, max_input_pixels=100)
+
+
+class TestAlphaGridRecovery:
+    def test_alpha_only_edges_contribute_to_grid_detection(self):
+        art = np.zeros((6, 8, 3), dtype=np.uint8) + 200
+        alpha = np.zeros((6, 8, 1), dtype=np.uint8)
+        yy, xx = np.indices((6, 8))
+        alpha[:, :, 0] = ((xx + yy) % 2 == 0).astype(np.uint8) * 255
+        rgba_art = np.concatenate([art, alpha], axis=2)
+        scaled = upscale_nearest(rgba_art, 4).astype(np.float32)
+        result = pgr.recover_pixels(scaled)
+        assert result.width == rgba_art.shape[1]
+        assert result.height == rgba_art.shape[0]
+
 
 class TestForcedCells:
     def test_forced_grid_size(self):
@@ -155,6 +203,29 @@ class TestForcedCells:
         result = pgr.recover_pixels(scaled, options)
         assert result.width == 16
         assert result.height == 12
+        assert result.confidence == pgr.Confidence.HIGH
+
+    def test_forced_grid_skips_detection(self):
+        flat = np.full((40, 40, 3), 128.0, dtype=np.float32)
+        options = pgr.RecoverOptions(cells_x=10, cells_y=10)
+        result = pgr.recover_pixels(flat, options)
+        assert result.width == 10
+        assert result.height == 10
+        assert result.confidence == pgr.Confidence.LOW
+
+    def test_forced_grid_honors_requested_dimensions_with_offset_phase(self):
+        art = make_random_art()
+        scaled = upscale_nearest(art, 4).astype(np.float32)
+        cropped = scaled[1:, 2:, :]
+        options = pgr.RecoverOptions(cells_x=16, cells_y=12)
+        result = pgr.recover_pixels(cropped, options)
+        assert result.width == 16
+        assert result.height == 12
+        recovered = np.clip(np.round(result.image[:, :, :3]), 0, 255).astype(np.uint8)
+        assert np.array_equal(recovered, art)
+
+    def test_parse_cells_accepts_multiplication_sign(self):
+        assert pgr.parse_cells("16\u00d712") == (16, 12)
 
 
 # ---------------------------------------------------------------------------
@@ -180,10 +251,33 @@ class TestOutputSafety:
         pgr.atomic_write_bytes(target, b"data")
         assert not list(tmp_path.glob("*.partial"))
 
+    def test_atomic_write_cleans_up_when_no_overwrite_publish_fails(self, tmp_path: Path, monkeypatch):
+        target = tmp_path / "file.txt"
+
+        def publish_collision(src: Path, dst: Path) -> None:
+            raise FileExistsError(dst)
+
+        monkeypatch.setattr(pgr.os, "link", publish_collision)
+        with pytest.raises(pgr.RecoveryError):
+            pgr.atomic_write_bytes(target, b"data")
+        assert not target.exists()
+        assert not list(tmp_path.glob("*.partial"))
+
 
 # ---------------------------------------------------------------------------
 # CLI end-to-end
 # ---------------------------------------------------------------------------
+
+class TestSelfTest:
+    def test_self_test_reports_estimator_failure_without_raising(self, monkeypatch):
+        def fail_recovery(image, options=None):
+            raise pgr.RecoveryError("boom")
+
+        monkeypatch.setattr(pgr, "recover_pixels", fail_recovery)
+        report = pgr.run_self_test()
+        assert report["self_test"]["passed"] is False
+        assert report["self_test"]["clean"]["passed"] is False
+
 
 class TestCli:
     def run_cli(self, *cli_args: str) -> subprocess.CompletedProcess:
@@ -226,6 +320,21 @@ class TestCli:
         assert "art.recovered.png" in names
         assert "art.recovered-1.png" in names
 
+    def test_cli_output_sidecars_share_numbered_stem(self, tmp_path: Path):
+        art = make_random_art()
+        scaled = upscale_nearest(art, 4)
+        src = tmp_path / "art.png"
+        save_image(src, scaled)
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / "art.recovered.png").write_bytes(b"pre-existing")
+        proc = self.run_cli(str(src), "-o", str(out), "--overlay")
+        assert proc.returncode == 0, proc.stderr
+        assert (out / "art.recovered-1.png").is_file()
+        assert (out / "art.recovered-1.json").is_file()
+        assert (out / "art.grid-1.png").is_file()
+        assert not (out / "art.recovered.json").exists()
+
     def test_cli_missing_file_exit_1(self, tmp_path: Path):
         proc = self.run_cli(str(tmp_path / "missing.png"))
         assert proc.returncode == 1
@@ -233,3 +342,30 @@ class TestCli:
     def test_cli_usage_error_exit_2(self):
         proc = self.run_cli()
         assert proc.returncode == 2
+
+    def test_cli_expands_literal_wildcard_inputs(self, tmp_path: Path):
+        frames = tmp_path / "frames"
+        frames.mkdir()
+        art = make_random_art()
+        scaled = upscale_nearest(art, 4)
+        save_image(frames / "a.png", scaled)
+        save_image(frames / "b.png", scaled)
+        out = tmp_path / "out"
+        proc = self.run_cli(str(frames / "*.png"), "-o", str(out), "--json")
+        assert proc.returncode == 0, proc.stderr
+        reports = [json.loads(line) for line in proc.stdout.strip().splitlines()]
+        assert len(reports) == 2
+        assert {report["input"]["file"] for report in reports} == {"a.png", "b.png"}
+
+    def test_cli_version(self):
+        proc = self.run_cli("--version")
+        assert proc.returncode == 0
+        assert pgr.TOOL_VERSION in proc.stdout
+
+    def test_cli_self_test(self):
+        proc = self.run_cli("--self-test", "--json")
+        assert proc.returncode == 0, proc.stderr
+        report = json.loads(proc.stdout.strip())
+        assert report["self_test"]["passed"] is True
+        assert report["self_test"]["clean"]["passed"] is True
+        assert report["self_test"]["bad"]["passed"] is True

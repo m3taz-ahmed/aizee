@@ -1,4 +1,4 @@
-﻿"""pixel-grid-recover â€” recover the original low-resolution grid of scaled pixel art.
+"""pixel-grid-recover — recover the original low-resolution grid of scaled pixel art.
 
 Clean-room implementation. The estimator is a within-cell edge-leak minimizer:
 scaled pixel art is piecewise-constant on a regular grid, so correctly aligned
@@ -18,22 +18,27 @@ Dependencies: numpy + Pillow only.
 from __future__ import annotations
 
 import argparse
+import glob
 import hashlib
+import io
 import json
+import os
 import sys
 import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 from PIL import Image
 
-TOOL_VERSION = "1.0.0"
+TOOL_VERSION = "1.1.0"
 DEFAULT_MARGIN_PX = 1.5
 DEFAULT_MIN_CELL_PX = 1.8
 DEFAULT_MAX_CELL_PX = 128.0
+DEFAULT_MAX_INPUT_PIXELS = 64_000_000
 CENTER_INNER_FRAC = 0.5
 
 
@@ -57,7 +62,7 @@ class AxisEstimate:
     depth: float
     lines: list[float] = field(default_factory=list)
 
-    def public_dict(self) -> dict:
+    def public_dict(self) -> dict[str, float | int]:
         return {
             "cells": self.cells,
             "period": round(self.period, 4),
@@ -90,6 +95,7 @@ class RecoverOptions:
     max_cell_px: float = DEFAULT_MAX_CELL_PX
     margin_px: float = DEFAULT_MARGIN_PX
     inner_frac: float = CENTER_INNER_FRAC
+    max_input_pixels: int = DEFAULT_MAX_INPUT_PIXELS
     cells_x: int | None = None
     cells_y: int | None = None
 
@@ -98,12 +104,15 @@ class RecoverOptions:
 # Image loading
 # ---------------------------------------------------------------------------
 
-def load_image(path: Path) -> np.ndarray:
+def load_image(path: Path, max_input_pixels: int = DEFAULT_MAX_INPUT_PIXELS) -> np.ndarray:
     """Load any Pillow-supported image as float32 HxWxC in [0, 255].
 
     Keeps alpha when present (RGBA); otherwise RGB. GIFs use their first frame.
     """
     with Image.open(path) as opened:
+        width, height = opened.size
+        if width * height > max_input_pixels:
+            raise RecoveryError(f"image exceeds the {max_input_pixels}-pixel input safety bound")
         if getattr(opened, "is_animated", False):
             opened.seek(0)
         if opened.mode == "RGBA":
@@ -113,7 +122,7 @@ def load_image(path: Path) -> np.ndarray:
         else:
             frame = opened.convert("RGB")
         arr = np.asarray(frame, dtype=np.float32)
-    return arr.copy()
+    return cast(np.ndarray, arr.copy())
 
 
 # ---------------------------------------------------------------------------
@@ -126,14 +135,14 @@ def diff_energy(image: np.ndarray, axis: int) -> np.ndarray:
     axis=1 (x): energy at vertical boundaries between columns; index i of the
     result sits at continuous boundary coordinate i+1.
     """
-    rgb = image[:, :, :3]
+    channels = image
     if axis == 1:
-        d = np.diff(rgb, axis=1)
+        d = np.diff(channels, axis=1)
         e = np.mean(np.sum(d * d, axis=2), axis=0)
     else:
-        d = np.diff(rgb, axis=0)
+        d = np.diff(channels, axis=0)
         e = np.mean(np.sum(d * d, axis=2), axis=1)
-    return e.astype(np.float64)
+    return cast(np.ndarray, e.astype(np.float64))
 
 
 def diff2_energy(image: np.ndarray, axis: int) -> np.ndarray:
@@ -145,14 +154,14 @@ def diff2_energy(image: np.ndarray, axis: int) -> np.ndarray:
     what the scan needs; exact line placement is refined later on first
     differences.
     """
-    rgb = image[:, :, :3]
+    channels = image
     if axis == 1:
-        d = np.diff(rgb, n=2, axis=1)
+        d = np.diff(channels, n=2, axis=1)
         e = np.mean(np.sum(d * d, axis=2), axis=0)
     else:
-        d = np.diff(rgb, n=2, axis=0)
+        d = np.diff(channels, n=2, axis=0)
         e = np.mean(np.sum(d * d, axis=2), axis=1)
-    return e.astype(np.float64)
+    return cast(np.ndarray, e.astype(np.float64))
 
 
 def edge_leak(energy: np.ndarray, period: float, offset: float, margin_px: float) -> float:
@@ -208,6 +217,16 @@ def scan_concentration(
     return out
 
 
+def concentration_at_period(energy: np.ndarray, period: float) -> float:
+    """Phase-free edge concentration at one continuous period."""
+    total = float(np.sum(energy))
+    if total <= 0.0 or period <= 0.0:
+        return 0.0
+    pos = np.arange(1, len(energy) + 1, dtype=np.float64)
+    z = np.sum(energy * np.exp(2j * np.pi * pos / period))
+    return float(np.abs(z) / total)
+
+
 def circular_phase(energy: np.ndarray, period: float) -> float:
     """Phase at which the energy mass concentrates modulo period.
 
@@ -221,6 +240,57 @@ def circular_phase(energy: np.ndarray, period: float) -> float:
     pos = np.arange(1, len(energy) + 1, dtype=np.float64)
     z = np.sum(energy * np.exp(2j * np.pi * pos / period))
     return float((np.angle(z) * period / (2.0 * np.pi)) % period)
+
+
+def _best_concentration(signals: tuple[np.ndarray, ...], period: float) -> float:
+    return max(concentration_at_period(signal, period) for signal in signals)
+
+
+def refine_period(
+    signals: tuple[np.ndarray, ...],
+    initial_period: float,
+    min_cell_px: float,
+    max_cell_px: float,
+) -> tuple[float, float]:
+    """Continuously refine an integer-count period estimate near its scan peak."""
+    best_period = initial_period
+    best_conc = _best_concentration(signals, initial_period)
+    for fraction in (0.04, 0.008, 0.0015):
+        span = best_period * fraction
+        lower = max(min_cell_px, best_period - span)
+        upper = min(max_cell_px, best_period + span)
+        if upper <= lower:
+            break
+        for candidate_value in np.linspace(lower, upper, 41):
+            candidate = float(candidate_value)
+            conc = _best_concentration(signals, candidate)
+            if conc > best_conc + 1e-12:
+                best_period = candidate
+                best_conc = conc
+    return best_period, best_conc
+
+
+def prefer_fundamental_period(
+    signals: tuple[np.ndarray, ...],
+    period: float,
+    conc: float,
+    min_cell_px: float,
+    max_cell_px: float,
+) -> tuple[float, float]:
+    """Prefer the coarsest credible integer multiple over exact harmonics."""
+    best_period, best_conc = period, conc
+    required = max(0.5, conc * 0.95)
+    max_multiple = int(max_cell_px // period)
+    for multiple in range(2, max_multiple + 1):
+        coarser, coarser_conc = refine_period(
+            signals,
+            period * multiple,
+            min_cell_px,
+            max_cell_px,
+        )
+        if coarser_conc >= required:
+            best_period, best_conc = coarser, coarser_conc
+    return best_period, best_conc
 
 
 def scan_maxima(scan: list[tuple[int, float, float]], limit: int = 6) -> list[tuple[int, float, float]]:
@@ -267,7 +337,7 @@ def scan_axis(
     axis: int,
     length: int,
     options: RecoverOptions,
-) -> tuple[np.ndarray, list[tuple[int, float, float]]]:
+) -> tuple[np.ndarray, np.ndarray, list[tuple[int, float, float]]]:
     """Diff energy plus pooled concentration maxima candidates for one axis.
 
     Scans both first and second differences: impulse-edged images (nearest-
@@ -290,7 +360,7 @@ def scan_axis(
     maxima = sorted(pooled.values(), key=lambda row: -row[1])[:8]
     if not maxima:
         raise RecoveryError("no periodic grid structure found in this axis")
-    return energy, maxima
+    return energy, curvature, maxima
 
 
 def pick_candidate(maxima: list[tuple[int, float, float]]) -> tuple[int, float]:
@@ -304,24 +374,83 @@ def pick_candidate(maxima: list[tuple[int, float, float]]) -> tuple[int, float]:
     return cells, conc
 
 
+def estimate_candidate_period(
+    energy: np.ndarray,
+    curvature: np.ndarray,
+    length: int,
+    cells: int,
+    options: RecoverOptions,
+    *,
+    fundamental: bool,
+) -> tuple[float, float]:
+    """Continuously refine a scan candidate, optionally suppressing harmonics."""
+    signals = (energy, curvature)
+    max_period = min(options.max_cell_px, length / 2.0)
+    period, depth = refine_period(signals, length / cells, options.min_cell_px, max_period)
+    if fundamental:
+        period, depth = prefer_fundamental_period(
+            signals,
+            period,
+            depth,
+            options.min_cell_px,
+            max_period,
+        )
+    return period, depth
+
+
+def finalize_forced_axis(
+    energy: np.ndarray,
+    length: int,
+    cells: int,
+    conc: float,
+    options: RecoverOptions,
+    period: float,
+) -> AxisEstimate:
+    """Finalize a user-forced cell count, preserving cropped partial edge cells.
+
+    The requested count is authoritative. A continuous lattice is used only
+    when it yields exactly that count over the input; otherwise the safe
+    fallback is the uniform length/cells grid.
+    """
+    offset = circular_phase(energy, period)
+    lines = grid_lines(length, period, offset)
+    if len(lines) - 1 == cells:
+        final_period = period
+        final_conc = conc
+    else:
+        final_period = length / cells
+        final_conc = concentration_at_period(energy, final_period)
+        offset = 0.0
+        lines = [length * index / cells for index in range(cells + 1)]
+    leak = edge_leak(energy, final_period, offset, options.margin_px)
+    return AxisEstimate(
+        cells=cells,
+        period=final_period,
+        offset=offset,
+        leak=leak,
+        depth=final_conc,
+        lines=lines,
+    )
+
+
 def finalize_axis(
     energy: np.ndarray,
     length: int,
     cells: int,
     conc: float,
     options: RecoverOptions,
+    *,
+    period: float | None = None,
 ) -> AxisEstimate:
-    """Exact grid for a chosen cell count: the period is length/cells exactly
-    (integer counts admit no closer period), and the phase is the circular
-    centre of mass of first-diff energy, which sits on true boundaries both
-    for impulse edges and for symmetric spread ramps."""
-    period = length / cells
-    offset = circular_phase(energy, period)
-    leak = edge_leak(energy, period, offset, options.margin_px)
-    lines = grid_lines(length, period, offset)
+    """Finalize exact phase, grid lines, and leak for a chosen period."""
+    final_period = length / cells if period is None else period
+    offset = circular_phase(energy, final_period)
+    lines = grid_lines(length, final_period, offset)
+    cell_count = len(lines) - 1
+    leak = edge_leak(energy, final_period, offset, options.margin_px)
     return AxisEstimate(
-        cells=len(lines) - 1,
-        period=period,
+        cells=cell_count,
+        period=final_period,
         offset=offset,
         leak=leak,
         depth=conc,
@@ -367,7 +496,7 @@ def score_confidence(x_axis: AxisEstimate, y_axis: AxisEstimate) -> tuple[Confid
     conc = min(x_axis.depth, y_axis.depth)
     leak = max(x_axis.leak, y_axis.leak)
     if conc <= 0.0:
-        confidence = Confidence.MEDIUM
+        confidence = Confidence.LOW
     elif conc >= 0.5 and leak <= 0.55:
         confidence = Confidence.HIGH
     elif conc >= 0.25:
@@ -390,33 +519,56 @@ def recover_pixels(image: np.ndarray, options: RecoverOptions | None = None) -> 
     height, width = image.shape[0], image.shape[1]
     if width < 8 or height < 8:
         raise RecoveryError("image too small to contain a recoverable grid")
+    if width * height > options.max_input_pixels:
+        raise RecoveryError(f"image exceeds the {options.max_input_pixels}-pixel input safety bound")
     if options.cells_x and options.cells_y:
-        x_energy, _ = scan_axis(image, 1, width, options)
-        y_energy, _ = scan_axis(image, 0, height, options)
-        x_axis = finalize_axis(x_energy, width, options.cells_x, 0.0, options)
-        y_axis = finalize_axis(y_energy, height, options.cells_y, 0.0, options)
+        x_energy = diff_energy(image, 1)
+        y_energy = diff_energy(image, 0)
+        x_curvature = diff2_energy(image, 1)
+        y_curvature = diff2_energy(image, 0)
+        x_period, x_conc = estimate_candidate_period(
+            x_energy, x_curvature, width, options.cells_x, options, fundamental=False
+        )
+        y_period, y_conc = estimate_candidate_period(
+            y_energy, y_curvature, height, options.cells_y, options, fundamental=False
+        )
+        x_axis = finalize_forced_axis(x_energy, width, options.cells_x, x_conc, options, x_period)
+        y_axis = finalize_forced_axis(y_energy, height, options.cells_y, y_conc, options, y_period)
     else:
-        x_energy, x_maxima = scan_axis(image, 1, width, options)
-        y_energy, y_maxima = scan_axis(image, 0, height, options)
-        x_cells, x_conc = pick_candidate(x_maxima)
-        y_cells, y_conc = pick_candidate(y_maxima)
-        # squareness prior: pixel-art cells are square and scaling is almost
-        # always uniform, so the two axes should agree on cell size. When they
-        # disagree, the axis with the weaker concentration is the likely error;
-        # retry it with candidates whose period matches the trusted axis.
-        x_period, y_period = width / x_cells, height / y_cells
+        x_energy, x_curvature, x_maxima = scan_axis(image, 1, width, options)
+        y_energy, y_curvature, y_maxima = scan_axis(image, 0, height, options)
+        x_cells, _x_scan_conc = pick_candidate(x_maxima)
+        y_cells, _y_scan_conc = pick_candidate(y_maxima)
+        x_period, x_conc = estimate_candidate_period(
+            x_energy, x_curvature, width, x_cells, options, fundamental=True
+        )
+        y_period, y_conc = estimate_candidate_period(
+            y_energy, y_curvature, height, y_cells, options, fundamental=True
+        )
+        # Squareness prior: pixel-art cells are square and scaling is almost
+        # always uniform, so the two axes should agree on cell size. Resolve
+        # harmonics before comparing; otherwise a perfect half-period can make
+        # the trustworthy axis look wrong. A reconciled candidate is refined
+        # but not harmonic-shifted again, because the trusted axis is the
+        # evidence that selects its fundamental.
         ratio = max(x_period, y_period) / min(x_period, y_period)
         if ratio > 1.5:
             if x_conc >= y_conc:
                 retry = reconcile_axis(y_maxima, height, x_period)
                 if retry is not None:
-                    y_cells, y_conc = retry
+                    y_cells, _y_scan_conc = retry
+                    y_period, y_conc = estimate_candidate_period(
+                        y_energy, y_curvature, height, y_cells, options, fundamental=False
+                    )
             else:
                 retry = reconcile_axis(x_maxima, width, y_period)
                 if retry is not None:
-                    x_cells, x_conc = retry
-        x_axis = finalize_axis(x_energy, width, x_cells, x_conc, options)
-        y_axis = finalize_axis(y_energy, height, y_cells, y_conc, options)
+                    x_cells, _x_scan_conc = retry
+                    x_period, x_conc = estimate_candidate_period(
+                        x_energy, x_curvature, width, x_cells, options, fundamental=False
+                    )
+        x_axis = finalize_axis(x_energy, width, x_cells, x_conc, options, period=x_period)
+        y_axis = finalize_axis(y_energy, height, y_cells, y_conc, options, period=y_period)
     confidence, warnings = score_confidence(x_axis, y_axis)
     recovered = sample_cells(image, x_axis.lines, y_axis.lines, options.inner_frac)
     return RecoveryResult(image=recovered, x_axis=x_axis, y_axis=y_axis, confidence=confidence, warnings=warnings)
@@ -449,26 +601,26 @@ def sha256_file(path: Path) -> str:
 
 
 def atomic_write_bytes(target: Path, data: bytes) -> None:
-    """Write data atomically: a .partial sibling renamed into place. Never overwrites."""
+    """Write data atomically with no-overwrite publication of a complete temporary file."""
     if target.exists():
         raise RecoveryError(f"refusing to overwrite existing file: {target.name}")
     fd, tmp_name = tempfile.mkstemp(dir=str(target.parent), prefix=target.stem + ".", suffix=".partial")
     tmp = Path(tmp_name)
     try:
-        with fdopen_write(fd) as handle:
+        with os.fdopen(fd, "wb") as handle:
             handle.write(data)
-        tmp.replace(target)
+        try:
+            os.link(tmp, target)
+        except FileExistsError as exc:
+            raise RecoveryError(f"refusing to overwrite existing file: {target.name}") from exc
+        except OSError as exc:
+            raise RecoveryError(f"filesystem cannot publish atomic no-overwrite output: {exc}") from exc
+        tmp.unlink()
     except BaseException:
         try:
             tmp.unlink(missing_ok=True)
         finally:
             raise
-
-
-def fdopen_write(fd: int):
-    import os
-
-    return os.fdopen(fd, "wb")
 
 
 def unique_path(folder: Path, stem: str, suffix: str) -> Path:
@@ -481,17 +633,31 @@ def unique_path(folder: Path, stem: str, suffix: str) -> Path:
     return candidate
 
 
+def unique_output_paths(folder: Path, stem: str, want_overlay: bool) -> tuple[Path, Path, Path | None]:
+    """First free image/json/overlay group sharing one numbered output stem."""
+    counter = 0
+    while True:
+        tag = "" if counter == 0 else f"-{counter}"
+        image = folder / f"{stem}.recovered{tag}.png"
+        sidecar = folder / f"{stem}.recovered{tag}.json"
+        overlay = folder / f"{stem}.grid{tag}.png" if want_overlay else None
+        candidates = [image, sidecar]
+        if overlay is not None:
+            candidates.append(overlay)
+        if all(not candidate.exists() for candidate in candidates):
+            return image, sidecar, overlay
+        counter += 1
+
+
 def save_png_atomic(image_array: np.ndarray, target: Path) -> None:
     arr = np.clip(np.round(image_array), 0, 255).astype(np.uint8)
     mode = "RGBA" if arr.shape[2] == 4 else "RGB"
-    import io
-
     buffer = io.BytesIO()
     Image.fromarray(arr, mode=mode).save(buffer, format="PNG", optimize=True)
     atomic_write_bytes(target, buffer.getvalue())
 
 
-def save_json_atomic(payload: dict, target: Path) -> None:
+def save_json_atomic(payload: dict[str, Any], target: Path) -> None:
     data = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     atomic_write_bytes(target, data)
 
@@ -515,24 +681,21 @@ def render_overlay(source: np.ndarray, x_lines: list[float], y_lines: list[float
             out[row, :, 1] = np.minimum(out[row, :, 1] * 0.4 + 180.0, 255.0)
             out[row, :, 2] = np.minimum(out[row, :, 2] * 0.4 + 180.0, 255.0)
             out[row, :, 0] *= 0.5
-    return out
+    return cast(np.ndarray, out)
 
 
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
-def process_one(path: Path, out_dir: Path, options: RecoverOptions, want_overlay: bool) -> dict:
-    source = load_image(path)
+def process_one(path: Path, out_dir: Path, options: RecoverOptions, want_overlay: bool) -> dict[str, Any]:
+    source = load_image(path, options.max_input_pixels)
     result = recover_pixels(source, options)
     stem = path.stem
-    image_target = unique_path(out_dir, stem + ".recovered", ".png")
-    json_target = unique_path(out_dir, stem + ".recovered", ".json")
+    image_target, json_target, overlay_target = unique_output_paths(out_dir, stem, want_overlay)
     save_png_atomic(result.image, image_target)
-    overlay_target: Path | None = None
-    if want_overlay:
+    if want_overlay and overlay_target is not None:
         overlay = render_overlay(source, result.x_axis.lines, result.y_axis.lines)
-        overlay_target = unique_path(out_dir, stem + ".grid", ".png")
         save_png_atomic(overlay, overlay_target)
     report = {
         "tool": "pixel-grid-recover",
@@ -550,6 +713,7 @@ def process_one(path: Path, out_dir: Path, options: RecoverOptions, want_overlay
             "max_cell_px": options.max_cell_px,
             "margin_px": options.margin_px,
             "inner_frac": options.inner_frac,
+            "max_input_pixels": options.max_input_pixels,
             "cells_x_forced": options.cells_x,
             "cells_y_forced": options.cells_y,
         },
@@ -571,8 +735,91 @@ def process_one(path: Path, out_dir: Path, options: RecoverOptions, want_overlay
     return report
 
 
+def expand_input_paths(inputs: list[Path]) -> list[Path]:
+    """Expand literal wildcard inputs ourselves so PowerShell batch usage works."""
+    expanded: list[Path] = []
+    for path in inputs:
+        text = str(path)
+        if glob.has_magic(text):
+            matches = sorted(Path(match) for match in glob.glob(text, recursive=True))
+            expanded.extend(matches or [path])
+        else:
+            expanded.append(path)
+    return expanded
+
+
+def run_self_test() -> dict[str, Any]:
+    """Run deterministic embedded clean and bad fixtures."""
+    palette = np.array(
+        [
+            [20, 24, 32],
+            [235, 235, 220],
+            [210, 60, 60],
+            [40, 160, 90],
+            [60, 100, 220],
+            [240, 190, 60],
+        ],
+        dtype=np.uint8,
+    )
+    rng = np.random.default_rng(7)
+    art = palette[rng.integers(0, len(palette), size=(12, 16))]
+    scaled = np.repeat(np.repeat(art, 4, axis=0), 4, axis=1).astype(np.float32)
+    try:
+        clean_result = recover_pixels(scaled)
+    except RecoveryError as exc:
+        clean_passed = False
+        clean = {
+            "passed": False,
+            "expected_size": f"{art.shape[1]}x{art.shape[0]}",
+            "outcome": "rejected",
+            "detail": str(exc),
+        }
+    else:
+        recovered = np.clip(np.round(clean_result.image[:, :, :3]), 0, 255).astype(np.uint8)
+        colors_exact = bool(np.array_equal(recovered, art))
+        clean_passed = (
+            clean_result.width == art.shape[1]
+            and clean_result.height == art.shape[0]
+            and colors_exact
+            and clean_result.confidence in (Confidence.HIGH, Confidence.MEDIUM)
+        )
+        clean = {
+            "passed": clean_passed,
+            "expected_size": f"{art.shape[1]}x{art.shape[0]}",
+            "actual_size": f"{clean_result.width}x{clean_result.height}",
+            "colors_exact": colors_exact,
+            "confidence": clean_result.confidence.value,
+        }
+
+    noise_rng = np.random.default_rng(42)
+    noise = noise_rng.integers(0, 255, size=(72, 96, 3)).astype(np.float32)
+    try:
+        bad_result = recover_pixels(noise)
+    except RecoveryError as exc:
+        bad_passed = True
+        bad = {"passed": True, "outcome": "rejected", "detail": str(exc)}
+    else:
+        bad_passed = bad_result.confidence != Confidence.HIGH
+        bad = {
+            "passed": bad_passed,
+            "outcome": "confidence",
+            "confidence": bad_result.confidence.value,
+            "actual_size": f"{bad_result.width}x{bad_result.height}",
+        }
+    return {
+        "tool": "pixel-grid-recover",
+        "version": TOOL_VERSION,
+        "self_test": {
+            "passed": bool(clean_passed and bad_passed),
+            "clean": clean,
+            "bad": bad,
+        },
+        "notes": "embedded deterministic fixtures; no files written, no network access",
+    }
+
+
 def parse_cells(value: str) -> tuple[int, int]:
-    parts = value.lower().replace("أ—", "x").split("x")
+    parts = value.lower().replace("\u00d7", "x").split("x")
     if len(parts) != 2:
         raise argparse.ArgumentTypeError("cells must be WxH, e.g. 253x141")
     try:
@@ -588,32 +835,48 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pixel-grid-recover",
         description="Recover the original low-resolution pixel grid of scaled pixel art. Local, deterministic, no AI.",
+        epilog="Limits: cannot reconstruct photographs, natural images, missing detail, or OCR content destroyed before scaling; low confidence means do not trust the grid.",
     )
-    parser.add_argument("inputs", nargs="+", type=Path, help="image file(s) to recover")
+    parser.add_argument("inputs", nargs="*", type=Path, help="image file(s) or wildcard pattern(s) to recover")
     parser.add_argument("-o", "--out", type=Path, help="output folder (default: beside each input)")
     parser.add_argument("--overlay", action="store_true", help="also write a grid-overlay review image")
     parser.add_argument("--cells", type=parse_cells, help="force the grid size as WxH (skips auto-detection)")
     parser.add_argument("--min-cell", type=float, default=DEFAULT_MIN_CELL_PX, help="smallest pixel-cell size in px (default 1.8)")
     parser.add_argument("--max-cell", type=float, default=DEFAULT_MAX_CELL_PX, help="largest pixel-cell size in px (default 128)")
     parser.add_argument("--margin", type=float, default=DEFAULT_MARGIN_PX, help="edge margin in px (default 1.5)")
+    parser.add_argument("--max-input-pixels", type=int, default=DEFAULT_MAX_INPUT_PIXELS, help="input safety bound in pixels (default 64000000)")
     parser.add_argument("--strict", action="store_true", help="exit 1 when any result is low confidence")
     parser.add_argument("--json", action="store_true", dest="print_json", help="print each report JSON to stdout")
+    parser.add_argument("--self-test", action="store_true", help="run embedded deterministic fixtures and exit")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {TOOL_VERSION}")
     parser.add_argument("-q", "--quiet", action="store_true", help="suppress progress output")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.self_test:
+        report = run_self_test()
+        if args.print_json:
+            print(json.dumps(report, ensure_ascii=False))
+        else:
+            status = "pass" if report["self_test"]["passed"] else "fail"
+            print(f"self-test: {status}")
+        return 0 if report["self_test"]["passed"] else 1
+    if not args.inputs:
+        parser.error("inputs are required unless --self-test is used")
     options = RecoverOptions(
         min_cell_px=args.min_cell,
         max_cell_px=args.max_cell,
         margin_px=args.margin,
+        max_input_pixels=args.max_input_pixels,
         cells_x=args.cells[0] if args.cells else None,
         cells_y=args.cells[1] if args.cells else None,
     )
     failures = 0
     low_confidence = 0
-    for path in args.inputs:
+    for path in expand_input_paths(args.inputs):
         if not path.is_file():
             print(f"error: not a file: {path}", file=sys.stderr)
             failures += 1

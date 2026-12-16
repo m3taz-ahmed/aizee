@@ -3,11 +3,15 @@ name: pixel-grid-recover
 description: "Recover the original low-resolution pixel grid of scaled pixel art, sprites, game screenshots, and pixelated graphics — deterministic local estimation, no AI, no network. Use when an image is visibly enlarged pixel art (صورة بكسل آرت مكبّرة، استرجاع البكسلات، استخراج الشبكة الأصلية) and you need the true small original, the grid lines, or machine-readable provenance. Handles nearest-neighbour scaling, smooth/bilinear scaling, and JPEG-compressed pixel art; rejects photos and non-grid images with honest low confidence instead of inventing a grid. Not for AI upscaling, generative restoration, or OCR enhancement."
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   author: aiZee
+  requires:
+    pythonPackages:
+      - numpy
+      - Pillow
 personas:
   - DEV
-  - FORENSICS
+  - GAME
 triggers:
   - pixel art
   - pixel grid
@@ -52,20 +56,25 @@ Do NOT use it for:
 
 ## Usage
 
-Run with the `py` launcher on Windows (or the project's venv Python). Dependencies: `numpy` + `Pillow` only.
+Run from the aiZee root with the `py` launcher on Windows (or any Python environment with the dependencies installed). Dependencies: `numpy` + `Pillow` only.
 
 ```powershell
 # single image — writes beside the input by default
-py D:\aizee\skills\pixel-grid-recover\scripts\pixel_grid_recover.py image.png
+py skills\pixel-grid-recover\scripts\pixel_grid_recover.py image.png
 
 # batch + explicit output folder + overlay review images + JSON to stdout
-py D:\aizee\skills\pixel-grid-recover\scripts\pixel_grid_recover.py frames\*.png -o out\ --overlay --json
+# (the script expands wildcard patterns itself, so this also works in PowerShell)
+py skills\pixel-grid-recover\scripts\pixel_grid_recover.py frames\*.png -o out\ --overlay --json
 
-# force the grid when you know it (skips auto-detection)
-py D:\aizee\skills\pixel-grid-recover\scripts\pixel_grid_recover.py image.png --cells 253x141
+# force the grid when you know it (skips auto-detection; cropped partial edge cells are still lattice-aligned)
+py skills\pixel-grid-recover\scripts\pixel_grid_recover.py image.png --cells 253x141
 
 # automation: fail when confidence is low
-py D:\aizee\skills\pixel-grid-recover\scripts\pixel_grid_recover.py image.png --strict
+py skills\pixel-grid-recover\scripts\pixel_grid_recover.py image.png --strict
+
+# executable-skill contract checks
+py skills\pixel-grid-recover\scripts\pixel_grid_recover.py --version
+py skills\pixel-grid-recover\scripts\pixel_grid_recover.py --self-test --json
 ```
 
 Outputs per input `name.png`:
@@ -74,7 +83,18 @@ Outputs per input `name.png`:
 - `name.recovered.json` — provenance: input SHA-256, dimensions, parameters, per-axis period/offset/concentration/leak, confidence, warnings.
 - `name.grid.png` (with `--overlay`) — the source with detected grid lines drawn; the visual review artifact.
 
-Importable as a module too: `recover_pixels(image_array) -> RecoveryResult` with `confidence` in `high/medium/low` and honest `RecoveryError` failures for flat or structureless inputs.
+Importable as a module too: `recover_pixels(image_array) -> RecoveryResult` with `confidence` in `high/medium/low` and honest `RecoveryError` failures for structureless inputs in auto-detection mode.
+
+## Script contract and exit codes
+
+- `--json` prints one machine-readable JSON object per processed input; `--self-test --json` prints one self-test report.
+- `--version` prints the tool version and exits 0.
+- `--self-test` runs embedded deterministic clean/bad fixtures, writes no files, and exits non-zero if the script misclassifies them.
+- Exit codes: `0` success, `1` processing failure or low confidence under `--strict`, `2` CLI usage error.
+- Input wildcard patterns are expanded deterministically inside the script so batch behavior is identical in PowerShell and POSIX shells.
+- Inputs are bounded to 64,000,000 pixels by default; override only deliberately with `--max-input-pixels`.
+- Outputs require filesystem hard-link support for atomic no-overwrite publication; unsupported filesystems fail closed instead of risking source/evidence overwrite.
+- Processing is local only; there is no network mode.
 
 ## Interpretation — read this before trusting output
 
@@ -88,15 +108,16 @@ Importable as a module too: `recover_pixels(image_array) -> RecoveryResult` with
 
 1. First- and second-difference energy profiles per axis; circular edge-concentration scan over candidate cell counts (phase-free lattice detection).
 2. Dual-regime scanning: impulse-edged inputs peak in first differences, smoothly resampled inputs in curvature. Squareness prior reconciles the two axes.
-3. Phase from the circular centre of mass of first-diff energy; exact period `length/cells`.
-4. Median of the central 50% of every cell, alpha preserved.
-5. Confidence from concentration and leak; honest failure for flat or random inputs.
+3. Continuous period refinement plus harmonic suppression: exact integer harmonics are not mistaken for the fundamental when a coarser lattice explains the same edges, and cropped partial edge cells keep their true period.
+4. Phase from the circular centre of mass of first-diff energy; grid lines may be fractional and need not divide the input length evenly.
+5. Median of the central 50% of every cell, alpha preserved.
+6. Confidence from concentration and leak; honest failure for flat or random inputs.
 
-Design principles borrowed from production imaging tools: atomic writes (`.partial` then rename), never-overwrite numbering, bounded inputs, deterministic output, machine-readable provenance.
+Design principles borrowed from production imaging tools: atomic no-overwrite publication of complete temporary files, never-overwrite numbering, bounded inputs, deterministic output, machine-readable provenance.
 
 ## Limits
 
-- Heavily cropped or non-uniformly scaled inputs can shift phase at the edges; partial edge cells are kept but flagged small.
+- Cropped inputs are supported when enough periodic edge evidence survives; severe cropping, non-uniform scaling, or perspective distortion can still shift or destroy the lattice. Always review the overlay for those cases.
 - Very small cells (under ~2 px) trigger a warning: the input is probably not scaled pixel art.
 - Runtime is seconds per image (large 4K frames a few seconds). Batch of moderate frames is fine.
 - Tested on nearest/bilinear/JPEG synthetic suites plus real game-screenshot frames; frames of one video consistently recover the same grid.

@@ -1,6 +1,6 @@
 {
   "kind": "skill",
-  "count": 372,
+  "count": 373,
   "skills": {
     "ab-testing": {
       "file": "ab-testing/SKILL.md",
@@ -4183,6 +4183,29 @@
         "studio"
       ],
       "sha256": "b7a04697e887186a07ebc7183badef6696b93dcc56156a03bb6f093e3d4438bc"
+    },
+    "pixel-grid-recover": {
+      "file": "pixel-grid-recover/SKILL.md",
+      "description": "Recover the original low-resolution pixel grid of scaled pixel art, sprites, game screenshots, and pixelated graphics — deterministic local estimation, no AI, no network. Use when an image is visibly ",
+      "invoke": "auto",
+      "triggers": [
+        "depixelate",
+        "nearest neighbor upscale",
+        "pixel art",
+        "pixel grid",
+        "pixel grid recover",
+        "pixel-grid-recover",
+        "pixelate reverse",
+        "recover pixels",
+        "scaled sprite",
+        "sprite extraction",
+        "استخراج الشبكة",
+        "استرجاع البكسلات",
+        "الشبكة البكسلية",
+        "بكسل آرت",
+        "صورة مبكسلة"
+      ],
+      "sha256": "38d9661b6eb18e7336daeff4dd495f3f9fe8bb9222329414bc13d7fc03962dc2"
     },
     "ponytail": {
       "file": "ponytail/SKILL.md",
