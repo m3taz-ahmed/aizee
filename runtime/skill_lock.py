@@ -33,6 +33,14 @@ from runtime.skill_media import MEDIA_KEEP, MEDIA_SUFFIXES
 LOCK_VERSION = 1
 LOCK_FILENAME = "skills-lock.json"
 _SKIP_NAMES = {"index.json", ".ds_store", "thumbs.db"}
+_GENERATED_CACHE_DIR = "__pycache__"
+_GENERATED_CACHE_SUFFIXES = frozenset({".pyc", ".pyo"})
+
+
+def _is_generated_cache(f: Path) -> bool:
+    return f.suffix.lower() in _GENERATED_CACHE_SUFFIXES or any(
+        part.lower() == _GENERATED_CACHE_DIR for part in f.parts
+    )
 
 
 def _is_light_media(f: Path) -> bool:
@@ -63,7 +71,7 @@ def folder_hash(path: Path) -> str:
         files = sorted(p for p in path.rglob("*") if p.is_file() and p.name.lower() not in _SKIP_NAMES)
         base = path
     for f in files:
-        if _is_light_media(f):
+        if _is_light_media(f) or _is_generated_cache(f):
             continue
         h.update(str(f.relative_to(base)).replace("\\", "/").encode())
         h.update(b"\0")

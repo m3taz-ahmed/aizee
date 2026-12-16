@@ -195,6 +195,24 @@ class TestSkillLock:
         p.write_bytes(b"alpha\n\0beta")
         assert folder_hash(p) != binary_hash
 
+    def test_folder_hash_skips_pycache_files(self, tmp_path: Path) -> None:
+        d = tmp_path / "skill"
+        cache = d / "scripts" / "__pycache__"
+        cache.mkdir(parents=True)
+        (d / "SKILL.md").write_text("x", encoding="utf-8")
+        base = folder_hash(d)
+        (cache / "module.cpython-314.pyc").write_bytes(b"stale bytecode")
+        assert folder_hash(d) == base
+
+    @pytest.mark.parametrize("suffix", [".pyc", ".pyo"])
+    def test_folder_hash_skips_bytecode_files(self, tmp_path: Path, suffix: str) -> None:
+        d = tmp_path / "skill"
+        d.mkdir()
+        (d / "SKILL.md").write_text("x", encoding="utf-8")
+        base = folder_hash(d)
+        (d / f"module{suffix}").write_bytes(b"stale bytecode")
+        assert folder_hash(d) == base
+
     def test_folder_hash_stable(self, tmp_path: Path) -> None:
         p = tmp_path / "f.md"
         p.write_text("abc")
