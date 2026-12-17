@@ -25,6 +25,7 @@ import importlib.metadata
 import importlib.util
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
@@ -32,6 +33,13 @@ _VERSION_RE = re.compile(r'^version\s*=\s*"([^"\n]+)"', re.MULTILINE)
 
 # Code payload the wheel ships (pyproject py-modules + packages.find).
 _CODE_PAYLOAD = ("aizee_cli.py", "config.py", "runtime", "memory", "aizee_mcp", "plugins", "eval")
+_SHIPPED_DATA_SUFFIXES = frozenset({".yaml", ".yml", ".json", ".md"})
+_OSROOT_BUNDLE = "runtime/_osroot.tar.gz"
+
+
+def _is_shipped_payload_file(path: pathlib.Path) -> bool:
+    """Match the suffix-based wheel payload declared in pyproject.toml."""
+    return path.suffix == ".py" or path.suffix.lower() in _SHIPPED_DATA_SUFFIXES
 
 
 def _root_version(root: pathlib.Path) -> str:
@@ -66,20 +74,40 @@ def _package_digest(base: pathlib.Path) -> str:
             h.update(entry.encode())
             h.update(path.read_bytes())
         elif path.is_dir():
-            for f in sorted(path.rglob("*")):
-                if f.is_file() and "__pycache__" not in f.parts:
-                    h.update(f.relative_to(base).as_posix().encode())
-                    h.update(f.read_bytes())
+            shipped_files = [
+                f
+                for f in sorted(path.rglob("*"))
+                if f.is_file()
+                and "__pycache__" not in f.parts
+                and (
+                    _is_shipped_payload_file(f)
+                    or f.relative_to(base).as_posix() == _OSROOT_BUNDLE
+                )
+            ]
+            if not shipped_files:
+                h.update(entry.encode() + b"\x00absent")
+            for f in shipped_files:
+                h.update(f.relative_to(base).as_posix().encode())
+                h.update(f.read_bytes())
         else:
             h.update(entry.encode() + b"\x00absent")
         h.update(b"\x00")
     return h.hexdigest()
 
 
+def _clean_build_artifacts(root: pathlib.Path) -> None:
+    build = root / "build"
+    if build.is_dir() and not build.is_symlink():
+        shutil.rmtree(build)
+
+
 def _reinstall(root: pathlib.Path) -> int:
-    return subprocess.run(
+    rc = subprocess.run(
         [sys.executable, "-m", "pip", "install", "--upgrade", str(root)]
     ).returncode
+    if rc == 0:
+        _clean_build_artifacts(root)
+    return rc
 
 
 def main() -> int:
