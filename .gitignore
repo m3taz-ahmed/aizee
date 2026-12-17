@@ -153,3 +153,4 @@ skills/**/.github/
 # Exceptions — small and functionally required:
 # theme-factory SKILL.md workflow step 1 requires displaying this PDF
 !skills/theme-factory/theme-showcase.pdf
+/docs/plans

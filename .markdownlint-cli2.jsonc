@@ -1,0 +1,26 @@
+{
+  // Match the VS Code markdownlint extension default: long lines are common in
+  // aiZee doctrine/plans and are not treated as lint failures.
+  "config": {
+    "MD013": false
+  },
+  // Direct tech-stack files use aiZee's compressed machine-ingested [TECH]
+  // format, not conventional Markdown prose. Ignore only that flat machine
+  // reference layer; nested templates remain linted normally.
+  "ignores": [
+    "tech-stack/*.md"
+  ],
+  // The original v7 plan is a committed historical snapshot that must not be
+  // edited; suppress only its known mixed table-delimiter style noise.
+  "overrides": [
+    {
+      "filter": [
+        "docs/plans/development-plan-v7-2026-12-17.md"
+      ],
+      "config": {
+        "MD060": false
+      },
+      "combine": "merge"
+    }
+  ]
+}
