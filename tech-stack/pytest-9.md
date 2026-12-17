@@ -44,7 +44,7 @@
 41. [REQ] When C: is full or roaming-installs are heavy, install experiment packages to a scratch dir on another drive (`pip install --target <dir> --no-deps`, env `TMPDIR=<dir>`) and run via `PYTHONPATH=<dir>` — zero env pollution, delete when done.
 [COMPAT]
 - v9.2.0: current installed. `pytest-xdist` 3.8.0, `pytest-cov` 7.1.0, and `coverage` 7.17.5 verified with the full suite on Windows/Python 3.14.
-- Plugins: `pytest-asyncio` 1.4.x (auto mode), `pytest-xdist` 3.8.x, `pytest-timeout` 2.4.x, `pytest-cov` 7.1.x, `coverage` >=7.17.5 (required on Python 3.14 for sysmon/xdist worker coverage combination).
+- Plugins: `pytest-asyncio` 1.4.x (auto mode), `pytest-xdist` 3.8.x, `pytest-timeout` 2.4.x, `pytest-cov` 7.1.x, `coverage` >=7.17.5 on Python >=3.11 (required on Python 3.14 for sysmon/xdist worker coverage combination); Python 3.10 uses `coverage` >=7.16.2,<7.17 because coverage 7.17+ requires Python >=3.11.
 - Config: `pyproject.toml` `[tool.pytest.ini_options]` is the canonical config location.
 - `config.inicfg` private-attribute compatibility shim exists in 9.0.x but is deprecated; do not use private pytest internals in new code.
 [REFS]
