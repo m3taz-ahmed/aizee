@@ -72,6 +72,15 @@
         "shortest_path": "c4d7f44f92bf69ef",
         "triage_prs": "e2ba70c862c9379f"
       }
+    },
+    "rustxng": {
+      "frozen": "2026-12-20T17:26:22+00:00",
+      "tools": {
+        "read_page": "c8b73a3b40b7fd87",
+        "research": "118d0739b7808a22",
+        "scrape_page": "38670c033af32569",
+        "search": "2280747f61d1779c"
+      }
     }
   },
   "version": 1

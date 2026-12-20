@@ -322,3 +322,32 @@ def test_async_call_tool_disabled(tmp_path):
     client._settings = SimpleNamespace(is_mcp_enabled=lambda name: False)
     out = asyncio.run(client.async_call_tool("t", {}))
     assert out["ok"] is False and out.get("disabled")
+
+
+def test_spawn_uses_utf8_encoding(tmp_path, monkeypatch):
+    """Regression: MCP stdio must decode as UTF-8 (spec), not locale cp1252.
+
+    rustxng (and any server emitting non-ASCII JSON) crashed tools/list with
+    'charmap' codec errors before the encoding was pinned.
+    """
+    _enforce_root(tmp_path)
+    client = McpClient("test", tmp_path, enforce=False)
+    captured = {}
+
+    def fake_popen(cmd, **kwargs):
+        captured.update(kwargs)
+        return MagicMock()
+
+    monkeypatch.setattr(mcp_client.subprocess, "Popen", fake_popen)
+    client.config = {"command": "echo", "args": []}
+    client._spawn()
+    assert captured.get("encoding") == "utf-8"
+    assert captured.get("text") is True
+
+
+def test_rustxng_in_command_allowlist():
+    """rustxng ships as a bare binary; the spawn allowlist must accept it."""
+    from runtime.mcp_client import _ALLOWED_MCP_COMMANDS
+
+    assert "rustxng" in _ALLOWED_MCP_COMMANDS
+    assert "rustxng.exe" in _ALLOWED_MCP_COMMANDS

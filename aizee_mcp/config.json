@@ -15,6 +15,10 @@
     "rea": {
       "command": "npx",
       "args": ["-y", "rea-agents@6.8.0", "mcp"]
+    },
+    "rustxng": {
+      "command": "rustxng",
+      "args": ["mcp"]
     }
   },
   "disabledToolModules": [

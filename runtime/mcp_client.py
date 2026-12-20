@@ -171,7 +171,7 @@ _SHELL_METACHARS = set(";|&`$(){}[]<>!\n\r")
 # B2: Allowed MCP server command basenames (extend as new servers are added).
 _ALLOWED_MCP_COMMANDS = frozenset({
     "python", "python3", "node", "npx", "uv", "uvx", "ruby", "go",
-    "docker", "java", "bun", "deno",
+    "docker", "java", "bun", "deno", "rustxng", "rustxng.exe",
 })
 
 
@@ -429,7 +429,8 @@ class McpClient:
             cmd = resolved
         return subprocess.Popen(
             [cmd, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, text=True, env=env, cwd=str(self.os_root),
+            stderr=subprocess.PIPE, text=True, encoding="utf-8", env=env,
+            cwd=str(self.os_root),
         )
 
     def _build_spawn_env(self) -> dict[str, str]:
