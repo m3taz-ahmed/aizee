@@ -1,6 +1,6 @@
 {
   "kind": "skill",
-  "count": 373,
+  "count": 374,
   "skills": {
     "ab-testing": {
       "file": "ab-testing/SKILL.md",
@@ -1320,6 +1320,25 @@
         "هوية بصرية"
       ],
       "sha256": "7e92cb7c5a3a3c0d4d8b9d8e0804da0f776e87aebab6d6677f8d922598d25bfa"
+    },
+    "bridge-anything": {
+      "file": "bridge-anything/SKILL.md",
+      "description": "Connect an app or agent to software that has no usable API by building a bridge (REST, MCP, CLI) next to it, using REA (Reverse Engineer Anything) to find where the data lives and how the software rea",
+      "invoke": "auto",
+      "triggers": [
+        "bridge",
+        "bridge anything",
+        "desktop software",
+        "erp",
+        "interoperability",
+        "legacy software",
+        "no api",
+        "reverse engineer",
+        "system of record",
+        "برنامج قديم",
+        "ربط برنامج"
+      ],
+      "sha256": "df84b7e94d79db8238fc7a261126ff47c584d696090f6c874da22e3d8a27035f"
     },
     "browser-automation": {
       "file": "browser-automation/SKILL.md",

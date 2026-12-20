@@ -354,6 +354,9 @@ IGNORED_FILE_REFS = {
     # workflow-65 GENERATED artifacts (goldfish review output names — produced
     # into the spec's artifacts dir at runtime, not tracked aiZee inputs)
     'doc.md', 'goldfish_review_report.md', 'consolidated_review_report.md',
+    # bridge-anything skill runtime artifacts — the agent creates these three
+    # files in the bridge repository it builds, they are not skill inputs
+    'bridge.md', 'unknowns.md', 'data-protection.md',
     # illustrative example sheet name in the characters/ convention docs —
     # <name>-char.md filled in, not a tracked file itself
     'sara-char.md',

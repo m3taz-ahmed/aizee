@@ -1,3 +1,20 @@
+## 2026-12-20 (addendum) - CVE remediation DONE + rustxng persistence DONE
+
+- (a) dependency CVEs: all 4 fixed and scanner-verified zero - Pillow 13.0.0, fast-uri 3.1.9, sharp 0.35.6, semver 7.8.6. No longer pending.
+- (d) rustxng now persists via user-scope Scheduled Task 'RustXNG' (logon trigger) + restart-on-crash wrapper at tools/rustxng/rustxng-service.ps1. Kill-test verified.
+- Still open: (b) openrouter key for live paperclip agent eval; (c) paperclip-eval dir keep/delete; commit still pending user approval.
+- .ps1 authoring lesson: pure ASCII or BOM - never BOM-less UTF-8 with unicode punctuation (0x94 byte becomes a quote char under ANSI reading).
+
+## 2026-12-20 — external tooling adoption session (handoff)
+
+**Goal completed:** evaluated 9 external repos; adopted RustXNG (loopback MCP search/scrape, registered+frozen), bridge-anything (official skill, locked), safe-anything (scan triage done); paperclip evaluated without live agents. Full details in Memory.md entry of same date.
+
+**Key decisions:** (1) fixed real MCP stdio UTF-8 encoding bug in runtime/mcp_client.py — regression tests added; (2) PowerShell Out-File utf8 writes BOM that breaks the skill frontmatter parser — write skill files byte-level or via python; (3) paperclip opencode harness hard-requires an OpenRouter key — live-agent eval deferred until user supplies one.
+
+**Next:** (a) user decision — dependency CVE remediation in vendored skill assets (Pillow 11.3.0 etc.); (b) paperclip-eval install dir (~1.2 GB outside repo) — keep for exploration or delete; (c) rustxng service currently a temp process — persistence story undecided; (d) commit pending user approval — never committed this session.
+
+**Gates:** FULL 9249+1skip 100% cov, mypy clean, validate-globals 0 errors, check-docs 0 broken, lock-check clean, mirror synced.
+
 # aiZee — Active Context / Handoff
 
 **Repo:** `aizee` (branch `main`) — version 6.5.0
