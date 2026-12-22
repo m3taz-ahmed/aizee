@@ -325,6 +325,7 @@
 [REQ] DevTools - `ast-grep/ast-grep` 16.6k (structural rewrite `sg`, deps-registered) · `sourcebot-dev/sourcebot` 4k (self-hosted code search+MCP) · `cocoindex-io/cocoindex` 11.9k (incremental index flows).
 [REQ] Docs/Onboarding - `AsyncFuncAI/deepwiki-open` 18.4k (repo->wiki) · `bb-boy680/open-zread` (symbol-hash incremental doc cache).
 [REQ] Local Inference - `mostlygeek/llama-swap` 6.2k (model hot-swap, idle-unload — 6GB VRAM unlock, deps-registered) · `asg017/sqlite-vec` 8.3k (vec0 SQL-native vectors, deps-registered).
+[REF-ONLY] `Betelgeuse-AI/Betelgeuse` MIT — llama.cpp MoE fork with host/NVMe NVFP4 KV, bounded expert cache, CUDA-VMM memory governor, adaptive DFlash2; Linux/SM86/12GB-validated, not viable on the 6GB Windows host. Report: docs/studies/study-betelgeuse-2026-12-22.md.
 [REQ] Automations - `openclaw/openclaw` 394k (`{kind:cron|every|at}` schedules + active-hours + manual-run — adopted into runtime/routines.py) · `joshrotenberg/mcp-proxy` (MCP gateway middleware).
 [REF-ONLY] `chaitin/agent-compose` AGPL-3.0 — compose-model agent declaration + cron/event triggers; patterns only.
 [REQ] Animate Skill Suite - `cth9191/animate` ~1.9k MIT (procedural canvas anim, deterministic seeded RNG, review.mjs measured gate, 3 cheap HITL gates) · `cth9191/motion-design` (10 hash-locked source prompts -> Higgsfield MCP) · `cth9191/scroll-world` (scroll-scrub flythrough, actual-frame handoff + SSIM seam gate). Clones purged 2026-11-18 (temp cleanup). Report: docs/studies/study-animate-skill-ecosystem-2026-11-15.md.
