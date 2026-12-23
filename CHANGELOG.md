@@ -2,7 +2,15 @@
 
 ## [Unreleased]
 
-- **Portable skill-lock hashing** — skill folder hashes now canonicalize UTF-8 text newlines before hashing and `skills-lock.json` is written LF-only, so `aizee skill lock-check` is reproducible across CRLF Windows working trees and LF clean clones; binary payloads remain byte-exact.
+## [6.22.0] - 2026-12-23 (governed document ingestion + local hardening wave)
+
+- **Governed document ingestion (markitdown)** — aiZee extracts text/Markdown from PDF, DOCX, PPTX, XLSX, CSV, HTML, EPUB, and more for the first time: microsoft/markitdown 0.1.10 runs in an isolated per-machine tool venv (`aizee deps install markitdown`) behind the parent-side `runtime/document_ingest.py` wrapper — extension whitelist, size/timeout/output caps, default archive/PDF limits, plugins disabled, local files only, sha256-only audit events. Scanned PDFs yield explicit `needs_ocr` instead of silent empty success. Surfaces: CLI `aizee docs convert`, MCP `convert_document` + ingestion-status tools (59 tools total) — closing the workflow-30 skill-generation extraction gap. Wiring the dependency also fixed unexpanded `{python}` placeholders in `runtime/deps.py` command probes.
+- **Local hardening wave** — local `aizee` hostname resolution, reserved-safe canonical dashboard port 29265, all dashboard settings toggles wired into live runtime enforcement, explicit unlimited budget limits, MCP machine-JSON contract preservation.
+- **pixel-grid-recover skill** — deterministic pixel-art grid recovery with continuous period refinement, integer-harmonic suppression, fractional partial-edge lines, lattice-aligned forced grids, and grouped never-overwrite output.
+- **bridge-anything skill + vendored CVE remediation** — evidence-bound legacy-software bridging methodology; Pillow 13.0.0, fast-uri 3.1.9, sharp 0.35.6 in vendored skill assets.
+- **MCP stdio UTF-8 decoding + RustXNG** — Windows ANSI-codepage crashes on non-ASCII tool output fixed in sync+async MCP client paths; self-hosted RustXNG metasearch registered as a governed loopback MCP server.
+- **Portable skill-lock hashing** — skill folder hashes canonicalize UTF-8 text newlines and `skills-lock.json` is written LF-only, so `aizee skill lock-check` is reproducible across CRLF Windows working trees and LF clean clones; generated Python bytecode caches no longer perturb folder hashes.
+- **Sync/install/CI hardening** — installed-package drift checks limited to wheel-shipped files with build-artifact cleanup, egg-info preserved in deployment mirrors, CI coverage dependency split by interpreter (coverage 7.16.x on Python 3.10, 7.17.x on 3.11+ for the sysmon/xdist fix).
 
 ## [6.21.0] - 2026-12-08 (semantic-jailbreak shield + external-repo-study defenses)
 

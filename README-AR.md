@@ -5,8 +5,8 @@
 
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="حالة CI"></a>
-    <img src="https://img.shields.io/badge/%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-6.21.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="الإصدار 6.21.0">
-    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-9044%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="9044 اختبار ناجح">
+    <img src="https://img.shields.io/badge/%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-6.22.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="الإصدار 6.22.0">
+    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-9119%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="9119 اختبار ناجح">
     <img src="https://img.shields.io/badge/%D8%AA%D8%BA%D8%B7%D9%8A%D8%A9-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="تغطية 100%">
     <img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B1%D8%AE%D8%B5%D8%A9-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="الرخصة: MIT">
   </p>
@@ -100,6 +100,16 @@ $ aizee doctor --json | jq .verdict
 - **سجل التثبيت** (`runtime/install_state.py`) — `state/harness-installs.json` بيسجّل كل `skill install` (الوجهة/الملفات/الهاش)؛ `aizee skill install --dry-run` بيعمل preflight، و`aizee skill install-status` بيكشف الانحراف، و`aizee skill uninstall` بيمسح الملفات المسجّلة بس.
 - **مانيفست gitagent** (`runtime/gitagent.py`) — `aizee agent manifest [--write]` بيطلّع `agent.yaml` بـ spec_version `0.1.0` مبني من نفس فهرس الاكتشاف بتاع `skill-index.json`.
 - **نقل محتوى** — `agentic-code-review` (مراجعة ببوابة ثقة: فلتر ≥80%، سلم severity، شرط الدليل الحرفي) + ست حزم جديدة كليًا: `network-diagnostics` و`defi-evm-security` و`e2e-testing-playwright` و`fsharp-patterns` و`perl-patterns` و`rails-patterns`.
+
+## الجديد في v6.22.0 — ابتلاع مستندات محكوم وموجة تحصين محلية
+
+- **ابتلاع المستندات أخيرًا** — aiZee بقى يقرا PDF وDOCX وPPTX وXLSX وCSV وHTML وEPUB لأول مرة. `aizee docs convert <file>` أو أداة MCP `convert_document` بيشغّلوا microsoft/markitdown جوه venv معزول لكل جهاز (`aizee deps install markitdown`) ورا غلاف zero-trust: ملفات محلية بس، whitelist امتدادات، حدود حجم/وقت/مخرجات، حدود تمدد الأرشيف والـ PDF، plugins مقفولة، وتدقيق بـ sha256 بس (مفيش مسارات أو محتوى). ملفات PDF الممسوحة ضوئيًا بتقول `needs_ocr` صراحة بدل النجاح الفاضي الصامت — وده بيقفل فجوة الاستخراج في workflow 30.
+- **موجة التحصين المحلية** — تحليل hostname محلي لـ `aizee`، بورت dashboard قانوني محجوز-آمن 29265، كل مفاتيح إعدادات الـ dashboard اتربطت بإنفاذ runtime حي، حدود ميزانية غير محدودة صريحة، وعقود MCP machine-JSON اتحافظ عليها عبر دمج الإنفاذ.
+- **مهارة pixel-grid-recover** — استرجاع حتمي لشبكات البكسل-آرت من لقطات مكبرة أو مقصوصة: تحسين دورة مستمر، كبت توافقيات صحيحة، أسطر حواف جزئية كسرية، ومخرجات مجمعة لا تكتب فوق بعضها أبدًا.
+- **مهارة bridge-anything + تنضيف سلسلة الإمداد** — منهجية ربط البرمجيات القديمة المقيدة بالدليل، مع معالجة CVEs في الأصول المضمنة (Pillow 13، fast-uri 3.1.9، sharp 0.35.6).
+- **MCP stdio UTF-8 + RustXNG** — مخرجات أبناء MCP بتتفك كـ UTF-8 بدل صفحة ترميز Windows ANSI، فالمخرجات غير اللاتينية مبقتش تكسّر العميل؛ ومحرك البحث RustXNG المستضاف ذاتيًا اتسجل كسيرفر MCP على loopback.
+- **أقفال مهارات محمولة** — هاشات مجلدات المهارات بتوحّد نهايات الأسطر و`skills-lock.json` بيتكتب LF-only، فـ `aizee skill lock-check` قابل للتكرار عبر أشجار Windows CRLF والنسخ LF؛ وكاشات البايتكود المولدة مبقتش تبوّظ الهاش.
+- **تحصين المزامنة/التثبيت** — فحص انحراف الحزمة المثبتة بقى على ملفات الـ wheel بس، وegg-info محفوظ في مرايا النشر، واعتماديات تغطية CI متقسمة حسب المفسر (7.16.x على Python 3.10 و7.17.x على 3.11+).
 
 ## الجديد في v6.21.0 — درايفرات متكيفة مع الجهاز وضمان الإصدار
 
