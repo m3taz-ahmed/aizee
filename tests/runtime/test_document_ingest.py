@@ -267,14 +267,16 @@ class TestValidation:
         p = _doc(tmp_path)
         resolved = p.resolve()  # validation stats the resolved path, not the raw one
         real_stat = Path.stat
-        calls = {"n": 0}
 
         def flaky(self, *a, **k):
             if self == resolved:
-                calls["n"] += 1  # py3.14 is_file bypasses Path.stat — the explicit stat is first
                 raise OSError("gone")
             return real_stat(self, *a, **k)
 
+        # is_file() routes through Path.stat on Python <=3.13 (swallowing the
+        # OSError into file_not_found) but bypasses it on 3.14 — pin it True so
+        # the explicit-stat failure path is exercised identically everywhere.
+        monkeypatch.setattr(Path, "is_file", lambda self: True)
         monkeypatch.setattr(Path, "stat", flaky)
         runner = make_runner({"ok": True, "markdown": "x", "truncated": False})
         r = di.convert_document(p, root=tmp_path, runner=runner)

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Cross-version document-ingestion test fix** — the stat-failure probe now pins Path.is_file so the explicit-stat error path is exercised identically on Python 3.10–3.14; pre-3.14 is_file() routes through Path.stat and swallowed the injected OSError into ile_not_found, failing ubuntu CI runners.
+
 ## [6.22.0] - 2026-12-23 (governed document ingestion + local hardening wave)
 
 - **Governed document ingestion (markitdown)** — aiZee extracts text/Markdown from PDF, DOCX, PPTX, XLSX, CSV, HTML, EPUB, and more for the first time: microsoft/markitdown 0.1.10 runs in an isolated per-machine tool venv (`aizee deps install markitdown`) behind the parent-side `runtime/document_ingest.py` wrapper — extension whitelist, size/timeout/output caps, default archive/PDF limits, plugins disabled, local files only, sha256-only audit events. Scanned PDFs yield explicit `needs_ocr` instead of silent empty success. Surfaces: CLI `aizee docs convert`, MCP `convert_document` + ingestion-status tools (59 tools total) — closing the workflow-30 skill-generation extraction gap. Wiring the dependency also fixed unexpanded `{python}` placeholders in `runtime/deps.py` command probes.
