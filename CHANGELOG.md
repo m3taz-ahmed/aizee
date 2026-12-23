@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [6.22.1] - 2026-12-23 (cross-version CI test fix)
 
 - **Cross-version document-ingestion test fix** — the stat-failure probe now pins Path.is_file so the explicit-stat error path is exercised identically on Python 3.10–3.14; pre-3.14 is_file() routes through Path.stat and swallowed the injected OSError into ile_not_found, failing ubuntu CI runners.
 
