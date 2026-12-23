@@ -180,6 +180,30 @@ deps:
     install:
       all: "{python} -m pip install --user edge-tts"
 
+  # ---------- document ingestion ----------
+  - id: markitdown
+    name: MarkItDown document converter (isolated tool venv)
+    kind: command
+    check_cmd:
+      windows: ["{user_profile}/.aizee/tools/markitdown-venv/Scripts/python.exe", "-c", "import markitdown; print('ok')"]
+      linux: ["{user_profile}/.aizee/tools/markitdown-venv/bin/python", "-c", "import markitdown; print('ok')"]
+      darwin: ["{user_profile}/.aizee/tools/markitdown-venv/bin/python", "-c", "import markitdown; print('ok')"]
+    expect_regex: "^ok"
+    severity: optional
+    required_by:
+      - "document ingestion (runtime/document_ingest.py, aizee docs convert, convert_document MCP tool)"
+      - "30-skill-generation (document/book -> skill extraction)"
+    tags: [documents]
+    install:
+      all: "{python} -m runtime.document_ingest install"
+    update:
+      all: "{python} -m runtime.document_ingest install"
+    guidance: >-
+      Isolated venv at ~/.aizee/tools/markitdown-venv — keeps magika/onnxruntime/pandas
+      out of the core install and parsers out of the host process. AIZEE_TOOLS_DIR
+      overrides the location (this probe covers the default path only). Never expose
+      upstream markitdown-mcp raw: conversions go through runtime/document_ingest.py.
+
   # ---------- media kits (cloned outside the repo) ----------
   - id: kit-cinecode
     name: cinecode kit

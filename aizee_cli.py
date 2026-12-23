@@ -2535,6 +2535,38 @@ def cmd_docs(args: argparse.Namespace) -> int:
         written = C4Generator(graph).generate(k.root / args.out)
         for p in written:
             console.print(f"[green]wrote[/green] {p}")
+    elif args.docs_subcommand == "convert":
+        return _cmd_docs_convert(args)
+    return 0
+
+
+def _cmd_docs_convert(args: argparse.Namespace) -> int:
+    """docs convert — governed local-document conversion (never in-process)."""
+    from runtime.document_ingest import convert_document
+
+    result = convert_document(
+        args.file,
+        root=_root(args),
+        timeout_s=args.timeout,
+        max_output_chars=args.max_chars,
+    )
+    if getattr(args, "json", False):
+        print(json.dumps(result.to_dict(), ensure_ascii=False))
+        return 0 if result.ok else 1
+    if not result.ok:
+        console.print(f"[red]{result.error}[/red] — {result.detail}")
+        if result.needs_ocr:
+            console.print("[dim]hint: this looks like a scanned PDF — OCR is opt-in and not installed[/dim]")
+        return 1
+    for warning in result.warnings:
+        print(f"[aizee] warning: {warning}", file=sys.stderr)
+    if args.out:
+        Path(args.out).write_text(result.markdown, encoding="utf-8")
+        console.print(
+            f"[green]wrote[/green] {args.out} — {result.output_chars} chars in {result.duration_ms}ms"
+        )
+    else:
+        print(result.markdown)
     return 0
 
 
@@ -4490,6 +4522,15 @@ def main(argv: list[str] | None = None) -> int:
     p_docs_c4 = sp_docs.add_parser("c4", help="Generate C4 docs from graphify-out/graph.json")
     p_docs_c4.add_argument("--graph", default="graphify-out/graph.json", help="Path to graph JSON")
     p_docs_c4.add_argument("--out", default="docs/c4", help="Output directory")
+    p_docs_convert = sp_docs.add_parser(
+        "convert",
+        help="Convert a local document (PDF/DOCX/PPTX/XLSX/EPUB/...) to Markdown via the isolated markitdown venv",
+    )
+    p_docs_convert.add_argument("file", help="local document path (no URIs — local files only)")
+    p_docs_convert.add_argument("--out", default="", help="write markdown to this file instead of stdout")
+    p_docs_convert.add_argument("--timeout", type=float, default=120.0, help="conversion timeout in seconds (default 120, max 600)")
+    p_docs_convert.add_argument("--max-chars", type=int, default=2_000_000, help="output character cap (default 2M)")
+    p_docs_convert.add_argument("--json", action="store_true", help="machine-readable result envelope (no raw markdown on stdout)")
 
     # --- security ---
     p_sec = sub.add_parser("security", help="Security scanning commands")

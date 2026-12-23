@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aizee"
-version = "6.21.0"
+version = "6.22.0"
 description = "aiZee — sovereign AI engineering control plane"
 readme = "README.md"
 license = "MIT"
@@ -138,7 +138,7 @@ exclude = [
     "scripts/ui-ux-pro-max/",
 ]
 [[tool.mypy.overrides]]
-module = ["yaml", "sentence_transformers", "turbovec", "numpy", "psutil", "sentry_sdk", "defusedxml", "defusedxml.ElementTree", "fastembed", "sqlite_vec"]
+module = ["yaml", "sentence_transformers", "turbovec", "numpy", "psutil", "sentry_sdk", "defusedxml", "defusedxml.ElementTree", "fastembed", "sqlite_vec", "markitdown"]
 ignore_missing_imports = true
 
 # Test files: included in type checking but with relaxed strictness.

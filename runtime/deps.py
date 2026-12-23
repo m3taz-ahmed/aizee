@@ -351,9 +351,13 @@ def _check_command(spec: DepSpec, ctx: _Ctx) -> tuple[State, str, str]:
     cmd = spec.check_cmd.get(os_key()) or spec.check_cmd.get("all")
     if not cmd:
         return State.UNKNOWN, "", "no check command for this OS"
+    # argv items carry the same placeholders as install/update commands —
+    # machine-level probes (e.g. a tool-venv interpreter under {user_profile})
+    # are otherwise impossible to express.
+    argv = [_placeholders(part, spec, ctx) for part in cmd]
     try:
         proc = subprocess.run(
-            list(cmd), capture_output=True, text=True,
+            argv, capture_output=True, text=True,
             timeout=_CHECK_TIMEOUT, check=False,
         )
     except (OSError, subprocess.TimeoutExpired):

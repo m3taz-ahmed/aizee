@@ -127,6 +127,18 @@ class TestCheckKinds:
         assert statuses["hit"].ok
         assert statuses["miss"].state is State.MISSING
 
+    def test_command_kind_expands_placeholders(self, tmp_path: Path):
+        # argv items expand the same placeholders as install commands —
+        # machine-level probes ({python}, {user_profile}) depend on it.
+        root = _manifest(
+            tmp_path,
+            "  - id: phit\n    kind: command\n    check_cmd:\n"
+            "      all: [\"{python}\", \"-c\", \"print('probe ok')\"]\n"
+            "    expect_regex: \"probe\"\n",
+        )
+        statuses = deps.check_all(root)
+        assert statuses[0].ok
+
     def test_env_any_of(self, tmp_path: Path, monkeypatch):
         monkeypatch.delenv("DEP_TEST_A", raising=False)
         monkeypatch.delenv("DEP_TEST_B", raising=False)

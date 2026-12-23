@@ -233,9 +233,9 @@ aiZee follows a layered design:
 
 - **Managers** — `runtime/managers/` (PolicyManager, WorkflowManager, AgentManager, ChatManager).
 
-- **Runtime Modules** — 177 governance modules in `runtime/`.
+- **Runtime Modules** — 179 governance modules in `runtime/`.
 
-- **MCP Server** — `aizee_mcp/` exposes 57 tools via FastMCP (marketing tool modules gated via `disabledToolModules`).
+- **MCP Server** — `aizee_mcp/` exposes 59 tools via FastMCP (marketing tool modules gated via `disabledToolModules`).
 
 - **Memory** — `memory/` SQLite + FTS5 + vector store.
 
@@ -284,14 +284,14 @@ aiZee follows a layered design:
 aizee/                         # Sovereign root (AIZEE_ROOT)
 ├── aizee_cli.py               # CLI entry point
 ├── config.py                  # Root discovery + version
-├── runtime/                   # Kernel + 177 governance modules
+├── runtime/                   # Kernel + 179 governance modules
 │   ├── kernel.py              # Facade
 │   ├── managers/              # Policy/Workflow/Agent/Chat managers
 │   ├── storage_backend.py     # StorageBackend protocol + factory
 │   ├── service_catalog.py     # ServiceDescriptor + multi-index catalog
 │   ├── schemas.py             # Pydantic + exceptions + pagination
-│   └── ...                    # 177 governance modules
-├── aizee_mcp/                 # MCP server (57 tools enabled)
+│   └── ...                    # 179 governance modules
+├── aizee_mcp/                 # MCP server (59 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
 ├── skills/                    # 374 persona + lord skills
 ├── workflows/                 # 75 trigger-based execution protocols
