@@ -170,8 +170,9 @@ atexit.register(_terminate_pool)
 _SHELL_METACHARS = set(";|&`$(){}[]<>!\n\r")
 # B2: Allowed MCP server command basenames (extend as new servers are added).
 _ALLOWED_MCP_COMMANDS = frozenset({
-    "python", "python3", "node", "npx", "uv", "uvx", "ruby", "go",
-    "docker", "java", "bun", "deno", "rustxng", "rustxng.exe",
+    "python", "python3", "python.exe", "python3.exe", "node", "node.exe",
+    "npx", "uv", "uvx", "ruby", "go", "docker", "java", "bun", "deno",
+    "rustxng", "rustxng.exe",
 })
 
 

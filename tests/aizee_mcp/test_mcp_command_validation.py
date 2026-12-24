@@ -42,6 +42,17 @@ class TestValidateMcpCommandAllowlist:
     def test_allowed_command_with_path_passes(self) -> None:
         _validate_mcp_command("/usr/bin/python3", ["-m", "http.server"])
 
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "C:/Program Files/Python314/python.exe",
+            "C:/Program Files/Python314/python3.exe",
+            "C:/Program Files/nodejs/node.exe",
+        ],
+    )
+    def test_windows_absolute_allowed_command_passes(self, command: str) -> None:
+        _validate_mcp_command(command, [])
+
     def test_unlisted_command_rejected(self) -> None:
         with pytest.raises(ValueError, match="not in the allowlist"):
             _validate_mcp_command("evil_binary", [])
