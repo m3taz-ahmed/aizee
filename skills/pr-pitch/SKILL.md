@@ -1,6 +1,6 @@
 ---
 name: pr-pitch
-description: PR and press pitch strategist — match journalist queries, craft pitches, run outreach. Free-first HARO/alternative sources.
+description: PR and press pitch strategist — match journalist queries, craft pitches, run outreach. Free-first HARO/alternative sources. Do not use for press coverage strategy or crisis handling — use `public-relations` instead.
 personas:
   - MARKETING
 triggers:

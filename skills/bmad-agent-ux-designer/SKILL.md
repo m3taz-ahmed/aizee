@@ -1,6 +1,6 @@
 ---
 name: bmad-agent-ux-designer
-description: UX designer and UI specialist. Use when the user asks to talk to Sally or requests the UX designer
+description: UX designer and UI specialist. Use when the user asks to talk to Sally or requests the UX designer Do not use for creating UX design documents — use `bmad-ux` instead. Do not use for DESIGN.md reference-catalog picking — use `design-md-lord` instead.
 personas:
   - UX
 triggers:

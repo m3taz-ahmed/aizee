@@ -1,7 +1,7 @@
 ---
 vendored_from: https://github.com/PigeonAI-Yang/oneirloom
 name: oneirloom-product-art-direction
-description: Inspect supplied product references and develop static ecommerce images, realistic product scenes, or creative advertisements. Resolve clear or vague briefs, preserve product facts through permitted transformations, and revise complete prompts across turns.
+description: Inspect supplied product references and develop static ecommerce images, realistic product scenes, or creative advertisements. Resolve clear or vague briefs, preserve product facts through permitted transformations, and revise complete prompts across turns. Do not use for product management — use `product-manager` instead.
 triggers:
   - oneirloom-product-art-direction
   - oneirloom

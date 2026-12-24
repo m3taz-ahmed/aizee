@@ -1,6 +1,6 @@
 ---
 name: whatsapp-sms
-description: WhatsApp and SMS campaign strategist — opt-in compliant broadcasts, templates, and automation. RTL-aware for Arabic audiences.
+description: WhatsApp and SMS campaign strategist — opt-in compliant broadcasts, templates, and automation. RTL-aware for Arabic audiences. Do not use for SMS-first compliance craft — use `sms` instead.
 personas:
   - MARKETING
   - SALES

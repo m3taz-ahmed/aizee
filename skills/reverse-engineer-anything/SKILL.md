@@ -1,6 +1,6 @@
 ---
 name: reverse-engineer-anything
-description: Reverse engineer native, managed, Electron/JavaScript, packaged, firmware, and browser targets with REA. Use shipped-artifact or requested runtime evidence to explain features, compare versions, decompile code, or guide a reconstruction. Skip REA for ordinary source-repository architecture analysis.
+description: Reverse engineer native, managed, Electron/JavaScript, packaged, firmware, and browser targets with REA. Use shipped-artifact or requested runtime evidence to explain features, compare versions, decompile code, or guide a reconstruction. Skip REA for ordinary source-repository architecture analysis. Do not use for evidence-tiered lord-orchestrated analysis — use `reverse-engineering-lord` instead.
 metadata:
   version: "45"
   tool_count: 220
@@ -15,7 +15,6 @@ triggers:
   - binary analysis
   - electron app
   - firmware
-  - معمارية
   - هندسة عكسية
   - engineer native
   - native managed

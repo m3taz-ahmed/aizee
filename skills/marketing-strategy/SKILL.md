@@ -1,6 +1,6 @@
 ---
 name: marketing-strategy
-description: Digital marketing strategist — build a full marketing plan (goals → audience → channels → budget → metrics) with Arabic RTL parity. Free-first tooling. Cross-links to email-marketing, social-media-marketing, copy-frameworks, marketing-analytics.
+description: Digital marketing strategist — build a full marketing plan (goals → audience → channels → budget → metrics) with Arabic RTL parity. Free-first tooling. Cross-links to email-marketing, social-media-marketing, copy-frameworks, marketing-analytics. Do not use for client go-to-market sequencing — use `marketing-plan` instead.
 personas:
   - MARKETING
 triggers:

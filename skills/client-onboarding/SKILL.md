@@ -1,6 +1,6 @@
 ---
 name: client-onboarding
-description: Client onboarding orchestrator — intake form, contract, first invoice, delivery plan, client portal. Links contract-studio and invoice-manager.
+description: Client onboarding orchestrator — intake form, contract, first invoice, delivery plan, client portal. Links contract-studio and invoice-manager. Do not use for requirements intake on ambiguous work — use `intake-grill` instead. Do not use for product user activation — use `onboarding` instead.
 personas:
   - FREELANCE
 triggers:

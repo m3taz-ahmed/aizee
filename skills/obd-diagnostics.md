@@ -1,6 +1,6 @@
 ---
 name: obd-diagnostics
-description: OBD-II modes/PIDs, UDS/ISO-TP/TP2.0/DoIP/KWP2000/KW1281/J1850 protocol stack, adapters, python-can/cantools/opendbc/caringcaribou/SavvyCAN/cabana toolchain, DTC practice. Load for diagnostics/scan-tool/adapter questions.
+description: OBD-II modes/PIDs, UDS/ISO-TP/TP2.0/DoIP/KWP2000/KW1281/J1850 protocol stack, adapters, python-can/cantools/opendbc/caringcaribou/SavvyCAN/cabana toolchain, DTC practice. Load for diagnostics/scan-tool/adapter questions. Do not use as the primary diagnostic persona — use `automotive-diagnostics-engineer` instead. Do not use for physical-layer wiring, transceivers, or bit timing — use `can-bus-lord` instead. Do not use for protocol-spec bit-level detail — use `diagnostic-protocols-lord` instead.
 triggers:
   - obd
   - obd2

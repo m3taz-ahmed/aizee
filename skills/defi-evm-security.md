@@ -1,7 +1,7 @@
 ---
 name: defi-evm-security
 always: true
-description: EVM/DeFi contract and integration review — token decimals, approvals, AMM math, oracle manipulation, and x402-style payment rails. Adopted from affaan-m/ECC's DeFi/Web3 packs. Do not use for general Solidity style review — this covers economic security and integration correctness.
+description: EVM/DeFi contract and integration review — token decimals, approvals, AMM math, oracle manipulation, and x402-style payment rails. Adopted from affaan-m/ECC's DeFi/Web3 packs. Do not use for general Solidity style review — this covers economic security and integration correctness. Do not use for general appsec audits — use `security-auditor` or `security-lord` instead.
 triggers:
   - defi
   - evm

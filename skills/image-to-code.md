@@ -1,7 +1,7 @@
 ---
 name: image-to-code
 always: true
-description: Image-first website design-to-code workflow — generate design images first, analyze deeply, then implement pixel-faithful frontend
+description: Image-first website design-to-code workflow — generate design images first, analyze deeply, then implement pixel-faithful frontend Do not use for marketing image generation — use `image` instead.
 triggers:
   - image to code
   - image

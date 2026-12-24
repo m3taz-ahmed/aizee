@@ -13,7 +13,6 @@ triggers:
   - aha moment
   - first run
   - time to value
-  - تسجيل
   - better onboarding
   - don stick
   - first session

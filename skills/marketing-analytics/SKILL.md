@@ -1,6 +1,6 @@
 ---
 name: marketing-analytics
-description: Marketing analytics and attribution architect — GA4, Mixpanel, Plausible, Umami, Matomo. Collect, unify, attribute, and report CAC/LTV/ROAS.
+description: Marketing analytics and attribution architect — GA4, Mixpanel, Plausible, Umami, Matomo. Collect, unify, attribute, and report CAC/LTV/ROAS. Do not use for tracking-plan audit or event naming — use `analytics` instead.
 personas:
   - MARKETING
 triggers:

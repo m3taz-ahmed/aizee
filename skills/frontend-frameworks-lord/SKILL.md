@@ -1,7 +1,7 @@
 ---
 name: frontend-frameworks-lord
 always: true
-description: Deep mastery of React, Vue.js, Angular, and Svelte.
+description: Deep mastery of React, Vue.js, Angular, and Svelte. Do not use for visual design direction — use `frontend-design` instead.
 triggers:
   - frontend frameworks lord
   - react

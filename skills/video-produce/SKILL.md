@@ -1,6 +1,6 @@
 ---
 name: video-produce
-description: End-to-end video production — turns a brief into a delivered MP4 (or an approved prompt) across every available path. Routes to generative models, coded-film kits (cinecode, bang-motion, motion-graphics, motion-design), the hyperframes HTML renderer, the code2video Manim plugin, or MoneyPrinterTurbo. Keeps recurring characters consistent via the characters/ library. Use when the user asks to MAKE a video (not just write a prompt) — "اعمل فيديو", "make a video", "video about X", "فيديو عن", "اصنع موشن", "production", or names a kit/preset (cinecode, bang-motion, hyperframes).
+description: End-to-end video production — turns a brief into a delivered MP4 (or an approved prompt) across every available path. Routes to generative models, coded-film kits (cinecode, bang-motion, motion-graphics, motion-design), the hyperframes HTML renderer, the code2video Manim plugin, or MoneyPrinterTurbo. Keeps recurring characters consistent via the characters/ library. Use when the user asks to MAKE a video (not just write a prompt) — "اعمل فيديو", "make a video", "video about X", "فيديو عن", "اصنع موشن", "production", or names a kit/preset (cinecode, bang-motion, hyperframes). Do not use for marketing video approach decisions — use `video` instead.
 personas:
   - MARKETING
   - DEV

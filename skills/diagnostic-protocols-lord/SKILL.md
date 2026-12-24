@@ -1,6 +1,6 @@
 ---
 name: diagnostic-protocols-lord
-description: Lord skill for vehicle diagnostic protocol stacks — ISO-TP (ISO 15765-2 SF/FF/CF/FC, BS/STmin, padding, N_As/N_Bs/N_Cr), OBD-II (SAE J1979/ISO 15765-4 modes 01–0A, PIDs, J2012 DTC format), KWP2000 (ISO 14230-3 on K-line and CAN), GMLAN (GMW3110), UDS (ISO 14229-1), VW TP2.0, DoIP basics, NRC tables, P2/P2*/S3 timing, security-access policy. Use when parsing, building, or debugging diagnostic communication.
+description: Lord skill for vehicle diagnostic protocol stacks — ISO-TP (ISO 15765-2 SF/FF/CF/FC, BS/STmin, padding, N_As/N_Bs/N_Cr), OBD-II (SAE J1979/ISO 15765-4 modes 01–0A, PIDs, J2012 DTC format), KWP2000 (ISO 14230-3 on K-line and CAN), GMLAN (GMW3110), UDS (ISO 14229-1), VW TP2.0, DoIP basics, NRC tables, P2/P2*/S3 timing, security-access policy. Use when parsing, building, or debugging diagnostic communication. Do not use as the primary diagnostic workflow persona — use `automotive-diagnostics-engineer` instead.
 triggers:
   - iso-tp
   - isotp

@@ -13,7 +13,6 @@ triggers:
   - mixpanel
   - posthog
   - utm
-  - إسناد
   - set audit
   - audit analytics
   - whether metric

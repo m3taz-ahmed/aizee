@@ -1,7 +1,7 @@
 ---
 vendored_from: https://github.com/PigeonAI-Yang/oneirloom
 name: oneirloom-style-design
-description: Understand visual intent and subject identity, observe references, and design composed graphics before choosing production. Write complete prompts or create requested posters, covers, editorial layouts, infographics, composed ads, and packaging graphics. Use product art direction for supplied-product ads.
+description: Understand visual intent and subject identity, observe references, and design composed graphics before choosing production. Write complete prompts or create requested posters, covers, editorial layouts, infographics, composed ads, and packaging graphics. Use product art direction for supplied-product ads. Do not use for illustration-medium work — use `oneirloom-style-illustration` instead. Do not use for photography-style prompts — use `oneirloom-style-photography` instead.
 triggers:
   - oneirloom-style-design
   - oneirloom

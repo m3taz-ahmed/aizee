@@ -1,7 +1,7 @@
 ---
 name: design-taste
 always: true
-description: Design DNA extractor — reverse-engineer any website's design taste into structured tokens and Taste DNA trade-offs via Playwright
+description: Design DNA extractor — reverse-engineer any website's design taste into structured tokens and Taste DNA trade-offs via Playwright Do not use for building anti-slop frontends — use `taste-skill` instead.
 triggers:
   - design taste
   - extractor

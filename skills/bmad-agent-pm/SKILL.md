@@ -1,6 +1,6 @@
 ---
 name: bmad-agent-pm
-description: 'John, the Product Manager. Use when the user asks for John, the PM or the product manager, wants a planning document written, updated or reviewed.'
+description: 'John, the Product Manager. Use when the user asks for John, the PM or the product manager, wants a planning document written, updated or reviewed. Do not use for general product management — use `product-manager` instead.'
 personas:
   - PRODUCT
 triggers:

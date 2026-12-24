@@ -1,6 +1,6 @@
 ---
 name: paid-ads
-description: Paid advertising strategist — Google, Meta, TikTok, LinkedIn Ads. Campaign setup, bidding, targeting, ROAS optimization. Free-first measurement.
+description: Paid advertising strategist — Google, Meta, TikTok, LinkedIn Ads. Campaign setup, bidding, targeting, ROAS optimization. Free-first measurement. Do not use for ad-campaign judgement calls — use `ads` instead.
 personas:
   - MARKETING
 triggers:

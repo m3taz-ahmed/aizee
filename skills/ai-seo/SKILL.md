@@ -1,6 +1,6 @@
 ---
 name: ai-seo
-description: "When the user wants to get cited and recommended in AI answers (ChatGPT, Perplexity, AI Overviews), or asks why AI cites a competitor, which content gets cited, or whether llms.txt or a page format is worth it: AEO, GEO, AI visibility, agent-readable sites. For technical and on-page SEO, see seo-audit. For structured data, see schema."
+description: "When the user wants to get cited and recommended in AI answers (ChatGPT, Perplexity, AI Overviews), or asks why AI cites a competitor, which content gets cited, or whether llms.txt or a page format is worth it: AEO, GEO, AI visibility, agent-readable sites. For technical and on-page SEO, see seo-audit. For structured data, see schema. Do not use for measuring AI visibility — use `aeo-audit` instead. Do not use for local/GBP SEO — use `local-seo` instead. Do not use for programmatic page generation — use `programmatic-seo` instead. Do not use for technical SEO audits — use `seo-audit` instead."
 metadata:
   version: 2.12.3
 personas:
@@ -13,7 +13,6 @@ triggers:
   - ai visibility
   - llms.txt
   - ai citations
-  - وكيل ذكاء اصطناعي
   - get cited
   - recommended answers
   - answers chatgpt
@@ -38,6 +37,8 @@ Start with this skill's core workflow. Open a reference when the user's question
 | User questions | Local reference |
 |---|---|
 | Why can an agent not read our site? Are bot access, discovery files, or HTML blocking it? Can an agent sign up or check out for the user, through WebMCP or a skill file for our product? | [Agent readiness](references/agent-readiness.md) |
+| Can autonomous agents access, read, and buy on our site? Is our HTML semantic and agent-operable? | [Agentic experiences](references/agentic-experiences.md) |
+| How do we track citations, share of AI voice, and recommendation rate month over month? Which monitoring tools or DIY cadence? | [Monitoring AI visibility](references/monitoring-ai-visibility.md) |
 | AI barely shows up in referrals. How do we measure delayed visits, branded search, and pipeline from AI answers? | [AI attribution](references/ai-attribution.md) |
 | Is AI saying something wrong about our price, features, or limits? How do we find and fix the source? | [Answer accuracy](references/answer-accuracy.md) |
 | Which vendor does Claude Code or Cursor pick when a user says "deploy this"? How do we become the tool an agent installs mid-task? | [Agent defaults](references/agent-defaults.md) |
@@ -386,27 +387,7 @@ No well-documented study isolates a schema lift on AI citations, so treat schema
 
 ## Agentic Experiences
 
-Beyond AI search engines summarizing content, autonomous agents are starting to access sites directly — clicking, reading, comparing, even buying on behalf of users. Google's guide flags this as an emerging category to plan for.
-
-**How agents access your site:**
-- **Visual rendering** — they screenshot/read the page like a user would
-- **DOM inspection** — they parse the page's HTML structure
-- **Accessibility tree** — they rely on the same semantic information assistive tech uses (labels, roles, landmarks, headings)
-
-**What to do:**
-- **Render meaningful content without heavy JS gymnastics** — if the page is blank until 4 frameworks finish loading, agents see blank
-- **Semantic HTML** — use `<main>`, `<nav>`, `<article>`, `<button>`, proper heading hierarchy, `alt` text on images
-- **Clean accessibility tree** — every interactive element labelled; ARIA used correctly (or not at all when native HTML suffices)
-- **Stable selectors / predictable layouts** — agents struggle with sites that re-render every interaction
-- **Visible pricing, specs, contact info** — anything an agent would need to make a buying recommendation should be on a public, indexable page (this is where `/pricing.md` and similar files help). Date the facts that change ("4.7 on G2 as of October 2026") so an agent can judge freshness
-- **Proof as text** — testimonials, ratings, and named customer logos in the HTML as text, not baked into images or injected by a widget script. If you can't select it with the mouse, an agent may not read it
-
-**Emerging — Universal Commerce Protocol (UCP):**
-Google references UCP as a forthcoming protocol that will give agents standardized hooks for commerce interactions (catalog discovery, pricing, checkout). Watch for adoption; for now, the structural recommendations above are the precursor.
-
-For ecom and local business specifically, Google highlights:
-- **Merchant Center feeds** + **Google Business Profile** for product/service visibility in AI Search
-- **Business Agent** for conversational customer engagement (where applicable)
+Autonomous agents increasingly access sites directly — clicking, reading, comparing, buying on behalf of users. The core requirements: render meaningful content without heavy JS, semantic HTML and a clean accessibility tree, stable layouts, visible pricing/specs, and proof as selectable text. For the full access model (visual rendering, DOM, accessibility tree), the action checklist, UCP, and Google's ecom/local guidance, see [references/agentic-experiences.md](references/agentic-experiences.md).
 
 ---
 
@@ -424,40 +405,7 @@ Not all content is equally citable — and the format mix is **volatile**. The l
 
 ## Monitoring AI Visibility
 
-### What to Track
-
-| Metric | What It Measures | How to Check |
-|--------|-----------------|-------------|
-| AI Overview presence | Do AI Overviews appear for your queries? | Manual check or Semrush/Ahrefs |
-| Brand citation rate | How often you're cited in AI answers | AI visibility tools (see below) |
-| Share of AI voice | Your citations vs. competitors | Peec AI, Otterly, ZipTie, Omnia |
-| Citation sentiment | How AI describes your brand | Manual review + monitoring tools |
-| Recommendation rate | Whether you're on the shortlist, not just cited (see [citations-vs-recommendations.md](references/citations-vs-recommendations.md)) | Prompt tracking + mention framing |
-| Source attribution | Which pages get cited, and what AI exposure does downstream | AI referrals plus delayed branded and direct visits ([ai-attribution.md](references/ai-attribution.md)) |
-
-### AI Visibility Monitoring Tools
-
-| Tool | Coverage | Best For |
-|------|----------|----------|
-| **Otterly AI** | ChatGPT, Perplexity, Google AI Overviews | Share of AI voice tracking |
-| **Peec AI** | ChatGPT, Gemini, Perplexity, Claude, Copilot+ | Multi-platform monitoring at scale |
-| **ZipTie** | Google AI Overviews, ChatGPT, Perplexity | Brand mention + sentiment tracking |
-| **LLMrefs** | ChatGPT, Perplexity, AI Overviews, Gemini | SEO keyword → AI visibility mapping |
-| **Profound, Ahrefs Brand Radar, Semrush** | Major assistants and Google AI surfaces | Larger programs: cited sources, answer text, prompt demand (Profound's studies are cited in the references as vendor research) |
-| **Omnia** | Google AI Mode, Google AI Overviews, ChatGPT, Perplexity, Gemini, Claude, Copilot | AI visibility monitoring |
-
-### DIY Monitoring (No Tools)
-
-Monthly manual check:
-1. Pick your top 20 queries
-2. Run each through ChatGPT, Perplexity, and Google
-3. Record: Are you cited? Who is? What page? Log it in a spreadsheet and track month-over-month
-
-AI answers are **non-deterministic** — one run is an anecdote, not a measurement. Run each query 3–5 times per platform and track the mention *rate* with its sample size ("cited 3/5, n=5"), comparing rates over time rather than single runs. Full rigor checklist in [references/format-volatility.md](references/format-volatility.md).
-
-### Search Console expectations
-
-Google's optimization guidance still makes core Search quality the foundation, but Search Console measurement has evolved: eligible properties can expose generative-AI/platform dimensions and reports in addition to the standard Performance, Page Indexing, and Core Web Vitals surfaces. Treat availability, date ranges, and dimension combinations as property-specific API facts — verify them instead of assuming every property has the same report. Google data still cannot show cross-platform citation behavior in ChatGPT, Claude, Perplexity, or Copilot, so keep the third-party/manual prompt portfolio for that layer.
+Track AI Overview presence, brand citation rate, share of AI voice, citation sentiment, and recommendation rate — monthly at minimum, running each query 3–5 times per platform because AI answers are non-deterministic (track mention *rates* with sample sizes, never single runs). For the metrics/tools tables (Otterly, Peec, ZipTie, LLMrefs, Profound, Omnia), the DIY cadence, and Search Console expectations, see [references/monitoring-ai-visibility.md](references/monitoring-ai-visibility.md).
 
 ---
 

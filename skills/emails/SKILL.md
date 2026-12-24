@@ -13,7 +13,6 @@ triggers:
   - nurture
   - win-back
   - بريد إلكتروني
-  - التواصل البارد
   - improve automated
   - automated email
   - email sequences

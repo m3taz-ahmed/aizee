@@ -341,6 +341,42 @@ class TestSkillLint:
         )
         assert detect_collisions(load_skills(tmp_path)) == []
 
+    def test_namespace_family_exempt(self, tmp_path: Path) -> None:
+        from runtime.skill_lint import detect_collisions, load_skills
+
+        # an established namespace family (>= 4 members sharing a leading
+        # token) overlapping only on that prefix is not a collision:
+        # zeko-agent reduces to just {zeko} after family-token removal,
+        # so without the namespace rule it fully overlaps zeko-build
+        _write_skill(tmp_path, "zeko-agent", "desc long enough for the lint here", ["zeko agent"])
+        _write_skill(tmp_path, "zeko-build", "desc long enough for the lint here", ["zeko build"])
+        _write_skill(tmp_path, "zeko-scan", "desc long enough for the lint here", ["zeko scan"])
+        _write_skill(tmp_path, "zeko-ship", "desc long enough for the lint here", ["zeko ship"])
+        pairs = {frozenset((c["a"], c["b"])) for c in detect_collisions(load_skills(tmp_path))}
+        assert not any("zeko-agent" in p for p in pairs)
+
+    def test_namespace_genuine_overlap_still_collides(self, tmp_path: Path) -> None:
+        from runtime.skill_lint import detect_collisions, load_skills
+
+        # within an established namespace, remaining-token overlap still fires
+        _write_skill(tmp_path, "zeko-alpha", "desc long enough for the lint here", ["za"])
+        _write_skill(tmp_path, "zeko-beta", "desc long enough for the lint here", ["zb"])
+        _write_skill(tmp_path, "zeko-review", "desc long enough for the lint here", ["zr"])
+        _write_skill(tmp_path, "zeko-code-review", "desc long enough for the lint here", ["zcr"])
+        pairs = {frozenset((c["a"], c["b"])) for c in detect_collisions(load_skills(tmp_path))}
+        assert frozenset(("zeko-review", "zeko-code-review")) in pairs
+        assert not any("zeko-alpha" in p for p in pairs)
+
+    def test_small_prefix_not_a_namespace(self, tmp_path: Path) -> None:
+        from runtime.skill_lint import detect_collisions, load_skills
+
+        # two skills sharing a leading token do not form a namespace —
+        # domain-word overlap still counts as a collision
+        _write_skill(tmp_path, "welo-audit", "desc one long enough for the lint", ["wa"])
+        _write_skill(tmp_path, "welo-lord", "desc two long enough for the lint", ["wl"])
+        pairs = {frozenset((c["a"], c["b"])) for c in detect_collisions(load_skills(tmp_path))}
+        assert frozenset(("welo-audit", "welo-lord")) in pairs
+
     def test_index_written(self, tmp_path: Path) -> None:
         from runtime.skill_lint import run_lint
 

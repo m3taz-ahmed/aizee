@@ -3,7 +3,7 @@ vendored_from: https://github.com/conorbronsdon/avoid-ai-writing
 name: avoid-ai-writing-router
 version: 3.39.1
 license: MIT
-description: Use when a request combines AI-writing audit, rewrite, file editing, voice preservation, false-positive interpretation, verification, or when the user invokes Avoid AI Writing without naming a mode.
+description: Use when a request combines AI-writing audit, rewrite, file editing, voice preservation, false-positive interpretation, verification, or when the user invokes Avoid AI Writing without naming a mode. Do not use when the user names a specific mode — use `avoid-ai-writing` instead.
 triggers:
   - avoid-ai-writing-router
   - avoid

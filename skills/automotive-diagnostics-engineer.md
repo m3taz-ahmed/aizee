@@ -1,6 +1,6 @@
 ---
 name: automotive-diagnostics-engineer
-description: Primary skill for the AUTO persona — automotive diagnostics and embedded systems engineering with verified knowledge. Decision order era→hardware→risk→minimal intervention; playbooks for no-communication, bus-off, NRC handling, guided engine faults; defensive signal reverse engineering; firmware/diagnostic code review; strict refusal boundaries with legitimate alternatives. Use when working on vehicle diagnostics, OBD/CAN/KWP/GMLAN/UDS, ESP32 CAN bridges, or any hardware connecting to a car.
+description: Primary skill for the AUTO persona — automotive diagnostics and embedded systems engineering with verified knowledge. Decision order era→hardware→risk→minimal intervention; playbooks for no-communication, bus-off, NRC handling, guided engine faults; defensive signal reverse engineering; firmware/diagnostic code review; strict refusal boundaries with legitimate alternatives. Use when working on vehicle diagnostics, OBD/CAN/KWP/GMLAN/UDS, ESP32 CAN bridges, or any hardware connecting to a car. Do not use for CAN physical-layer electrical work — use `can-bus-lord` instead.
 triggers:
   - automotive diagnostics
   - car diagnostics
@@ -27,7 +27,6 @@ triggers:
   - فحص كمبيوتر
   - قراءة الأعطال
   - سكانر عربية
-  - فيشة obd
   - حساسات العربية
   - كان باص
 personas:

@@ -10,7 +10,6 @@ triggers:
   - conversion rate
   - landing page
   - form optimization
-  - تسجيل
   - more conversions
   - page form
   - page isn

@@ -1,6 +1,6 @@
 ---
 name: lead-generation-crm
-description: Lead generation and CRM orchestration — capture, enrich, score, and route leads into a pipeline. Free-first Twenty CRM; integrates with outreach and automation.
+description: Lead generation and CRM orchestration — capture, enrich, score, and route leads into a pipeline. Free-first Twenty CRM; integrates with outreach and automation. Do not use for revenue-lifecycle or MQL/SQL design — use `revops` instead.
 personas:
   - SALES
   - MARKETING

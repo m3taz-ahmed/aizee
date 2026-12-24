@@ -1,7 +1,7 @@
 ---
 name: frontend-ui-expert
 always: true
-description: Frontend UI Expert. Master of DOM manipulation, styling, animation, and component-driven development.
+description: Frontend UI Expert. Master of DOM manipulation, styling, animation, and component-driven development. Do not use for visual or aesthetic design direction — use `frontend-design` instead.
 triggers:
   - frontend ui expert
 

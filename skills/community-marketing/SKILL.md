@@ -13,8 +13,6 @@ triggers:
   - discord
   - slack community
   - community-led
-  - نمو
-  - تسويق المؤثرين
   - build grow
   - grow online
   - online community

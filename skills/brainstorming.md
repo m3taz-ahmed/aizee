@@ -1,7 +1,7 @@
 ---
 name: brainstorming
 always: true
-description: Brainstorming and ideation skill.
+description: Brainstorming and ideation skill. Do not use for facilitated technique-driven sessions — use `bmad-brainstorming` instead.
 triggers:
   - brainstorming
   - ideation

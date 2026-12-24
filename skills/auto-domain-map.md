@@ -1,6 +1,6 @@
 ---
 name: auto-domain-map
-description: Master index for automotive domain work — protocol families, tool landscape, era-decision tree, resource sites. Load first for any car/vehicle/OBD/VAG/CarPlay/ECU task.
+description: Master index for automotive domain work — protocol families, tool landscape, era-decision tree, resource sites. Load first for any car/vehicle/OBD/VAG/CarPlay/ECU task. Do not use alone for deep protocol, mechanics, or headunit questions — load the matching member skill (`obd-diagnostics`, `auto-mechanics-engines`, `carplay-headunits`, `vag-diagnostics`, `automotive-diagnostics-engineer`) after this index.
 triggers:
   - car
   - vehicle

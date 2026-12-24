@@ -1,6 +1,6 @@
 ---
 name: directing-stickman-videos
-description: "Turn topics, requirements, articles or scripts into stickman videos. Model Engine (A) delivers storyboards and standalone prompts, or uses available authorized tools to generate and finish videos; Autopilot mode produces narrated, captioned illustration-and-micro-animation videos through configured generation tools and a local renderer. Also guide installation handoff, first use and setup of this specific Skill."
+description: "Turn topics, requirements, articles or scripts into stickman videos. Model Engine (A) delivers storyboards and standalone prompts, or uses available authorized tools to generate and finish videos; Autopilot mode produces narrated, captioned illustration-and-micro-animation videos through configured generation tools and a local renderer. Also guide installation handoff, first use and setup of this specific Skill. Do not use for general cinematic video prompts — use `video-prompt` instead."
 triggers:
   - stickman
   - stickman video

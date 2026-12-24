@@ -1,6 +1,6 @@
 ---
 name: kdp-listing-pricing
-description: Build the complete Amazon KDP listing and pricing package — 5-part HTML book descriptions, 7-slot backend keyword strategy, category selection screening, royalty bracket math, dead-zone avoidance, and tactical pricing. Use when preparing a KDP listing, writing book descriptions, choosing keywords/categories, or setting ebook/print prices.
+description: Build the complete Amazon KDP listing and pricing package — 5-part HTML book descriptions, 7-slot backend keyword strategy, category selection screening, royalty bracket math, dead-zone avoidance, and tactical pricing. Use when preparing a KDP listing, writing book descriptions, choosing keywords/categories, or setting ebook/print prices. Do not use for SaaS or product pricing strategy — use `pricing` instead.
 triggers:
   - kdp listing
   - book description

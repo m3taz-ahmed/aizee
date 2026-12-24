@@ -1,7 +1,7 @@
 ---
 vendored_from: https://github.com/SpriteCook/skills
 name: spritecook-build-ui-kits
-description: "Create or refine game UI kits with SpriteCook's concept, component-sheet, extraction, and finalization tools. Use for a requested screen or matching set of reusable controls, including work from an existing SpriteCook concept. Pair with spritecook-workflow-essentials."
+description: "Create or refine game UI kits with SpriteCook's concept, component-sheet, extraction, and finalization tools. Use for a requested screen or matching set of reusable controls, including work from an existing SpriteCook concept. Pair with spritecook-workflow-essentials. Do not use for general web UI/UX design — use `ui-design-lord` instead."
 triggers:
   - spritecook-build-ui-kits
   - spritecook

@@ -1,7 +1,7 @@
 ---
 vendored_from: https://github.com/PigeonAI-Yang/oneirloom
 name: oneirloom-prompt-card
-description: "Create a 3:4 vertical card from an existing image and complete prompt. Crop the image to fill the upper third, and typeset the prompt in the lower two thirds. Use for image-and-prompt collages, prompt cards, or Oneirloom prompt sharing layouts."
+description: "Create a 3:4 vertical card from an existing image and complete prompt. Crop the image to fill the upper third, and typeset the prompt in the lower two thirds. Use for image-and-prompt collages, prompt cards, or Oneirloom prompt sharing layouts. Do not use for LLM prompt engineering — use `prompt-engineer`, `prompt-master-patterns`, or `prompt-master-templates` instead."
 triggers:
   - oneirloom-prompt-card
   - oneirloom

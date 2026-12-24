@@ -13,7 +13,6 @@ triggers:
   - packaging
   - freemium
   - willingness to pay
-  - تذكرة
   - set pricing
   - charge whether
   - whether raise

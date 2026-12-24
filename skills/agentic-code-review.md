@@ -1,7 +1,7 @@
 ---
 name: agentic-code-review
 always: true
-description: Confidence-gated automated code review — severity ladder, false-positive screens, pre-report self-check, and verbatim-quote evidence requirements. Adopted from affaan-m/ECC's code-reviewer agent methodology. Do not use for PR-workflow review rules — use `code-reviewer` instead. Do not use for review orchestration across lords — use `ai-code-review-lord` instead.
+description: Confidence-gated automated code review — severity ladder, false-positive screens, pre-report self-check, and verbatim-quote evidence requirements. Adopted from affaan-m/ECC's code-reviewer agent methodology. Do not use for PR-workflow review rules — use `code-reviewer` instead. Do not use for review orchestration across lords — use `ai-code-review-lord` instead. Do not use for multi-reviewer parallel review — use `bmad-code-review` instead.
 triggers:
   - agentic code review
   - confidence review

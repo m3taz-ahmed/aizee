@@ -1,6 +1,6 @@
 ---
 name: client-retention
-description: Client retention strategist — upsell, cross-sell, recurring check-ins, and referral programs. Grow lifetime value. Do not use for growth loops tasks — use `growth-loops` instead.
+description: Client retention strategist — upsell, cross-sell, recurring check-ins, and referral programs. Grow lifetime value. Do not use for growth loops tasks — use `growth-loops` instead. Do not use for in-offer upsell design — use `offers` instead.
 personas:
   - FREELANCE
   - SALES

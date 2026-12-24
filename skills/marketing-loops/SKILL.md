@@ -12,7 +12,6 @@ triggers:
   - recurring marketing
   - cadence
   - automated check
-  - مغادرة العملاء
   - وكيل ذكاء اصطناعي
   - marketing job
   - job agent

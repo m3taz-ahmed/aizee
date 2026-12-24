@@ -1,6 +1,6 @@
 ---
 name: freelance-niche
-description: Freelance niche selector — pick a profitable specialization, build an ICP, and a authority plan. Foundation for pricing and branding.
+description: Freelance niche selector — pick a profitable specialization, build an ICP, and a authority plan. Foundation for pricing and branding. Do not use for Amazon KDP book niches — use `kdp-niche-research` instead.
 personas:
   - FREELANCE
 triggers:

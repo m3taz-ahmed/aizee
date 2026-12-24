@@ -11,7 +11,6 @@ triggers:
   - affiliate program
   - word of mouth
   - refer-a-friend
-  - تسويق المؤثرين
   - affiliate programs
   - programs word
   - word mouth

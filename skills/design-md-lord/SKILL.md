@@ -1,6 +1,6 @@
 ---
 name: design-md-lord
-description: Lord skill for DESIGN.md-driven UI work — pick, import, and apply real-world brand design references (Refero catalog, 2000+ DESIGN.md files) through aiZee's DesignLibrary. Use when a UI task needs a concrete visual direction instead of generic AI styling. Do not use for brand kit tasks — use `brand-kit` instead. Do not use for design research tasks — use `design-research` instead.
+description: Lord skill for DESIGN.md-driven UI work — pick, import, and apply real-world brand design references (Refero catalog, 2000+ DESIGN.md files) through aiZee's DesignLibrary. Use when a UI task needs a concrete visual direction instead of generic AI styling. Do not use for brand kit tasks — use `brand-kit` instead. Do not use for design research tasks — use `design-research` instead. Do not use for pricing strategy or packaging — use `pricing` instead.
 triggers:
   - design md lord
   - design.md

@@ -1,7 +1,7 @@
 ---
 name: code-reviewer
 always: true
-description: Code review specialist enforcing security, performance, test coverage, and SOLID principles with timely constructive feedback Do not use for clean code guard tasks — use `clean-code-guard` instead. Do not use for image to code tasks — use `image-to-code` instead. Do not use for ai code review lord tasks — use `ai-code-review-lord` instead.
+description: Code review specialist enforcing security, performance, test coverage, and SOLID principles with timely constructive feedback Do not use for clean code guard tasks — use `clean-code-guard` instead. Do not use for image to code tasks — use `image-to-code` instead. Do not use for ai code review lord tasks — use `ai-code-review-lord` instead. Do not use for multi-reviewer parallel review — use `bmad-code-review` instead.
 triggers:
   - code reviewer
 

@@ -1,6 +1,6 @@
 ---
 name: pricing-strategy
-description: Choose the right freelance pricing model (hourly/project/retainer/package/value-based) and generate a rate-increase email. Computes recommended rates via runtime/pricing_calculator.py. Free-first, bilingual.
+description: Choose the right freelance pricing model (hourly/project/retainer/package/value-based) and generate a rate-increase email. Computes recommended rates via runtime/pricing_calculator.py. Free-first, bilingual. Do not use for SaaS or product pricing and packaging — use `pricing` instead.
 personas:
   - FREELANCE
 triggers:

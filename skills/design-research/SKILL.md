@@ -1,6 +1,6 @@
 ---
 name: design-research
-description: "Evidence-based design research via Refero + Mobbin MCP — search real shipped-product styles, screens, flows, and website sections BEFORE designing. Use for any UI design, redesign, landing page, dashboard, paywall, onboarding, or UX-flow task. Research is mandatory: no design from vibe memory."
+description: "Evidence-based design research via Refero + Mobbin MCP — search real shipped-product styles, screens, flows, and website sections BEFORE designing. Use for any UI design, redesign, landing page, dashboard, paywall, onboarding, or UX-flow task. Research is mandatory: no design from vibe memory. Do not use for customer, niche, or academic research — use `customer-research`, `kdp-niche-research`, `research-paper-writing`, or `research-writing` instead."
 personas:
   - UX
   - UI

@@ -1,6 +1,6 @@
 ---
 name: bmad-build-auto
-description: 'Implements one story, feature, or bug fix end to end without human interaction: plan, code, review, verify, report status. Use when invoked by name, usually by an orchestrator'
+description: 'Implements one story, feature, or bug fix end to end without human interaction: plan, code, review, verify, report status. Use when invoked by name, usually by an orchestrator Do not use for interactive builds — use `bmad-build` instead.'
 personas:
   - DEV
 triggers:

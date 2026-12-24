@@ -1,6 +1,6 @@
 ---
 name: social-media-marketing
-description: Multi-channel social media manager — X/Twitter, Instagram, YouTube, TikTok, Facebook, LinkedIn. Draft→review→schedule→publish→measure with free-first tools and Arabic/RTL support.
+description: Multi-channel social media manager — X/Twitter, Instagram, YouTube, TikTok, Facebook, LinkedIn. Draft→review→schedule→publish→measure with free-first tools and Arabic/RTL support. Do not use for organic post craft — use `social` instead.
 personas:
   - SOCIAL
   - MARKETING

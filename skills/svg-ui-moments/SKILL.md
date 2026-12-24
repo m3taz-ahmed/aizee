@@ -8,7 +8,8 @@ description: >
   and day and night paper. Use for adding a new micro-interaction tile, tuning spring feel or nonlinear
   curves, fixing gooey SVG cohesion, waterline ink inversion, squash-and-stretch volume conservation,
   pointer interruption, procedural Web Audio feedback, light/dark contrast, or stage idle-sleep and frame
-  pacing, even if the user never says "skill".
+  pacing, even if the user never says "skill". Do not use for general web UI/UX design — use
+  `ui-design-lord` instead.
 triggers:
   - svg-ui-moments
   - svg

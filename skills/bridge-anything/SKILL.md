@@ -1,6 +1,6 @@
 ---
 name: bridge-anything
-description: Connect an app or agent to software that has no usable API by building a bridge (REST, MCP, CLI) next to it, using REA (Reverse Engineer Anything) to find where the data lives and how the software reads and writes it. Use when an app, automation or agent needs data from an on-premise or legacy system (practice management, dealer, tax, ERP or other desktop software), or someone wants an MCP server for such a system.
+description: Connect an app or agent to software that has no usable API by building a bridge (REST, MCP, CLI) next to it, using REA (Reverse Engineer Anything) to find where the data lives and how the software reads and writes it. Use when an app, automation or agent needs data from an on-premise or legacy system (practice management, dealer, tax, ERP or other desktop software), or someone wants an MCP server for such a system. Do not use for general reverse engineering analysis — use `reverse-engineer-anything` or `reverse-engineering-lord` instead.
 metadata:
   version: "1"
   upstream: duozokker/bridge-anything (MIT, see LICENSE.upstream)

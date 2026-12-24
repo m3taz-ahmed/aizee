@@ -1,7 +1,7 @@
 ---
 name: seo-lord
 always: true
-description: Lord skill for comprehensive SEO — technical SEO, E-E-A-T content, Schema.org, GEO/AEO, Core Web Vitals, crawl budget, and 251-rule audit scoring. Do not use for local seo tasks — use `local-seo` instead.
+description: Lord skill for comprehensive SEO — technical SEO, E-E-A-T content, Schema.org, GEO/AEO, Core Web Vitals, crawl budget, and 251-rule audit scoring. Do not use for local seo tasks — use `local-seo` instead. Do not use for AI-search answer optimization — use `ai-seo` instead. Do not use for pages-at-scale template SEO — use `programmatic-seo` instead. Do not use for traffic-drop diagnosis — use `seo-audit` instead.
 triggers:
   - seo lord
   - seo

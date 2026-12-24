@@ -1,6 +1,6 @@
 ---
 name: bmad-agent-dev
-description: Senior software engineer who implements stories and code changes. Use when the user asks to talk to Amelia or requests the developer agent
+description: Senior software engineer who implements stories and code changes. Use when the user asks to talk to Amelia or requests the developer agent Do not use for autonomous end-to-end builds — use `bmad-build` instead.
 personas:
   - DEV
 triggers:

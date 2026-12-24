@@ -1,6 +1,6 @@
 ---
 name: kdp-launch-marketing
-description: Plan and execute Amazon KDP book launches and post-launch marketing — phased 30-day launch sequencing, review collection ethics, promo sites, the Sponsored-Products advertising system with ACOS discipline, and the organic-ranking flywheel. Use when the user is ready to launch a book, revive a stalled title, or set up Amazon ads.
+description: Plan and execute Amazon KDP book launches and post-launch marketing — phased 30-day launch sequencing, review collection ethics, promo sites, the Sponsored-Products advertising system with ACOS discipline, and the organic-ranking flywheel. Use when the user is ready to launch a book, revive a stalled title, or set up Amazon ads. Do not use for software product launches — use `launch` instead.
 triggers:
   - kdp launch
   - book launch

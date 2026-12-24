@@ -3,7 +3,7 @@ vendored_from: https://github.com/conorbronsdon/avoid-ai-writing
 name: rewrite-preservation-verifier
 version: 3.39.1
 license: MIT
-description: Use when the user provides an original and rewritten version, asks whether a rewrite preserved protected content, or wants a deterministic check for code, frontmatter, quotes, tables, links, paths, numbers, headings, and residual AI-pattern regressions.
+description: Use when the user provides an original and rewritten version, asks whether a rewrite preserved protected content, or wants a deterministic check for code, frontmatter, quotes, tables, links, paths, numbers, headings, and residual AI-pattern regressions. Do not use — use `preservation-verifier` instead; this entry is a legacy alias retained for backward compatibility.
 triggers:
   - rewrite-preservation-verifier
   - rewrite

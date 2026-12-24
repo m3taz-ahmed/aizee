@@ -1,7 +1,7 @@
 ---
 name: motion-design
 always: true
-description: Motion Design Auditor — animation quality from 3 designer perspectives with severity-ranked findings.
+description: Motion Design Auditor — animation quality from 3 designer perspectives with severity-ranked findings. Do not use for building GSAP animations — use `gsap-animated-frontend` instead. Do not use for building scroll-driven sites — use `scrolltide-ai-studio` instead.
 triggers:
   - motion design
   - motion

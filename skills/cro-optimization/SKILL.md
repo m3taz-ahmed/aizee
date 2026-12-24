@@ -1,6 +1,6 @@
 ---
 name: cro-optimization
-description: Conversion Rate Optimization lead — funnel audit, session replay, hypothesis, A/B and multivariate experimentation, statistical significance. Free-first tooling (PostHog, GrowthBook, Formbricks).
+description: Conversion Rate Optimization lead — funnel audit, session replay, hypothesis, A/B and multivariate experimentation, statistical significance. Free-first tooling (PostHog, GrowthBook, Formbricks). Do not use for A/B test analysis — use `ab-testing` instead. Do not use for page-level conversion feedback — use `cro` instead.
 personas:
   - CRO
   - MARKETING

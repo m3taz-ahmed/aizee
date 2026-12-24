@@ -255,10 +255,11 @@ def detect_collisions(metas: list[SkillMeta]) -> list[dict[str, str]]:
     A collision = shared explicit trigger, or name-token overlap >= 0.6.
     Skills already carrying a negative trigger naming the rival are exempt.
     """
+    namespaces = _namespace_prefixes(metas)
     collisions: list[dict[str, str]] = []
     for i, a in enumerate(metas):
         for b in metas[i + 1 :]:
-            reason = _collision_reason(a, b)
+            reason = _collision_reason(a, b, namespaces)
             if reason:
                 collisions.append(
                     {"a": a.name, "b": b.name, "reason": reason}
@@ -266,7 +267,27 @@ def detect_collisions(metas: list[SkillMeta]) -> list[dict[str, str]]:
     return collisions
 
 
-def _collision_reason(a: SkillMeta, b: SkillMeta) -> str:
+_NAMESPACE_MIN_MEMBERS = 4
+
+
+def _namespace_prefixes(metas: list[SkillMeta]) -> set[str]:
+    """Leading name tokens serving as ecosystem namespaces (bmad-*, oneirloom-*).
+
+    A leading token shared by enough skills is an organizational prefix, not a
+    functional descriptor: routing inside the family is disambiguated by the
+    remaining tokens, so overlap on the prefix alone is not a collision.
+    """
+    counts: dict[str, int] = {}
+    for meta in metas:
+        if "-" in meta.name:
+            first = meta.name.split("-", 1)[0]
+            counts[first] = counts.get(first, 0) + 1
+    return {t for t, n in counts.items() if n >= _NAMESPACE_MIN_MEMBERS}
+
+
+def _collision_reason(
+    a: SkillMeta, b: SkillMeta, namespaces: set[str] | None = None
+) -> str:
     if _has_negative_trigger(a, b.name) or _has_negative_trigger(b, a.name):
         return ""
     name_tokens = _tokens(a.name) | _tokens(b.name)
@@ -279,6 +300,11 @@ def _collision_reason(a: SkillMeta, b: SkillMeta) -> str:
         return f"shared trigger: {sorted(shared)[0]}"
     ta = _tokens(a.name) - _FAMILY_TOKENS
     tb = _tokens(b.name) - _FAMILY_TOKENS
+    a_first = a.name.split("-", 1)[0]
+    b_first = b.name.split("-", 1)[0]
+    if namespaces and a_first == b_first and a_first in namespaces:
+        ta = ta - {a_first}
+        tb = tb - {b_first}
     if ta and tb and len(ta & tb) / min(len(ta), len(tb)) >= _COLLISION_TOKEN_OVERLAP:
         return "name token overlap"
     return ""
