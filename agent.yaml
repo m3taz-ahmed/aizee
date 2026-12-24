@@ -1,6 +1,6 @@
 spec_version: 0.1.0
 name: aizee
-version: 6.22.1
+version: 6.23.0
 description: Sovereign AI engineering control plane — governed CLI + MCP tools that enforce policy, budget,
   guardrails, and audit on agent actions.
 license: MIT
@@ -107,6 +107,7 @@ skills:
 - competitor-profiling
 - competitors
 - compliance-lord
+- compose-expert
 - content-marketing
 - content-quality-lord
 - content-strategy
@@ -191,6 +192,7 @@ skills:
 - kdp-operations
 - kindle-book-formatter
 - kindlepub
+- kmp-mobile-expert
 - language-lord
 - laravel-ai-lord
 - laravel-filament-lord
@@ -223,7 +225,10 @@ skills:
 - migration-specialist
 - ml-engineer
 - mobile-architect
+- mobile-data-offline
+- mobile-design-systems
 - mobile-game-producer
+- mobile-release-security
 - motion-design
 - network-diagnostics
 - novelist-longform
@@ -292,6 +297,7 @@ skills:
 - qa-automation
 - qa-debugger
 - rails-patterns
+- react-native-expo-expert
 - referrals
 - research-paper-writing
 - research-writing
@@ -358,6 +364,7 @@ skills:
 - svg-optical-mesh
 - svg-sdf-glass
 - svg-ui-moments
+- swiftui-expert
 - taste-skill
 - technical-writer
 - test-driven-development

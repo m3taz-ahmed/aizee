@@ -6,14 +6,14 @@
 
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="CI status"></a>
-    <img src="https://img.shields.io/badge/Version-6.22.1-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.22.1">
+    <img src="https://img.shields.io/badge/Version-6.23.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.23.0">
     <img src="https://img.shields.io/badge/Tests-9119%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 9119 passed">
     <img src="https://img.shields.io/badge/Coverage-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="Coverage 100%">
     <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="License: MIT">
   </p>
   <p>
     <img src="https://img.shields.io/badge/Personas-29-EC4899?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="29 Personas">
-    <img src="https://img.shields.io/badge/Skills-374-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="374 Skills">
+    <img src="https://img.shields.io/badge/Skills-381-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="381 Skills">
     <img src="https://img.shields.io/badge/Workflows-75-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="75 Workflows">
     <img src="https://img.shields.io/badge/Tech--Stack-291-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="291 Tech-Stack refs">
   </p>
@@ -66,6 +66,15 @@ A **zero-compromise, version-controlled operating system** that sits between you
 | Guardrails that exist but aren't on the path | **v6: enforcement wired into `Kernel.act()` + every MCP call** |
 
 ---
+
+## What's New in v6.23.0 — Mobile Engineering Skill-System Expansion
+
+A deep study of the canonical mobile corpus (Apple/SwiftUI samples, Android nowinandroid/Compose, Flutter, Expo/React Native, Kotlin Multiplatform production samples, offline-first data layers, design systems, store release/security) converted into permanent governed capabilities instead of transient notes:
+
+- **Seven new specialist skills** — `swiftui-expert`, `compose-expert`, `react-native-expo-expert`, `kmp-mobile-expert`, `mobile-design-systems`, `mobile-data-offline`, and `mobile-release-security` — covering native state/architecture, design tokens/anti-slop/motion/accessibility, offline-first sync/migrations/secure storage, KMP share-logic boundaries and Swift interop, and EAS/store/OTA/signing/OWASP release control.
+- **`mobile-architect` as cross-platform router** — rewritten to route to the right specialist (native vs cross-platform vs KMP share-logic-not-UI) and made the MOBILE persona's primary skill; `mobile-game-producer` narrowed back to games-only with negative-trigger routing so non-game mobile work never lands there.
+- **Persona routing upgrade** — MOBILE renamed to Principal Mobile Architect & Cross-Platform Innovator with expanded keyword coverage (SwiftUI, Liquid Glass, KMP, Compose Multiplatform, SQLDelight, WatermelonDB, MASVS, EAS/OTA) and lord-keyword registration for all nine mobile specialists; the UX persona gains mobile-design coverage.
+- **Collision-free discovery** — zero trigger collisions across the mobile skill set; `aizee find` routes KMP, SwiftUI-design, and mobile-architecture queries to the correct specialist.
 
 ## What's New in v6.22.0 — Governed Document Ingestion & Local Hardening
 

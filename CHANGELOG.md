@@ -1,5 +1,11 @@
 # Changelog
 
+## [6.23.0] - 2026-12-24 (mobile engineering skill-system expansion)
+
+- **Mobile engineering skill-system expansion** — deep-read of the canonical mobile corpus (Apple/SwiftUI samples, Android nowinandroid/Compose, Flutter templates, Expo/React Native, Kotlin Multiplatform production samples, offline-first data layers, design systems, store release/security tooling) converted into permanent governed capabilities: seven new specialist skills `swiftui-expert`, `compose-expert`, `react-native-expo-expert`, `kmp-mobile-expert`, `mobile-design-systems`, `mobile-data-offline`, and `mobile-release-security` covering native state/architecture, design tokens/anti-slop/motion/accessibility, offline-first sync/migrations/secure storage, KMP share-logic boundaries and Swift interop, and EAS/store/OTA/signing/OWASP release control.
+- **`mobile-architect` router + persona rewiring** — `mobile-architect` rewritten as the cross-platform routing primary (native vs cross-platform vs KMP share-logic-not-UI) and made the MOBILE persona's primary skill; MOBILE renamed to Principal Mobile Architect & Cross-Platform Innovator with expanded keywords (SwiftUI, Liquid Glass, KMP, Compose Multiplatform, SQLDelight, WatermelonDB, MASVS, EAS/OTA) and lord-keyword registration for all nine mobile specialists; UX persona gains mobile-design coverage; `mobile-game-producer` narrowed back to games-only with negative-trigger routing — zero trigger collisions across the mobile skill set.
+- **README-AR ordering/mislabel fix** — Arabic What's-New sections reordered newest-first and the mislabeled v6.22.1 heading (content was the v6.13.0 machine-adaptive drivers wave) corrected to v6.13.0.
+
 ## [6.22.1] - 2026-12-23 (cross-version CI test fix)
 
 - **Cross-version document-ingestion test fix** — the stat-failure probe now pins Path.is_file so the explicit-stat error path is exercised identically on Python 3.10–3.14; pre-3.14 is_file() routes through Path.stat and swallowed the injected OSError into ile_not_found, failing ubuntu CI runners.
