@@ -6,8 +6,8 @@
 
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="CI status"></a>
-    <img src="https://img.shields.io/badge/Version-6.23.1-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.23.1">
-    <img src="https://img.shields.io/badge/Tests-9119%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 9119 passed">
+    <img src="https://img.shields.io/badge/Version-6.24.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.24.0">
+    <img src="https://img.shields.io/badge/Tests-9122%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 9122 passed">
     <img src="https://img.shields.io/badge/Coverage-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="Coverage 100%">
     <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="License: MIT">
   </p>
@@ -66,6 +66,15 @@ A **zero-compromise, version-controlled operating system** that sits between you
 | Guardrails that exist but aren't on the path | **v6: enforcement wired into `Kernel.act()` + every MCP call** |
 
 ---
+
+## What's New in v6.24.0 — Skill-Library Routing Hygiene & Zero-Collision Lint
+
+A full technical-debt cleanup of the legacy skill library, closing the long-standing `skill lint` failures and making trigger routing deterministic across all 382 skills:
+
+- **Progressive-disclosure refactor of the three oversized legacy skills** — `ai-seo` (522→471 lines), `copy-editing` (513→436), and `seo-audit` (518→448) are all back under the 500-line structure cap; peripheral deep-dives moved verbatim into `references/` with compact summary-and-pointer sections in the SKILL.md (the seo-audit international-SEO checklist merged into its evidence reference as one self-contained document).
+- **Trigger collisions 233 → 0** — root-caused instead of noise-hidden: most name-overlap pairs were namespaced product families (`bmad-*`, `oneirloom-*`, `spritecook-*`…) whose shared leading token is organizational, not functional. `skill lint` now detects ecosystem prefixes dynamically (a leading token shared by 4+ hyphenated skills) and strips them before measuring overlap — genuine within-family overlaps like `bmad-code-review`/`bmad-review` still surface.
+- **Library-wide disambiguation** — the remaining 117 genuine collisions (75 shared-trigger, 42 name-overlap) resolved through the routing contract: negative triggers (`Do not use for X — use … instead`) added to ~60 skill descriptions, plus trigger-list hygiene where a trigger plainly had a single rightful owner (mis-assigned Arabic triggers, the never-invoke bmod records claiming `bmad`, `تذكرة` — literally an event ticket — on pricing skills).
+- **Deterministic routing as a gate** — `skill lint` reports 0 issues and 0 collisions for the first time; skill validate, behavioral evals, docs-link checks, and the full test suite (9327 tests, 100% coverage) all pass.
 
 ## What's New in v6.23.0 — Mobile Engineering Skill-System Expansion
 

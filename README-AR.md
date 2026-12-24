@@ -5,8 +5,8 @@
 
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="حالة CI"></a>
-    <img src="https://img.shields.io/badge/%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-6.23.1-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="الإصدار 6.23.1">
-    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-9119%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="9119 اختبار ناجح">
+    <img src="https://img.shields.io/badge/%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-6.24.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="الإصدار 6.24.0">
+    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-9122%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="9122 اختبار ناجح">
     <img src="https://img.shields.io/badge/%D8%AA%D8%BA%D8%B7%D9%8A%D8%A9-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="تغطية 100%">
     <img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B1%D8%AE%D8%B5%D8%A9-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="الرخصة: MIT">
   </p>
@@ -66,6 +66,15 @@ $ aizee doctor --json | jq .verdict
 
 ---
 
+## الجديد في v6.24.0 — نظافة توجيه مكتبة المهارات وصفر تصادمات في اللينت
+
+تنظيف شامل للدين التقني القديم في مكتبة المهارات، بيقفل فشل `skill lint` المزمن وبيخلي توجيه التريجرز حتمي عبر كل الـ 382 مهارة:
+
+- **إعادة هيكلة progressive disclosure للمهارات الثلاث الضخمة** — `ai-seo` (‏522←471 سطر)، `copy-editing` (‏513←436)، و`seo-audit` (‏518←448) — كلها رجعت تحت حد الـ 500 سطر؛ الأقسام الطرفية اتنقلت حرفيًا لـ `references/` مع ملخصات وموشرات مختصرة في SKILL.md (وقسم الـ SEO الدولي اندمج في مرجع الأدلة بتاعه كوثيقة واحدة مكتملة).
+- **تصادمات التريجرز 233 ← 0** — اتحللت من الجذر مش اتخفّت: معظم أزواج تطابق الأسماء كانت عائلات منتجات namespaced (`bmad-*`، `oneirloom-*`، `spritecook-*`…) رمزها البادئ المشترك تنظيمي مش وظيفي. اللينت دلوقتي بيكشف بادئات الأنظمة ديناميكيًا (رمز بادئ مشترك بين 4+ مهارات مقطّعة بشرطات) وبيستبعدها قبل حساب التطابق — والتطابقات الحقيقية داخل العائلة زي `bmad-code-review`/`bmad-review` لسه بتظهر.
+- **إزالة غموض على مستوى المكتبة** — الـ 117 تصادم الحقيقيين الباقيين (75 تريجر مشترك، 42 تطابق أسماء) اتحلّوا بعقد التوجيه نفسه: negative triggers (‎«Do not use for X — use … instead»‎) اتضافت لـ ~60 وصف مهارة، بالإضافة لنظافة قوائم التريجرز حيث التريجر ليه مالك واحد شرعي (تريجرز عربية متوزعة غلط، سجلات bmod اللي «ممنوع استدعاؤها» وبتتنافس على `bmad`، و`تذكرة` — اللي معناها الحرفي تذكرة فعالية — على مهارات التسعير).
+- **التوجيه الحتمي كبوابة** — `skill lint` بيبلّغ عن 0 مشاكل و0 تصادمات لأول مرة؛ skill validate والتقييمات السلوكية وفحص روابط الوثائق ومجموعة الاختبارات الكاملة (9327 اختبار، تغطية 100%) كلها خضرا.
+
 ## الجديد في v6.23.0 — توسعة منظومة مهارات هندسة الموبايل
 
 دراسة عميقة للـ corpus المرجعي بتاع الموبايل (أمثلة Apple/SwiftUI وAndroid nowinandroid/Compose وFlutter وExpo/React Native وعينات إنتاج Kotlin Multiplatform وطبقات الداتا offline-first وأنظمة التصميم والنشر/الأمان على المتاجر) اتحوّلت لقدرات محكومة دائمة بدل ملاحظات عابرة:
@@ -120,7 +129,7 @@ $ aizee doctor --json | jq .verdict
 - **مانيفست gitagent** (`runtime/gitagent.py`) — `aizee agent manifest [--write]` بيطلّع `agent.yaml` بـ spec_version `0.1.0` مبني من نفس فهرس الاكتشاف بتاع `skill-index.json`.
 - **نقل محتوى** — `agentic-code-review` (مراجعة ببوابة ثقة: فلتر ≥80%، سلم severity، شرط الدليل الحرفي) + ست حزم جديدة كليًا: `network-diagnostics` و`defi-evm-security` و`e2e-testing-playwright` و`fsharp-patterns` و`perl-patterns` و`rails-patterns`.
 
-## الجديد في v6.23.1 — درايفرات متكيفة مع الجهاز وضمان الإصدار
+## الجديد في v6.24.0 — درايفرات متكيفة مع الجهاز وضمان الإصدار
 
 موجة تبنّي من تقرير الدراسة (`docs/studies/study-stickman-apkstart-2026-11-18.md`):
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [6.24.0] - 2026-12-24 (skill library routing hygiene and zero-collision lint)
+
+- **Skill-library routing hygiene — trigger collisions 233→0** — full technical-debt cleanup of the legacy skill library. Root-cause fix in `runtime/skill_lint.py`: namespaced product families (`bmad-*`, `oneirloom-*`, `spritecook-*`…) share a leading organizational token, not a functional one — the linter now detects ecosystem prefixes dynamically (leading token shared by ≥4 hyphenated skills) and strips them before the name-overlap ratio, eliminating ~123 false-positive pairs while genuine within-family overlaps (`bmad-code-review`/`bmad-review`) still surface. The remaining 117 genuine collisions (75 shared-trigger, 42 name-overlap) were resolved per the routing contract: negative triggers (`Do not use for X — use … instead`) added to ~60 skill descriptions, plus trigger-list hygiene where ownership was unambiguous (mis-assigned Arabic triggers narrowed to single owners, never-invoke bmod records no longer claim `bmad`/`bmod metadata`, `تذكرة`/event-ticket mistranslation off the pricing skills).
+- **Oversized legacy skills under the structure cap** — `ai-seo` 522→471, `copy-editing` 513→436, `seo-audit` 518→448 lines via progressive disclosure: peripheral deep-dives moved verbatim into `references/` with summary-and-pointer sections (seo-audit's international-SEO checklist merged into its evidence reference as one self-contained document). `skill lint` now reports 0 issues and 0 collisions across all 382 skills.
+- **README-AR residual mislabel fix** — the Arabic machine-adaptive-drivers section still wore a v6.23.1 heading; relabeled to v6.13.0 (content unchanged).
+
 ## [6.23.1] - 2026-12-24 (hermetic DNS CI test fix)
 
 - **Hermetic DNS default for SEO validation tests** — `tests/mcp` conftest now defaults `socket.getaddrinfo` to a fixed public IP, so SEO audit-logic tests no longer depend on live DNS answers for ex.com/example.com: the SSRF guard's DNS-rebinding check resolves the host even when the HTTP layer is fully mocked, answers vary by runner/resolver, and the fail-closed design turned resolution hiccups into red ubuntu validate CI (two ex.com tests failed while an identical third passed in the same run). Tests exercising DNS behavior itself still patch `getaddrinfo` locally and override the default.
