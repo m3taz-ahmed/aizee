@@ -1,5 +1,9 @@
 # Changelog
 
+## [6.23.1] - 2026-12-24 (hermetic DNS CI test fix)
+
+- **Hermetic DNS default for SEO validation tests** — `tests/mcp` conftest now defaults `socket.getaddrinfo` to a fixed public IP, so SEO audit-logic tests no longer depend on live DNS answers for ex.com/example.com: the SSRF guard's DNS-rebinding check resolves the host even when the HTTP layer is fully mocked, answers vary by runner/resolver, and the fail-closed design turned resolution hiccups into red ubuntu validate CI (two ex.com tests failed while an identical third passed in the same run). Tests exercising DNS behavior itself still patch `getaddrinfo` locally and override the default.
+
 ## [6.23.0] - 2026-12-24 (mobile engineering skill-system expansion)
 
 - **Mobile engineering skill-system expansion** — deep-read of the canonical mobile corpus (Apple/SwiftUI samples, Android nowinandroid/Compose, Flutter templates, Expo/React Native, Kotlin Multiplatform production samples, offline-first data layers, design systems, store release/security tooling) converted into permanent governed capabilities: seven new specialist skills `swiftui-expert`, `compose-expert`, `react-native-expo-expert`, `kmp-mobile-expert`, `mobile-design-systems`, `mobile-data-offline`, and `mobile-release-security` covering native state/architecture, design tokens/anti-slop/motion/accessibility, offline-first sync/migrations/secure storage, KMP share-logic boundaries and Swift interop, and EAS/store/OTA/signing/OWASP release control.
