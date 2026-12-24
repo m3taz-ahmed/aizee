@@ -1,6 +1,6 @@
 {
   "kind": "skill",
-  "count": 374,
+  "count": 381,
   "skills": {
     "ab-testing": {
       "file": "ab-testing/SKILL.md",
@@ -1698,6 +1698,26 @@
       ],
       "sha256": "3e43258a07c2d6313406e5a7e29132891bf7cd2fd60c3b2ee083f3d1ad481c83"
     },
+    "compose-expert": {
+      "file": "compose-expert/SKILL.md",
+      "description": "Use when writing, reviewing, debugging, or refactoring Android Kotlin/Jetpack Compose apps — state, recomposition, performance, Lazy lists, Material 3, Navigation 2/3, architecture, Room/DataStore/Wor",
+      "invoke": "auto",
+      "triggers": [
+        "android",
+        "android security",
+        "compose",
+        "compose expert",
+        "datastore",
+        "hilt",
+        "jetpack compose",
+        "kotlin",
+        "material 3",
+        "navigation3",
+        "room",
+        "workmanager"
+      ],
+      "sha256": "9886fc65d1b5c056cb6a44737ac3c9366110fa8d8ea53a342c3d6ecce7758ede"
+    },
     "content-marketing": {
       "file": "content-marketing/SKILL.md",
       "description": "Content marketing strategist — pillar content, editorial calendar, repurposing, distribution. Feeds social, SEO, and email engines. Do not use for social media marketing tasks — use `social-media-mark",
@@ -3107,6 +3127,25 @@
       ],
       "sha256": "c135873b64b87b1986eeba5d45fed8d91932f67e578f8074dbb361758bf3a34f"
     },
+    "kmp-mobile-expert": {
+      "file": "kmp-mobile-expert/SKILL.md",
+      "description": "Use when designing, building, reviewing, or migrating Kotlin Multiplatform mobile apps that share code between Android and iOS — KMP source sets, expect/actual, shared data/domain/state, Ktor, Room KM",
+      "invoke": "auto",
+      "triggers": [
+        "compose multiplatform",
+        "expect actual",
+        "kmm",
+        "kmp",
+        "kmp android",
+        "kmp ios",
+        "kmp mobile expert",
+        "kotlin multiplatform",
+        "room kmp",
+        "shared kotlin",
+        "skie"
+      ],
+      "sha256": "afa23d4700313f12c88dde49808ad8fde203765ce31794f746aed056b10d69be"
+    },
     "language-lord": {
       "file": "language-lord/SKILL.md",
       "description": "Language-designer-level authority for Python, JavaScript, TypeScript, Java, C#, C++, Go, Rust, PHP, Ruby.",
@@ -3627,24 +3666,99 @@
     },
     "mobile-architect": {
       "file": "mobile-architect/SKILL.md",
-      "description": "Principal Mobile Architect — cross-platform mobile app architecture, Flutter + React Native/Expo, state management, offline-first, CI/CD, testing, security, observability. Synthesizes patterns from 8 ",
+      "description": "Principal Mobile Architect — native and cross-platform mobile architecture across iOS/SwiftUI, Android/Compose, Flutter, React Native/Expo, and KMP; state, offline-first, design systems, CI/CD, testin",
       "invoke": "auto",
       "triggers": [
+        "cross platform mobile",
         "mobile",
-        "mobile architect"
+        "mobile app architecture",
+        "mobile architect",
+        "mobile architecture"
       ],
-      "sha256": "e9f20cc7373febb62b47824c401a757cf2ea9209167dc5a2097ee06e226e7409"
+      "sha256": "8b43444591469168ad22270fbb5f3abe1fc1d730f92ee07ac9519da7ab3eaa42"
+    },
+    "mobile-data-offline": {
+      "file": "mobile-data-offline/SKILL.md",
+      "description": "Use when designing or debugging mobile persistence, local databases, offline-first sync, caching, migrations, secure storage, or network/server-state behavior across iOS, Android, Flutter, React Nativ",
+      "invoke": "auto",
+      "triggers": [
+        "cache invalidation",
+        "conflict resolution",
+        "coredata",
+        "drift",
+        "keychain",
+        "keystore",
+        "mobile data offline",
+        "mobile database",
+        "offline first",
+        "offline sync",
+        "offline-first",
+        "room",
+        "secure storage",
+        "sqldelight",
+        "sqlite",
+        "swiftdata",
+        "tanstack query",
+        "watermelondb"
+      ],
+      "sha256": "aa47c7eb23a79d9a83a90ffc9ccfb442042088974d3e5c74eca47c24ea5546c3"
+    },
+    "mobile-design-systems": {
+      "file": "mobile-design-systems/SKILL.md",
+      "description": "Use when designing, implementing, reviewing, or auditing mobile app UI/UX for iOS, Android, Flutter, React Native/Expo, or KMP — especially native look-and-feel, design tokens, dark mode, Liquid Glass",
+      "invoke": "auto",
+      "triggers": [
+        "android design",
+        "anti slop",
+        "dark mode",
+        "ios design",
+        "liquid glass",
+        "material 3",
+        "mobile audit",
+        "mobile design",
+        "mobile design systems",
+        "mobile design tokens",
+        "mobile ui",
+        "mobile ux",
+        "native feel"
+      ],
+      "sha256": "970b6a3e8e78a5dfb5f465d6e377bed4eaf94cecb9389d57a883bb1762e14bd8"
     },
     "mobile-game-producer": {
       "file": "mobile-game-producer/SKILL.md",
-      "description": "Elite Mobile Game Producer & Full-Stack Innovator — cross-platform mobile games, retention/LTV, anti-cheat, backend, push, offline sync.",
+      "description": "Elite Mobile Game Producer & Full-Stack Innovator — cross-platform mobile games, retention/LTV, anti-cheat, backend, push, offline sync. Use only for mobile games/game production; do not use for non-g",
       "invoke": "auto",
       "triggers": [
-        "game",
-        "mobile",
+        "game producer",
+        "game production",
+        "mobile game",
         "mobile game producer"
       ],
-      "sha256": "79fa9a8928e18f9ef6ca02337bba5a45236e75df490b930c6f77f05a08596cb5"
+      "sha256": "1d6317efc5397f0103770a8a41972c54138548b0831feb8e28922d77192694ef"
+    },
+    "mobile-release-security": {
+      "file": "mobile-release-security/SKILL.md",
+      "description": "Use when preparing, reviewing, securing, testing, or shipping mobile app releases — App Store/Play Store/TestFlight/internal distribution, EAS Build/Submit/Update, fastlane, signing, secrets, OWASP MA",
+      "invoke": "auto",
+      "triggers": [
+        "app signing",
+        "app store",
+        "eas build",
+        "eas submit",
+        "eas update",
+        "fastlane",
+        "mastg",
+        "masvs",
+        "mobile release",
+        "mobile release checklist",
+        "mobile release security",
+        "mobile security",
+        "ota rollout",
+        "owasp mobile",
+        "play store",
+        "testflight"
+      ],
+      "sha256": "01b38557f336a89f955478960fd2afbc0cb18ac0e4f1e101fc34569cb8f41b59"
     },
     "motion-design": {
       "file": "motion-design.md",
@@ -4727,6 +4841,28 @@
       ],
       "sha256": "3994881a6c4fee975d6b8a02d76b10e6a312e440e79ae24a5d0f6f9221ba9ffb"
     },
+    "react-native-expo-expert": {
+      "file": "react-native-expo-expert/SKILL.md",
+      "description": "Use when building, reviewing, upgrading, debugging, or shipping React Native/Expo apps — Expo SDK upgrades, expo-router, native UI, Reanimated/gestures, data fetching, offline caching, MMKV/secure sto",
+      "invoke": "auto",
+      "triggers": [
+        "eas build",
+        "eas update",
+        "expo",
+        "expo router",
+        "expo-router",
+        "gesture handler",
+        "hermes",
+        "mmkv",
+        "nativewind",
+        "ota update",
+        "react native",
+        "react native expo expert",
+        "reanimated",
+        "unistyles"
+      ],
+      "sha256": "e93f77d27088362e7a0098ef1dda459811fe09d2bc8237a4044811d9677d3b4c"
+    },
     "referrals": {
       "file": "referrals/SKILL.md",
       "description": "When the user wants referral and affiliate programs or word of mouth, or asks what to reward, how much to pay, or which loop to start with: refer-a-friend incentives, commissions and payouts, partner ",
@@ -5734,6 +5870,27 @@
         "ui"
       ],
       "sha256": "862289c17c6ce7c03cf326327c55dee384358df3f58a4ccea55306210704b3d7"
+    },
+    "swiftui-expert": {
+      "file": "swiftui-expert/SKILL.md",
+      "description": "Use when writing, reviewing, debugging, or refactoring iOS/iPadOS/macOS SwiftUI or Swift mobile app code — state and @Observable data flow, view composition, lists, navigation, sheets, performance, an",
+      "invoke": "auto",
+      "triggers": [
+        "cloudkit",
+        "composable architecture",
+        "ios",
+        "ipad",
+        "iphone",
+        "keychain",
+        "liquid glass",
+        "swift ui",
+        "swiftdata",
+        "swiftui",
+        "swiftui expert",
+        "tca",
+        "xcode"
+      ],
+      "sha256": "c43d1fb4044727a3bf85cea39c899f642ffe9a9b95469d946f3396a5c45bcc73"
     },
     "taste-skill": {
       "file": "taste-skill/SKILL.md",

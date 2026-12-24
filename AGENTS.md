@@ -60,7 +60,7 @@ license: MIT
 | SEC | security-auditor | security, secure, vulnerability, zero trust, zerotrust | 12 |
 | GAME | game-architect | game, game loop, gameplay, render, rendering | 6 |
 | PLAY | google-play-warlord | google play, play console, play store, android publish, publish app | 0 |
-| MOBILE | mobile-game-producer | mobile game, mobile app, fastlane, anti cheat, anticheat | 4 |
+| MOBILE | mobile-architect | mobile app, ios, android, flutter, react native, kotlin multiplatform, mobile game | 12 |
 | DATA | data-engineer | data, database, sql, etl, analytics | 3 |
 | ML | ml-engineer | machine learning, ml, model, training, inference | 9 |
 | DEVOPS | devops-engineer | devops, cicd, ci/cd, pipeline, jenkins | 9 |

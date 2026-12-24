@@ -612,6 +612,12 @@
       "path": "skills/compliance-lord",
       "source": "local"
     },
+    "compose-expert": {
+      "hash": "737f9ef35bc13c8f",
+      "installed": "2026-12-24T07:08:40+00:00",
+      "path": "skills/compose-expert",
+      "source": "local"
+    },
     "content-marketing": {
       "hash": "b65648f40dcf370c",
       "installed": "2026-12-20T23:02:37+00:00",
@@ -1116,6 +1122,12 @@
       "path": "skills/kindlepub",
       "source": "local"
     },
+    "kmp-mobile-expert": {
+      "hash": "67ab0b6774ac1353",
+      "installed": "2026-12-24T07:08:40+00:00",
+      "path": "skills/kmp-mobile-expert",
+      "source": "local"
+    },
     "language-lord": {
       "hash": "28c96b45b2201de8",
       "installed": "2026-12-20T23:02:37+00:00",
@@ -1303,15 +1315,33 @@
       "source": "local"
     },
     "mobile-architect": {
-      "hash": "29a96f13c4a7109e",
-      "installed": "2026-12-20T23:02:37+00:00",
+      "hash": "b486338769aad874",
+      "installed": "2026-12-24T07:08:40+00:00",
       "path": "skills/mobile-architect",
       "source": "local"
     },
+    "mobile-data-offline": {
+      "hash": "324ceff0bb0da7e2",
+      "installed": "2026-12-24T07:08:40+00:00",
+      "path": "skills/mobile-data-offline",
+      "source": "local"
+    },
+    "mobile-design-systems": {
+      "hash": "96b8373174b0a629",
+      "installed": "2026-12-24T07:08:40+00:00",
+      "path": "skills/mobile-design-systems",
+      "source": "local"
+    },
     "mobile-game-producer": {
-      "hash": "d4aa1f0a031d6b27",
-      "installed": "2026-12-20T23:02:37+00:00",
+      "hash": "3cd4ecfbd013d5d9",
+      "installed": "2026-12-24T07:08:40+00:00",
       "path": "skills/mobile-game-producer",
+      "source": "local"
+    },
+    "mobile-release-security": {
+      "hash": "8b08af2f953c0296",
+      "installed": "2026-12-24T07:08:40+00:00",
+      "path": "skills/mobile-release-security",
       "source": "local"
     },
     "motion-design": {
@@ -1722,6 +1752,12 @@
       "path": "skills/rails-patterns.md",
       "source": "local"
     },
+    "react-native-expo-expert": {
+      "hash": "27739e2b5702c46d",
+      "installed": "2026-12-24T07:08:40+00:00",
+      "path": "skills/react-native-expo-expert",
+      "source": "local"
+    },
     "referrals": {
       "hash": "596d9362fda449fe",
       "installed": "2026-12-20T23:02:37+00:00",
@@ -2116,6 +2152,12 @@
       "hash": "6b8d4eca6dca2911",
       "installed": "2026-12-20T23:02:37+00:00",
       "path": "skills/svg-ui-moments",
+      "source": "local"
+    },
+    "swiftui-expert": {
+      "hash": "5d70d16a3646c67f",
+      "installed": "2026-12-24T07:08:40+00:00",
+      "path": "skills/swiftui-expert",
       "source": "local"
     },
     "taste-skill": {

@@ -1,11 +1,12 @@
 ---
 name: mobile-game-producer
 always: true
-description: Elite Mobile Game Producer & Full-Stack Innovator — cross-platform mobile games, retention/LTV, anti-cheat, backend, push, offline sync.
+description: Elite Mobile Game Producer & Full-Stack Innovator — cross-platform mobile games, retention/LTV, anti-cheat, backend, push, offline sync. Use only for mobile games/game production; do not use for non-game mobile architecture, data, design, release, or KMP tasks — use `mobile-architect`, `mobile-data-offline`, `mobile-design-systems`, `mobile-release-security`, or `kmp-mobile-expert` as appropriate.
 triggers:
   - mobile game producer
-  - mobile
-  - game
+  - mobile game
+  - game producer
+  - game production
 
 ---
 [SKILL] mobile-game-producer

@@ -159,6 +159,7 @@ personas:
     - gsap-animated-frontend
     - page-sections-lord
     - flutter-design
+    - mobile-design-systems
     - seo-lord
     - arabic-dialect-lord
     - mcp-architect-lord
@@ -175,6 +176,11 @@ personas:
     - ui
     - ux
     - design
+    - mobile design
+    - ios design
+    - android design
+    - liquid glass
+    - material 3 expressive
     - user journey
     - user experience
     - prototype
@@ -613,14 +619,22 @@ personas:
     - بلاي
     - نشر ابك
   MOBILE:
-    name: Elite Mobile Game Producer & Full-Stack Innovator
+    name: Principal Mobile Architect & Cross-Platform Innovator
     weight: 1.2
-    skill: mobile-game-producer
+    skill: mobile-architect
     lords:
-    - mobile-architect
+    - mobile-game-producer
     - game-architect
     - flutter-architect
+    - flutter-design
     - flutter-developer
+    - swiftui-expert
+    - compose-expert
+    - react-native-expo-expert
+    - kmp-mobile-expert
+    - mobile-design-systems
+    - mobile-data-offline
+    - mobile-release-security
     keywords:
     - mobile game
     - mobile app
@@ -632,11 +646,24 @@ personas:
     - ltv
     - lifetime value
     - ios
+    - iphone
+    - kotlin
+    - jetpack compose
+    - compose
+    - swiftui
+    - liquid glass
     - flutter
     - react native
     - expo
     - push notification
     - offline sync
+    - mobile database
+    - sqldelight
+    - watermelondb
+    - kotlin multiplatform
+    - kmp
+    - compose multiplatform
+    - masvs
     - mobile
     - dart
     - riverpod
@@ -657,6 +684,8 @@ personas:
     - posthog
     - sentry
     - eas build
+    - eas update
+    - ota update
     - codemagic
     - تطبيق موبايل
     - موبايل ابليكيشن
@@ -2691,6 +2720,104 @@ lord_skills:
   - تطوير flutter
   - ديفلوب flutter
   - برمجة flutter
+  mobile-game-producer:
+  - mobile game
+  - mobile game producer
+  - game producer
+  - anti cheat
+  - anticheat
+  - game retention
+  - ltv
+  - lifetime value
+  mobile-architect:
+  - mobile architect
+  - mobile architecture
+  - mobile app architecture
+  - cross platform mobile
+  - native mobile architecture
+  swiftui-expert:
+  - swiftui
+  - swift ui
+  - ios swiftui
+  - swiftdata
+  - tca
+  - observable object
+  - navigationstack
+  - navigationsplitview
+  compose-expert:
+  - jetpack compose
+  - android compose
+  - compose ui
+  - compose state
+  - compose performance
+  - navigation3
+  - navigation 3
+  react-native-expo-expert:
+  - react native
+  - expo
+  - expo router
+  - eas build
+  - eas submit
+  - eas update
+  - reanimated
+  - unistyles
+  - nativewind
+  kmp-mobile-expert:
+  - kotlin multiplatform
+  - kmp
+  - kmm
+  - shared kotlin
+  - compose multiplatform
+  - expect actual
+  - skie
+  - room kmp
+  mobile-design-systems:
+  - mobile design
+  - mobile ui
+  - mobile ux
+  - ios design
+  - android design
+  - liquid glass
+  - material 3
+  - mobile design tokens
+  - dark mode
+  - anti slop
+  - native feel
+  - mobile audit
+  mobile-data-offline:
+  - offline first
+  - offline-first
+  - offline sync
+  - mobile database
+  - sqlite
+  - room
+  - sqldelight
+  - watermelondb
+  - drift
+  - swiftdata
+  - coredata
+  - tanstack query
+  - secure storage
+  - keychain
+  - keystore
+  - conflict resolution
+  - cache invalidation
+  mobile-release-security:
+  - mobile release
+  - app store
+  - play store
+  - testflight
+  - fastlane
+  - eas build
+  - eas submit
+  - eas update
+  - mobile security
+  - owasp mobile
+  - masvs
+  - mastg
+  - app signing
+  - mobile release checklist
+  - ota rollout
   seo-lord:
   - seo
   - search engine optimization
