@@ -30,3 +30,22 @@ def _restore_aizee_root():
         os.environ.pop("AIZEE_ROOT", None)
     else:
         os.environ["AIZEE_ROOT"] = _ORIGINAL_AIZEE_ROOT
+
+
+@pytest.fixture(autouse=True)
+def _no_live_dns(monkeypatch):
+    """Default DNS resolution to a fixed public IP — the suite must be hermetic.
+
+    SEO URL validation (``_validate_url`` -> ``_resolves_to_private_ip``) does
+    real ``getaddrinfo`` lookups even in tests whose HTTP layer is fully mocked,
+    so audit-logic tests depend on live answers for domains like ex.com /
+    example.com. Those answers vary by runner/resolver and the guard fails
+    closed on resolution errors, which flaked ubuntu CI (two ex.com audit tests
+    red while a third identical one passed in the same run). Tests that exercise
+    DNS behaviour itself patch ``socket.getaddrinfo`` locally and their inner
+    patch overrides this default.
+    """
+    monkeypatch.setattr(
+        "socket.getaddrinfo",
+        lambda *args, **kwargs: [(0, 0, 0, "", ("8.8.8.8", 0))],
+    )
