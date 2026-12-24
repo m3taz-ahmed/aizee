@@ -528,7 +528,7 @@ if ! $SKIP_GRAPHIFY; then
         # --no-deps re-installs leave graphifyy missing on a fresh interpreter
         if ! "$PY" -c "import graphify" 2>/dev/null; then
             step "Installing graphifyy (missing on selected interpreter)"
-            "$PY" -m pip install "graphifyy>=0.8.20,<0.10.0" || warn "graphifyy install failed"
+            "$PY" -m pip install "graphifyy==0.9.108" || warn "graphifyy install failed"
         fi
         # Graph rebuild is a refresh step, not a gate: committed graphify-out stays
         # usable and `aizee graphify` can rebuild any time. Warn, don't kill.

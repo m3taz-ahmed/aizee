@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parent.parent.parent
@@ -317,3 +318,30 @@ def test_gui_installer_has_hostname_checkbox():
     assert 'IsChecked="True"' in checkbox_lines[0]
     assert "writes a managed hosts entry" in checkbox_lines[0]
     assert '"-EnableHostname"' in content
+
+
+def test_graphifyy_pin_is_exact_and_consistent():
+    """Keep the graphify MCP server version reproducible across install surfaces."""
+    pyproject = (_REPO / "pyproject.toml").read_text(encoding="utf-8")
+    match = re.search(r'"(graphifyy==[^"]+)"', pyproject)
+    assert match is not None, "pyproject must exact-pin graphifyy"
+    spec = match.group(1)
+
+    assert pyproject.count(f'"{spec}"') == 2
+    for rel in ("requirements/dev.txt", "requirements/graphify.txt"):
+        content = (_REPO / rel).read_text(encoding="utf-8")
+        assert spec in content.splitlines()
+
+    surfaces = [
+        pyproject,
+        (_REPO / "requirements/dev.txt").read_text(encoding="utf-8"),
+        (_REPO / "requirements/graphify.txt").read_text(encoding="utf-8"),
+        (_REPO / "install.ps1").read_text(encoding="utf-8"),
+        (_REPO / "install.sh").read_text(encoding="utf-8"),
+    ]
+    for content in surfaces:
+        assert "graphifyy>=" not in content
+
+    for rel in ("install.ps1", "install.sh"):
+        content = (_REPO / rel).read_text(encoding="utf-8")
+        assert f'"{spec}"' in content

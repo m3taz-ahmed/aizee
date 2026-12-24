@@ -806,7 +806,7 @@ try {
             & $PyExe @PyOpt -c "import graphify" 2>$null
             if ($LASTEXITCODE -ne 0) {
                 Write-Step "Installing graphifyy (missing on selected interpreter)"
-                & $PyExe @PyOpt -m pip install "graphifyy>=0.8.20,<0.10.0" 2>&1 | ForEach-Object { Write-Host $_ }
+                & $PyExe @PyOpt -m pip install "graphifyy==0.9.108" 2>&1 | ForEach-Object { Write-Host $_ }
             }
             $prevEAP = $ErrorActionPreference; $ErrorActionPreference = "Continue"
             & $PyExe @PyOpt -m graphify update . 2>&1 | ForEach-Object { Write-Host $_ }

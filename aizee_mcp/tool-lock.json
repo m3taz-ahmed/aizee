@@ -65,17 +65,17 @@
       }
     },
     "graphify": {
-      "frozen": "2026-12-24T10:44:28+00:00",
+      "frozen": "2026-12-24T18:10:26+00:00",
       "tools": {
         "get_community": "ebeedb20993c9cda",
-        "get_neighbors": "6b94bbd07217876e",
-        "get_node": "f4ea9adcdd0ddeb4",
+        "get_neighbors": "b4f9fe3eec1d06f7",
+        "get_node": "6267aaa9765293a9",
         "get_pr_impact": "8f696a86b497596a",
-        "god_nodes": "14c826877ce2cba9",
+        "god_nodes": "6f6d57c7911cbf1a",
         "graph_stats": "73ac515368702aee",
         "list_prs": "66f634e4417833d3",
-        "query_graph": "643a5ce5925c0ead",
-        "shortest_path": "66c7ad06ba6792ec",
+        "query_graph": "7bcc082f509deab8",
+        "shortest_path": "684e956f65a65c17",
         "triage_prs": "f93755889d13f875"
       }
     },
