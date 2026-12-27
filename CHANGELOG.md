@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [6.25.0] - 2026-12-27 (evidence-driven finish — proof receipts, verification ledger, judge rounds, visual matrix)
 
 - **Evidence-driven finish — four machines ported from the 100x-engineer-skill study (MIT, DeadInternetStudios)** — aiZee now refuses claims it cannot prove, at the task level not just the governance level:
   - **Proof receipts** (`aizee proof`, `runtime/proof/`) — a fix is proven only when the *same steps* fail on the old tree and pass on the new one (same tree means flaky, not fixed); screenshots must be real decodable non-blank images (`runtime/image_inspect.py` — pure-stdlib PNG/JPEG/WebP/GIF inspection); every state mutation is HMAC-sealed so hand-edits void the proof; `finish` refuses without before/after pairs, re-runs every command against current code (`again`), detects staleness when files moved after a try, and requires an explicit `not_checked` declaration — silence is not a declaration.
