@@ -334,6 +334,10 @@ def _install_fake_playwright(monkeypatch: pytest.MonkeyPatch, script: dict) -> N
     fake_module = types.ModuleType("playwright.sync_api")
     fake_module.sync_playwright = lambda: FakeCM()  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "playwright.sync_api", fake_module)
+    if "playwright" not in sys.modules:
+        # CI runners have no real playwright at all — the parent package must
+        # also import, or playwright_missing() short-circuits before the fake.
+        monkeypatch.setitem(sys.modules, "playwright", types.ModuleType("playwright"))
 
 
 class TestFakeDriverMatrix:

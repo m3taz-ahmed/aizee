@@ -35,7 +35,7 @@ def cmd_fail() -> str:
 
 def cmd_app() -> str:
     """Runs the repo's app.py — fails before the fix, passes after."""
-    return f'"{PY}" app.py"'
+    return f'"{PY}" app.py'
 
 
 def cmd_marker() -> str:
