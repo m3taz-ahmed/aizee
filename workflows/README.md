@@ -4,7 +4,7 @@ Each file here activates when the AI detects a specific task type. Counts and th
 
 ## Numbered Workflows (Trigger-Based)
 
-This directory contains **89** `.md` files: **75** numbered trigger-based workflows (`00`-`74`) plus standards protocols and reference files.
+This directory contains **90** `.md` files: **76** numbered trigger-based workflows (`00`-`75`) plus standards protocols and reference files.
 
 | Trigger / Task Type | Workflow File | When to Use |
 |---|---|---|
@@ -83,6 +83,7 @@ This directory contains **89** `.md` files: **75** numbered trigger-based workfl
 | shorebird | `72-flutter-shorebird-ota.md` | Governed Flutter OTA release/patch protocol using Shorebird — patchability gate, signing,... |
 | launch website marketing | `73-marketing-seo-aeo-launch-monitor.md` | Closed-loop digital marketing + SEO + AEO operating protocol for any site — launch baseli... |
 | harness improvement | `74-contrastive-harness-review.md` | Governed protocol for improving agent harnesses/skills from contrastive execution evidenc... |
+| 75-evidence-driven-finish | `75-evidence-driven-finish.md` | Four machines ported from the 100x-engineer-skill study (2026-12), one |
 
 ## Standards & Reference Files
 

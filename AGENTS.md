@@ -134,10 +134,16 @@ Every built-in capability below is installed and verified. Prefer the matching c
 | `aizee spec derive-checklist <id>` | Deriving a verification checklist from spec requirement rows |
 | `aizee find <q>` / `aizee goal <obj>` | Discovering the right skill/workflow for a task |
 | `aizee routine <list\|match\|begin\|seen\|done>` | Recurring personal routines: named dossiers + durable cross-session state (see `workflows/66-routine-runner.md`) |
+| `aizee proof <start\|try\|finish\|again\|drop\|list\|receipt>` | Proof receipts — a fix is proven only when the same steps fail on the old tree and pass on the new; `finish` refuses without evidence (see `workflows/75-evidence-driven-finish.md`) |
+| `aizee verify <add\|run\|mutate\|sync\|gaps\|gate>` | Verification ledger + AST mutation testing — a property that never failed proves nothing; `gate` blocks finishing on unproven/stale rows |
+| `aizee review <start\|triage\|status>` | Independent judge rounds with lenses (code/product/ship), severity-tagged findings, enforced triage — the builder never marks its own work |
+| `aizee handoff <request\|check\|done\|resume\|cancel>` | Context-reset handoff — gated note validation, commit-boundary proof, staleness detection, watchdog refusal |
+| `aizee visual <url> [--matrix]` | Web visual verification matrix — 15 viewports, in-page checks, one-color/invalid screenshots are not proof |
+| `aizee blindeval <init\|build\|seal\|verdict\|tally>` | Blinded A/B skill evaluation — sealed keys, arm-order flips, leak scans void tampered draws |
 
 **Event-triggered rules (fire without being asked):**
 
-- When a task's domain matches none of the loaded persona skills → run `aizee find <task description>` before implementing; 354 skills + 84 workflows are indexed (name + triggers + description) even when not persona-mapped.
+- When a task's domain matches none of the loaded persona skills → run `aizee find <task description>` before implementing; 381 skills + 89 workflows are indexed (name + triggers + description) even when not persona-mapped.
 - When the user references a standing/recurring task ("تابع X", "check X again", "follow up", a named routine) → run `aizee routine match "<message>"` before asking for context; ambiguous → present candidates, never guess.
 - After adding/installing a skill → run `aizee skill lock-update`, then `aizee skill lock-check`.
 - After changing an MCP server config → run `aizee mcp freeze <server> --check`.
@@ -233,7 +239,7 @@ aiZee follows a layered design:
 
 - **Managers** — `runtime/managers/` (PolicyManager, WorkflowManager, AgentManager, ChatManager).
 
-- **Runtime Modules** — 179 governance modules in `runtime/`.
+- **Runtime Modules** — 180 governance modules in `runtime/`.
 
 - **MCP Server** — `aizee_mcp/` exposes 59 tools via FastMCP (marketing tool modules gated via `disabledToolModules`).
 
@@ -284,17 +290,17 @@ aiZee follows a layered design:
 aizee/                         # Sovereign root (AIZEE_ROOT)
 ├── aizee_cli.py               # CLI entry point
 ├── config.py                  # Root discovery + version
-├── runtime/                   # Kernel + 179 governance modules
+├── runtime/                   # Kernel + 180 governance modules
 │   ├── kernel.py              # Facade
 │   ├── managers/              # Policy/Workflow/Agent/Chat managers
 │   ├── storage_backend.py     # StorageBackend protocol + factory
 │   ├── service_catalog.py     # ServiceDescriptor + multi-index catalog
 │   ├── schemas.py             # Pydantic + exceptions + pagination
-│   └── ...                    # 179 governance modules
+│   └── ...                    # 180 governance modules
 ├── aizee_mcp/                 # MCP server (59 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
 ├── skills/                    # 381 persona + lord skills
-├── workflows/                 # 75 trigger-based execution protocols
+├── workflows/                 # 76 trigger-based execution protocols
 ├── rules/                     # Compressed behavioral rules
 ├── tech-stack/                # 291 version-locked stack references
 │   └── spec-driven-templates/ # SDD templates (spec/plan/tasks/constitution/checklist)
