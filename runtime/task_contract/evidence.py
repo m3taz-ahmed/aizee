@@ -23,6 +23,7 @@ from runtime.task_contract.models import (
     TaskStatus,
     now_stamp,
 )
+from runtime.task_contract.scope import scope_hash
 
 _logger = logging.getLogger(__name__)
 
@@ -52,11 +53,14 @@ class EvidenceMixin:
         Evidence is required — a bare "looks good" does not verify. When the
         task declares ``verify_cmd`` and ``run_cmd`` is set, the command runs
         (shell=False, cwd=project_root, 120s timeout) and must exit 0; its
-        output merges into the evidence record.
+        output merges into the evidence record. The scope content hash is
+        captured at verify time: ``finish()`` refuses when the scope has
+        changed since, because evidence against old files is no evidence.
+        Done tasks may be re-verified — that is the remedy for staleness.
         """
         plan = self.require_plan()
         task = plan.task(task_id)
-        if task.status not in (TaskStatus.IN_PROGRESS, TaskStatus.VERIFIED):
+        if task.status not in (TaskStatus.IN_PROGRESS, TaskStatus.VERIFIED, TaskStatus.DONE):
             raise TaskContractError(
                 "TASK_NOT_IN_PROGRESS",
                 f"task '{task_id}' is {task.status.value}; start it first",
@@ -69,7 +73,9 @@ class EvidenceMixin:
                 "verification needs evidence — test output, command result, or diff summary",
             )
         task.evidence = self._merge_evidence(evidence, cmd_result)
-        task.status = TaskStatus.VERIFIED
+        task.scope_hash = scope_hash(self.project_root, task.files)
+        if task.status is not TaskStatus.DONE:
+            task.status = TaskStatus.VERIFIED
         self._write_review_artifact(plan, task)
         plan.record("task_verified", {"task": task.id, "evidence_len": len(task.evidence)})
         self._save(plan)

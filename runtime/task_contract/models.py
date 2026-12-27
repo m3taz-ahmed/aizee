@@ -103,6 +103,7 @@ class ContractTask:
     status: TaskStatus = TaskStatus.PENDING
     evidence: str = ""
     review_note: str = ""
+    scope_hash: str = ""  # content hash of declared scope at verify time
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -118,6 +119,7 @@ class ContractTask:
             "status": self.status.value,
             "evidence": self.evidence,
             "review_note": self.review_note,
+            "scope_hash": self.scope_hash,
         }
 
     @classmethod
@@ -135,6 +137,7 @@ class ContractTask:
             status=_status_of(str(data.get("status", "pending"))),
             evidence=str(data.get("evidence", "")),
             review_note=str(data.get("review_note", "")),
+            scope_hash=str(data.get("scope_hash", "")),
         )
 
 

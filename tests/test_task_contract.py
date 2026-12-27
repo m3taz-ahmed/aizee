@@ -156,7 +156,7 @@ class TestLifecycle:
         mgr.start("verify")
         mgr.verify("verify", "coverage 95%")
         mgr.complete("verify")
-        report = mgr.finish()
+        report = mgr.finish(not_checked=["nothing"])
         assert report["tasks_done"] == 2
         assert report["evidence_gaps"] == []
         plan = mgr.load()
@@ -270,7 +270,7 @@ class TestLifecycle:
         mgr.start("verify")
         mgr.verify("verify", "ok")
         mgr.complete("verify")
-        report = mgr.finish()
+        report = mgr.finish(not_checked=["nothing"])
         assert (mgr.review_dir / f"{report['plan_id']}-final.json").exists()
 
     def test_abandon(self, tmp_path: Path) -> None:
@@ -285,6 +285,81 @@ class TestLifecycle:
         with pytest.raises(TaskContractError) as exc:
             mgr.start("x")
         assert exc.value.error_code == "NO_ACTIVE_PLAN"
+
+
+class TestFinishGate:
+    """Staleness + not-checked enforcement, ported from the 100x finish doctrine."""
+
+    def _done_plan(self, mgr: TaskContractManager, tmp_path: Path) -> None:
+        _plan(mgr)
+        (tmp_path / "src").mkdir(exist_ok=True)
+        (tmp_path / "src" / "x.py").write_text("x = 1" + chr(10), encoding="utf-8")
+        mgr.start("impl")
+        mgr.verify("impl", "tests pass")
+        mgr.complete("impl")
+        mgr.start("verify")
+        mgr.verify("verify", "ok")
+        mgr.complete("verify")
+
+    def test_not_checked_required(self, tmp_path: Path) -> None:
+        mgr = _mgr(tmp_path)
+        self._done_plan(mgr, tmp_path)
+        with pytest.raises(TaskContractError) as exc:
+            mgr.finish()
+        assert exc.value.error_code == "NOT_CHECKED_REQUIRED"
+        with pytest.raises(TaskContractError) as exc:
+            mgr.finish(not_checked=["  "])
+        assert exc.value.error_code == "NOT_CHECKED_REQUIRED"
+
+    def test_real_gaps_in_report(self, tmp_path: Path) -> None:
+        mgr = _mgr(tmp_path)
+        self._done_plan(mgr, tmp_path)
+        report = mgr.finish(not_checked=["no load testing"])
+        assert report["not_checked"] == ["no load testing"]
+
+    def test_nothing_normalizes_to_empty(self, tmp_path: Path) -> None:
+        mgr = _mgr(tmp_path)
+        self._done_plan(mgr, tmp_path)
+        report = mgr.finish(not_checked=["nothing"])
+        assert report["not_checked"] == []
+
+    def test_stale_evidence_refused(self, tmp_path: Path) -> None:
+        mgr = _mgr(tmp_path)
+        self._done_plan(mgr, tmp_path)
+        (tmp_path / "src" / "x.py").write_text("x = 2" + chr(10), encoding="utf-8")
+        with pytest.raises(TaskContractError) as exc:
+            mgr.finish(not_checked=["nothing"])
+        assert exc.value.error_code == "STALE_EVIDENCE"
+        assert "impl" in exc.value.context["stale"]
+
+    def test_reverify_clears_staleness(self, tmp_path: Path) -> None:
+        mgr = _mgr(tmp_path)
+        self._done_plan(mgr, tmp_path)
+        (tmp_path / "src" / "x.py").write_text("x = 2" + chr(10), encoding="utf-8")
+        mgr.verify("impl", "re-verified after the change")
+        report = mgr.finish(not_checked=["nothing"])
+        assert report["tasks_done"] == 2
+
+    def test_deleted_scope_file_is_stale(self, tmp_path: Path) -> None:
+        mgr = _mgr(tmp_path)
+        self._done_plan(mgr, tmp_path)
+        (tmp_path / "src" / "x.py").unlink()
+        with pytest.raises(TaskContractError) as exc:
+            mgr.finish(not_checked=["nothing"])
+        assert exc.value.error_code == "STALE_EVIDENCE"
+
+    def test_missing_scope_hash_not_stale(self, tmp_path: Path) -> None:
+        """Tasks verified before scope hashing carry no hash — advisory only."""
+        mgr = _mgr(tmp_path)
+        self._done_plan(mgr, tmp_path)
+        plan = mgr.load()
+        assert plan is not None
+        for task in plan.tasks:
+            task.scope_hash = ""
+        mgr._save(plan)
+        (tmp_path / "src" / "x.py").write_text("x = 9" + chr(10), encoding="utf-8")
+        report = mgr.finish(not_checked=["nothing"])
+        assert report["tasks_done"] == 2
 
 
 class TestAmend:
@@ -540,7 +615,7 @@ class TestEvidenceEdges:
             return orig(self, *a, **k)
 
         monkeypatch.setattr(Path, "write_text", flaky)
-        report = mgr.finish()
+        report = mgr.finish(not_checked=["nothing"])
         assert report["tasks_done"] == 1
 
     def test_run_cmd_oserror_returns_127(

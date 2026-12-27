@@ -34,6 +34,7 @@ from runtime.task_contract.models import (
     TaskStatus,
     now_stamp,
 )
+from runtime.task_contract.scope import scope_hash
 from runtime.task_contract.validation import validate_tasks
 
 _logger = logging.getLogger(__name__)
@@ -254,11 +255,30 @@ class TaskContractManager(EnforceMixin, EvidenceMixin):
 
     # -- closure ---------------------------------------------------------------
 
-    def finish(self, final_note: str = "") -> dict[str, Any]:
+    def _stale_tasks(self, plan: TaskPlan) -> list[str]:
+        """Done tasks whose scope content moved after their verification."""
+        stale = []
+        for task in plan.tasks:
+            if task.status is not TaskStatus.DONE or not task.scope_hash:
+                continue
+            if scope_hash(self.project_root, task.files) != task.scope_hash:
+                stale.append(task.id)
+        return stale
+
+    def finish(self, final_note: str = "", not_checked: list[str] | None = None) -> dict[str, Any]:
         """Close the plan and emit the final-review report.
 
         Plan closing is *not* the work being done — the report carries the
         mandatory FULL-tier checklist plus declared-scope and evidence gaps.
+
+        Two refusals, ported from the 100x finish doctrine:
+
+        - **Stale evidence** — a done task whose scope files changed after
+          its verification proves nothing about the current code. Re-verify
+          it (``verify()`` accepts done tasks) or the plan does not close.
+        - **Undeclared gaps** — ``not_checked`` is mandatory: name what was
+          not verified, once per gap, or pass ``["nothing"]``. Silence is
+          not a declaration.
         """
         plan = self.require_plan()
         unfinished = [
@@ -270,6 +290,22 @@ class TaskContractManager(EnforceMixin, EvidenceMixin):
                 f"tasks not done: {unfinished} — complete, block, or amend them",
                 {"unfinished": unfinished},
             )
+        gaps = [g.strip() for g in (not_checked or []) if g.strip()]
+        if not gaps:
+            raise TaskContractError(
+                "NOT_CHECKED_REQUIRED",
+                "say what you did not check with --not-checked \"<what>\", once for each — "
+                "when nothing is left, --not-checked nothing",
+            )
+        stale = self._stale_tasks(plan)
+        if stale:
+            raise TaskContractError(
+                "STALE_EVIDENCE",
+                f"the scope of {stale} changed after verification — re-verify "
+                "each task (`aizee task verify <id> --evidence ...`) before finishing",
+                {"stale": stale},
+            )
+        normalized = [] if [g.lower() for g in gaps] == ["nothing"] else gaps
         report = {
             "plan_id": plan.id,
             "title": plan.title,
@@ -282,6 +318,7 @@ class TaskContractManager(EnforceMixin, EvidenceMixin):
             "evidence_gaps": [
                 t.id for t in plan.tasks if t.status == TaskStatus.DONE and not t.evidence
             ],
+            "not_checked": normalized,
             "final_checklist": [
                 "Run FULL test tier (project suite + coverage) — not just targeted tests",
                 "Diff-review: files touched within declared scope plus amendments",
