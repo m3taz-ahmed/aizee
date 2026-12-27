@@ -83,7 +83,7 @@ A handoff is a fresh start with a note, never a summary of the old thread.
 
 ```
 aizee handoff check --used <tokens> --at <limit>   # exit 1 = HANDOFF
-# write <project>/.task/HANDOFF.md (all five sections, STATE.md-exact lines)
+# write <project>/.task/HANDOFF.md (five sections, <project>/.task/STATE.md-exact lines)
 aizee handoff done           # gated: clean tree + boundary at HEAD
 # new session:
 aizee handoff resume         # staleness detection + archive + trust frame
@@ -92,7 +92,7 @@ aizee handoff resume         # staleness detection + archive + trust frame
 - Note validation: five sections (What changed / First action / Read
   first / Tried and failed / Evidence), no template placeholders, First
   action needs a command in backticks, Stage/Next/Open-risks lines must
-  match STATE.md exactly.
+  match <project>/STATE.md exactly.
 - `done` refuses: dirty tree (excluding `.task/`), no boundary check at
   HEAD, missing/damaged pieces. Damaged pending records are refused,
   never guessed.
@@ -124,7 +124,7 @@ aizee visual <url> --matrix standard --shots shots/
 For honest skill comparisons: sealed keys, arm-order flips, leak scans.
 
 ```
-aizee blindeval init --dir <d> --briefs b1 b2 --seed 7 --protocol PROTOCOL.md
+aizee blindeval init --dir <d> --briefs b1 b2 --seed 7 --protocol <project>/PROTOCOL.md
 aizee blindeval build --dir <d>     # draws pairs, seals key BEFORE judging
 # judge each pair folder twice (o1/o2 — arm order flipped)
 aizee blindeval verdict --dir <d> --brief b1 --order o1 --winner A --why "..." --sealed <seal>
