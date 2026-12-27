@@ -83,7 +83,7 @@ A handoff is a fresh start with a note, never a summary of the old thread.
 
 ```
 aizee handoff check --used <tokens> --at <limit>   # exit 1 = HANDOFF
-# write .task/HANDOFF.md (all five sections, STATE.md-exact lines)
+# write <project>/.task/HANDOFF.md (all five sections, STATE.md-exact lines)
 aizee handoff done           # gated: clean tree + boundary at HEAD
 # new session:
 aizee handoff resume         # staleness detection + archive + trust frame
