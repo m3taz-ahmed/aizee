@@ -154,7 +154,7 @@ deps:
     kind: pip
     package: playwright
     severity: recommended
-    required_by: ["motion-design kit (render_template.py)"]
+    required_by: ["motion-design kit (render_template.py)", "aizee visual (web visual verification matrix)"]
     tags: [video]
     install:
       all: "{python} -m pip install --user playwright && {python} -m playwright install chromium"

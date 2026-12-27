@@ -339,7 +339,9 @@ pip install "git+https://github.com/m3taz-ahmed/aizee.git"
 
 > إضافات اختيارية: `[dev]` (أدوات اختبار/فحص)، `[graphify]` (رسم بياني للكود)،
 > `[vector]` (تضمينات sentence-transformers — تتطلب torch)، `[vector-lite]`
-> (تضمينات fastembed/ONNX — بدون torch، تناسب VRAM بسعة 6 جيجا أو CPU فقط).
+> (تضمينات fastembed/ONNX — بدون torch، تناسب VRAM بسعة 6 جيجا أو CPU فقط)،
+> `[visual]` (playwright — مصفوفة التحقق البصري للويب؛ شغّل
+> `python -m playwright install chromium` مرة واحدة بعد التثبيت).
 
 **خريطة المثبّتات** — ملفات `.bat` مجرد مشغّلات رفيعة، مش مثبّتات منفصلة:
 

@@ -65,6 +65,9 @@ vector = [
 vector-lite = [
     "fastembed>=0.4,<1.0",
 ]
+visual = [
+    "playwright>=1.49,<2.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/m3taz-ahmed/aizee"
@@ -138,7 +141,7 @@ exclude = [
     "scripts/ui-ux-pro-max/",
 ]
 [[tool.mypy.overrides]]
-module = ["yaml", "sentence_transformers", "turbovec", "numpy", "psutil", "sentry_sdk", "defusedxml", "defusedxml.ElementTree", "fastembed", "sqlite_vec", "markitdown"]
+module = ["yaml", "sentence_transformers", "turbovec", "numpy", "psutil", "sentry_sdk", "defusedxml", "defusedxml.ElementTree", "fastembed", "sqlite_vec", "markitdown", "playwright", "playwright.sync_api"]
 ignore_missing_imports = true
 
 # Test files: included in type checking but with relaxed strictness.

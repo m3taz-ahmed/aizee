@@ -406,7 +406,9 @@ pip install "git+https://github.com/m3taz-ahmed/aizee.git"
 >
 > Optional extras: `[dev]` (test/lint toolchain), `[graphify]` (code graph),
 > `[vector]` (sentence-transformers embeddings — needs torch), `[vector-lite]`
-> (fastembed/ONNX embeddings — torch-free, fits 6 GB VRAM / CPU-only).
+> (fastembed/ONNX embeddings — torch-free, fits 6 GB VRAM / CPU-only),
+> `[visual]` (playwright — web visual verification matrix; run
+> `python -m playwright install chromium` once after installing).
 
 **Installer map** — the `.bat` files are thin launchers, not separate installers:
 
