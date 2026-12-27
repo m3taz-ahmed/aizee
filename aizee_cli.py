@@ -933,7 +933,7 @@ def cmd_task(args: argparse.Namespace) -> int:
         return 0
 
     if action == "finish":
-        report = mgr.finish(args.note)
+        report = mgr.finish(args.note, not_checked=args.not_checked)
         print(json.dumps(report, indent=2, ensure_ascii=False))
         console.print("[yellow]Plan closed — run the final checklist before declaring done.[/yellow]")
         return 0
@@ -966,6 +966,375 @@ def cmd_task(args: argparse.Namespace) -> int:
             print(json.dumps(cur.to_dict(), indent=2, ensure_ascii=False))
         return 0
 
+    return 0
+
+
+def cmd_proof(args: argparse.Namespace) -> int:
+    """Proof receipts: sealed before/after evidence for fixes and features."""
+    from runtime.proof import ProofManager
+    from runtime.proof.receipt import build_receipt
+
+    mgr = ProofManager(_project_root(args))
+    action = args.proof_action
+
+    if action == "start":
+        proof = mgr.start(args.kind, args.ask)
+        console.print(f"[green]Proof open:[/green] {proof.id}")
+        console.print("[dim]Record tries with: aizee proof try \"<what>\" --run \"<command>\"[/dim]")
+        return 0
+
+    if action == "try":
+        if bool(args.run) == bool(args.shot):
+            console.print("[red]A try takes --run \"<command>\" or --shot <picture.png>, one of the two.[/red]")
+            return 1
+        if args.run:
+            entry = mgr.try_command(
+                args.id, args.what, args.run, expect=args.expect,
+                before=args.before, check=args.check, cwd=args.cwd, timeout_s=args.timeout,
+            )
+        else:
+            entry = mgr.try_shot(args.id, args.what, Path(args.shot), before=args.before)
+        state = "works" if entry.passed else "recorded — still failing"
+        console.print(f"[green]Try {entry.n}:[/green] {state}")
+        return 0 if entry.passed else 1
+
+    if action == "again":
+        result = mgr.again(args.id)
+        console.print(f"[green]Re-ran {result['rerun']} command(s).[/green]")
+        for name in result["stale_pictures"]:
+            console.print(f"[yellow]Picture out of date, take it again:[/yellow] {name}")
+        return 0
+
+    if action == "finish":
+        review = None
+        if args.review:
+            review = {"note": args.review, "by": args.reviewed_by}
+        result = mgr.finish(
+            args.id, not_checked=args.not_checked, review=review, no_review=args.no_review,
+        )
+        print(result["receipt"])
+        return 0
+
+    if action == "drop":
+        proof = mgr.drop(args.id, args.why)
+        console.print(f"[yellow]Dropped:[/yellow] {proof.id} — {args.why}")
+        return 0
+
+    if action == "list":
+        proofs = mgr.list_proofs()
+        if not proofs:
+            console.print("[dim]No proofs here yet.[/dim]")
+            return 0
+        for proof in proofs:
+            console.print(f"  [{proof.state.value}] {proof.id} — {proof.ask}")
+        return 0
+
+    if action == "receipt":
+        proof = mgr.pick(args.id)
+        print(build_receipt(proof, mgr.proofs_dir))
+        return 0
+
+    return 0
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    """Verification ledger: properties that prove themselves by failing."""
+    from runtime.verifyledger import VerifyLedger
+    from runtime.verifyledger.mutation import mutate_row, under_floor
+
+    ledger = VerifyLedger(_project_root(args))
+    action = args.verify_action
+
+    def report_errors(errors: list[str]) -> int:
+        for error in errors:
+            console.print(f"[red]{error}[/red]")
+        return 1
+
+    if action == "add":
+        out = ledger.add({
+            "id": args.id, "kind": args.kind, "property": args.property,
+            "covers": args.covers, "command": args.check_cmd, "level": args.level,
+        })
+        if out["errors"]:
+            return report_errors(out["errors"])
+        console.print(f"[green]Property added:[/green] {args.id} — now run it, then prove it can fail with `aizee verify mutate {args.id}`")
+        return 0
+
+    if action == "run":
+        out = ledger.run(args.id, timeout_s=args.timeout)
+        if out["errors"]:
+            return report_errors(out["errors"])
+        state = "[green]holds[/green]" if out["ok"] else "[red]broken[/red]"
+        console.print(f"{args.id}: {state} — {out['note']}")
+        return 0 if out["ok"] else 1
+
+    if action == "sync":
+        out = ledger.sync(args.id, args.note)
+        if out["errors"]:
+            return report_errors(out["errors"])
+        console.print(f"[green]{args.id} synced[/green] — the sync moved forward; someone read the change")
+        return 0
+
+    if action == "amend":
+        changes = {k: v for k, v in {"property": args.property, "covers": args.covers, "command": args.check_cmd, "level": args.level}.items() if v}
+        out = ledger.amend(args.id, changes, args.evidence)
+        if out["errors"]:
+            return report_errors(out["errors"])
+        console.print(f"[yellow]{args.id} amended[/yellow] — unchecked again until it runs green")
+        return 0
+
+    if action == "retire":
+        out = ledger.retire(args.id, args.why)
+        if out["errors"]:
+            return report_errors(out["errors"])
+        console.print(f"[yellow]{args.id} retired[/yellow]")
+        return 0
+
+    if action == "waive":
+        out = ledger.waive(args.paths, args.why)
+        if out["errors"]:
+            return report_errors(out["errors"])
+        console.print(f"[yellow]Waived:[/yellow] {', '.join(out['added'])}")
+        return 0
+
+    if action == "mutate":
+        row = ledger.row(args.id)
+        if row is None:
+            return report_errors([f"no such property: {args.id}"])
+        console.print(f"[dim]Planting defects in the code {args.id} covers…[/dim]")
+        out = mutate_row(ledger, row, max_sites=args.max, seed=args.seed, timeout_s=args.timeout)
+        if out["errors"]:
+            return report_errors(out["errors"])
+        score = f"{out['score'] * 100:.0f}%" if out["score"] is not None else "—"
+        console.print(
+            f"[green]{out['killed']} caught[/green], [yellow]{out['survived']} survived[/yellow], "
+            f"{out['invalid']} invalid of {out['planted']} planted — score {score}"
+        )
+        for survivor in out["survivors"]:
+            console.print(f"  [yellow]survived[/yellow] {survivor['file']}:{survivor['line']} — {survivor['op']}: {survivor['description']}")
+        console.print(f"[dim]{out['limit']}[/dim]")
+        return 1 if under_floor(out, args.min) else 0
+
+    if action == "audit":
+        out = ledger.audit()
+        for row in out["rows"]:
+            color = {"holds": "green", "broken": "red", "stale": "yellow", "unproven": "yellow"}.get(row["state"], "dim")
+            suffix = f" — {row['why'][:100]}" if row.get("why") else ""
+            console.print(f"  [{color}]{row['state']}[/{color}] {row['id']}{suffix}")
+        console.print(f"[dim]{out['counts']}[/dim]")
+        return 0
+
+    if action == "gaps":
+        out = ledger.gaps()
+        if not out["uncovered"]:
+            console.print("[green]Every code file is covered by a property or a waiver.[/green]")
+            return 0
+        console.print(f"[yellow]{len(out['uncovered'])} code file(s) no property covers:[/yellow]")
+        for file in out["uncovered"][:40]:
+            console.print(f"  {file}")
+        return 1
+
+    if action == "gate":
+        out = ledger.check_ledger(required=args.required)
+        for warning in out["warnings"]:
+            console.print(f"[yellow]warning:[/yellow] {warning}")
+        for error in out["errors"]:
+            console.print(f"[red]{error}[/red]")
+        if not out["errors"]:
+            console.print("[green]The ledger has nothing against finishing.[/green]")
+        return 1 if out["errors"] else 0
+
+    return 0
+
+def cmd_review(args: argparse.Namespace) -> int:
+    """Independent judge rounds: brief, findings, triage, close."""
+    from runtime.reviewrounds import ReviewRounds, check_triage
+    from runtime.reviewrounds.rounds import LENSES
+
+    rounds = ReviewRounds(_project_root(args))
+    action = args.review_action
+
+    if action == "status":
+        st = rounds.status(args.rounds)
+        if st["in_progress"]:
+            console.print(f"Round {st['slot']} of {st['total']} in progress — {LENSES[st['lens']]}")
+        elif st["done"]:
+            console.print("[green]All rounds held.[/green]")
+        elif st["next"] is not None:
+            console.print(f"Next: round {st['next']} of {st['total']} — {LENSES[st['lens']]}")
+        summary = rounds.summary(args.rounds)
+        if summary:
+            console.print(f"[dim]{summary['held']} round(s) held; {summary['counts']}[/dim]")
+        edited = rounds.edited_after_close()
+        if edited:
+            console.print(f"[red]Findings edited after close in round(s): {edited}[/red]")
+            return 1
+        return 0
+
+    if action == "start":
+        out = rounds.start_round(args.rounds)
+        if out.get("done"):
+            console.print("[green]All rounds are held — nothing to start.[/green]")
+            return 0
+        rounds.write_brief(f"# Brief — round {out['slot']}\n\nJudge the work through: {LENSES[out['lens']]}\n")
+        state = "fresh round" if out["fresh"] else "round resumed"
+        console.print(f"[green]Round {out['slot']}[/green] ({LENSES[out['lens']]}) — {state}; brief written")
+        return 0
+
+    if action == "triage":
+        if not rounds.findings_file.exists():
+            console.print("[red]No findings.md — start a round and let the judge write findings first.[/red]")
+            return 1
+        findings = rounds.findings_file.read_text(encoding="utf-8")
+        triage_text = rounds.triage_file.read_text(encoding="utf-8") if rounds.triage_file.exists() else ""
+        result = check_triage(findings, triage_text)
+        for warning in result["warnings"]:
+            console.print(f"[yellow]{warning}[/yellow]")
+        if result["errors"]:
+            for error in result["errors"]:
+                console.print(f"[red]{error}[/red]")
+            return 1
+        entry = rounds.close_round(args.rounds, result)
+        if entry is None:
+            console.print("[red]The round could not close — is a round in progress?[/red]")
+            return 1
+        ready = {True: "yes", False: "no", None: "unwritten"}[entry["ready"]]
+        console.print(
+            f"[green]Round {entry['slot']} closed[/green] — ready to ship: {ready}; "
+            f"{entry['counts']['accepted']} accepted, {entry['counts']['rejected']} rejected, {entry['counts']['deferred']} deferred"
+        )
+        following = rounds.status(args.rounds)
+        if following["done"]:
+            console.print("[green]All rounds held.[/green]")
+        elif following["next"]:
+            console.print(f"Next: round {following['next']} — {LENSES[following['lens']]}")
+        return 0
+
+    return 0
+
+
+def cmd_handoff(args: argparse.Namespace) -> int:
+    """Context-reset handoff: check, done, resume."""
+    from runtime.handoff import HandoffError, HandoffManager
+
+    mgr = HandoffManager(_project_root(args))
+    action = args.handoff_action
+
+    try:
+        if action == "request":
+            mgr.request(args.note or None)
+            console.print("[green]Handoff requested at the next boundary.[/green]")
+            return 0
+        if action == "check":
+            out = mgr.check(used=args.used, window=args.window, handoff_at=args.at, handoff_after=args.after, unattended=args.unattended)
+            if out["handoff"]:
+                console.print(f"[red]HANDOFF.[/red] {'; '.join(out['reasons'])}")
+                console.print("Finish the stage-end work, write .task/HANDOFF.md, then `aizee handoff done`.")
+            else:
+                console.print(f"[green]NO HANDOFF.[/green] boundaries since last: {out['boundaries_since']}")
+                if out["suppressed"]:
+                    console.print(f"[dim]unattended suppression: {'; '.join(out['suppressed'])}[/dim]")
+            return 1 if out["handoff"] else 0
+        if action == "cancel":
+            if mgr.cancel_request():
+                console.print("[green]Handoff request cancelled.[/green]")
+            else:
+                console.print("[dim]No handoff request pending.[/dim]")
+            return 0
+        if action == "done":
+            record = mgr.done()
+            console.print(f"[green]Handoff {record['id']} written[/green] for {record['stage']} at commit {record['commit'][:7]}.")
+            console.print("This thread stops here. Tell the owner: open a new clean session and resume there.")
+            return 0
+        if action == "resume":
+            out = mgr.resume()
+            if not out["pending"]:
+                console.print("[dim]No pending handoff. Continue as usual.[/dim]")
+                return 0
+            if out["stale"]:
+                console.print(f"[yellow]STALE:[/yellow] written at {out['record']['commit'][:7]}, the code is now at {(out['head'] or '')[:7]}. Check git log before repeating work.")
+            console.print(f"[green]Resuming handoff {out['record']['id']}[/green] — archived at {out['archive']}")
+            console.print(f"[dim]{out['trust']}[/dim]")
+            if out["text"]:
+                print()
+                print(out["text"].strip())
+            return 0
+    except HandoffError as exc:
+        console.print(f"[red]{exc}[/red]")
+        return 1
+    return 0
+
+
+def cmd_visual(args: argparse.Namespace) -> int:
+    """Web visual verification matrix."""
+    from runtime.webvisual import VisualVerifier
+    from runtime.webvisual.runner import playwright_missing
+
+    missing = playwright_missing()
+    if missing:
+        console.print(f"[red]{missing}[/red]")
+        return 1
+    shots = Path(args.shots) if args.shots else None
+    verifier = VisualVerifier()
+    names = [n.strip() for n in args.viewports.split(",")] if args.viewports else None
+    result = verifier.check(args.url, matrix=args.matrix, shots_dir=shots, viewport_names=names)
+    color = {"broken": "red", "weak": "yellow", "info": "green"}[result.verdict]
+    console.print(f"[{color}]{result.verdict.upper()}[/{color}] {args.url} — matrix {args.matrix}")
+    for viewport in result.viewports:
+        vcolor = {"broken": "red", "weak": "yellow", "info": "green"}.get(viewport.verdict, "dim")
+        console.print(f"  [{vcolor}]{viewport.verdict}[/{vcolor}] {viewport.name} — {len(viewport.findings)} finding(s)")
+        for finding in viewport.findings[:6]:
+            console.print(f"    {finding.get('check')}: {finding.get('detail', '')[:110]}")
+        if viewport.error:
+            console.print(f"    [red]{viewport.error}[/red]")
+    return 1 if result.verdict == "broken" else 0
+
+
+def cmd_blindeval(args: argparse.Namespace) -> int:
+    """Blinded evaluation protocol for skill bake-offs."""
+    from runtime.blindeval import BlindEval
+
+    be = BlindEval(Path(args.dir))
+    action = args.blind_action
+
+    def report(errors: list[str]) -> int:
+        for error in errors:
+            console.print(f"[red]{error}[/red]")
+        return 1
+
+    if action == "init":
+        protocol = Path(args.protocol).read_text(encoding="utf-8") if args.protocol else ""
+        out = be.init(args.arms, args.briefs, args.seed, protocol)
+        if out["errors"]:
+            return report(out["errors"])
+        console.print(f"[green]Bake-off set up[/green] — protocol sealed as {out['config']['protocol']}")
+        return 0
+    if action == "build":
+        out = be.build()
+        if out["errors"]:
+            return report(out["errors"])
+        console.print(f"[green]{out['pairs']} pair(s) drawn, key sealed as {out['sealed']}[/green]")
+        console.print("[dim]Verdicts must quote this seal. Build the judge folders without arm names.[/dim]")
+        return 0
+    if action == "seal":
+        sealed = be.sealed()
+        if sealed is None:
+            console.print("[red]No sealed key — build first.[/red]")
+            return 1
+        print(sealed)
+        return 0
+    if action == "verdict":
+        out = be.record_verdict(args.brief, args.order, args.winner, args.why, args.sealed)
+        if out["errors"]:
+            return report(out["errors"])
+        console.print("[green]Verdict recorded.[/green]")
+        return 0
+    if action == "tally":
+        out = be.tally()
+        if out["errors"]:
+            for error in out["errors"]:
+                console.print(f"[red]{error}[/red]")
+        console.print(f"wins: {out['wins']} — ties: {out['ties']}, counted: {out['counted']}, position-A picks: {out['position_picks_a']}")
+        return 1 if out["errors"] else 0
     return 0
 
 
@@ -4043,6 +4412,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p_task_finish = sp_task.add_parser("finish", help="Close plan and emit final-review report")
     p_task_finish.add_argument("--note", default="", help="Final review note")
+    p_task_finish.add_argument(
+        "--not-checked",
+        action="append",
+        default=[],
+        help="What was not verified — repeat per gap, or once with 'nothing'",
+    )
 
     p_task_abandon = sp_task.add_parser("abandon", help="Abandon the active plan")
     p_task_abandon.add_argument("--reason", required=True, help="Abandon reason")
@@ -4055,6 +4430,143 @@ def main(argv: list[str] | None = None) -> int:
     p_task_curr = sp_task.add_parser("curriculum", help="Synthesize a staged curriculum from tech-stack refs")
     p_task_curr.add_argument("--stack", required=True, help="Comma-separated stack names (e.g. laravel-11,react-19)")
     p_task_curr.add_argument("--plan", action="store_true", help="Emit a task-contract --tasks JSON fragment")
+
+
+    p_proof = sub.add_parser("proof", help="Proof receipts: before/after evidence for fixes and features")
+    sp_proof = p_proof.add_subparsers(dest="proof_action", required=True)
+
+    p_proof_start = sp_proof.add_parser("start", help="Open a proof for one fix or feature")
+    p_proof_start.add_argument("kind", choices=["fix", "feature"])
+    p_proof_start.add_argument("ask", help="What the owner asked, in their words")
+
+    p_proof_try = sp_proof.add_parser("try", help="Record one try — a command the tool runs, or a screenshot")
+    p_proof_try.add_argument("what", help="What you tried, in words the owner would use")
+    p_proof_try.add_argument("--run", default="", help="Command to run as the owner would")
+    p_proof_try.add_argument("--shot", default="", help="PNG screenshot path")
+    p_proof_try.add_argument("--expect", default="", help="Text the output has to hold")
+    p_proof_try.add_argument("--before", action="store_true", help="Record on the old (broken) side")
+    p_proof_try.add_argument("--check", action="store_true", help="Project's own check — never counts as using it")
+    p_proof_try.add_argument("--cwd", default=".", help="Working directory inside the project")
+    p_proof_try.add_argument("--timeout", type=int, default=600, help="Seconds before the process tree is stopped")
+    p_proof_try.add_argument("--id", default="", help="Proof id (needed when more than one is open)")
+
+    p_proof_again = sp_proof.add_parser("again", help="Re-run every command on the code as it is now")
+    p_proof_again.add_argument("--id", default="", help="Proof id")
+
+    p_proof_finish = sp_proof.add_parser("finish", help="Close the proof and write the receipt")
+    p_proof_finish.add_argument("--id", default="", help="Proof id")
+    p_proof_finish.add_argument("--not-checked", action="append", default=[], help="What was not verified — repeat per gap, or once with 'nothing'")
+    p_proof_finish.add_argument("--review", default="", help="What a second looker found (features)")
+    p_proof_finish.add_argument("--reviewed-by", default="", help="Who took the second look")
+    p_proof_finish.add_argument("--no-review", default="", help="Why no second look could happen")
+
+    p_proof_drop = sp_proof.add_parser("drop", help="Drop a proof with a reason")
+    p_proof_drop.add_argument("--why", required=True, help="Why the proof is dropped")
+    p_proof_drop.add_argument("--id", default="", help="Proof id")
+
+    sp_proof.add_parser("list", help="List proofs in this project")
+
+    p_proof_receipt = sp_proof.add_parser("receipt", help="Print the receipt markdown")
+    p_proof_receipt.add_argument("--id", default="", help="Proof id")
+
+    p_verify = sub.add_parser("verify", help="Verification ledger: properties that prove themselves by failing")
+    sp_verify = p_verify.add_subparsers(dest="verify_action", required=True)
+
+    p_verify_add = sp_verify.add_parser("add", help="Add one property row")
+    p_verify_add.add_argument("id", help="lowercase-words-with-hyphens")
+    p_verify_add.add_argument("kind", choices=["state", "transition", "precondition", "postcondition", "invariant", "liveness"])
+    p_verify_add.add_argument("property", help="One plain sentence: what always holds")
+    p_verify_add.add_argument("--covers", required=True, help="Files/folders the property is about, comma-separated")
+    p_verify_add.add_argument("--command", dest="check_cmd", required=True, help="Runs from project root, exits 0 when the property holds")
+    p_verify_add.add_argument("--level", required=True, choices=["exhaustive", "bounded", "sampled"])
+
+    p_verify_run = sp_verify.add_parser("run", help="Run one property's check and record the outcome")
+    p_verify_run.add_argument("id")
+    p_verify_run.add_argument("--timeout", type=int, default=600)
+
+    p_verify_sync = sp_verify.add_parser("sync", help="Move the sync forward — proof someone read the change")
+    p_verify_sync.add_argument("id")
+    p_verify_sync.add_argument("--note", required=True, help="What you read and why the property still describes the code")
+
+    p_verify_amend = sp_verify.add_parser("amend", help="Amend a property — with evidence of why")
+    p_verify_amend.add_argument("id")
+    p_verify_amend.add_argument("--property", default="")
+    p_verify_amend.add_argument("--covers", default="")
+    p_verify_amend.add_argument("--command", dest="check_cmd", default="")
+    p_verify_amend.add_argument("--level", default="", choices=["", "exhaustive", "bounded", "sampled"])
+    p_verify_amend.add_argument("--evidence", required=True, help="Why the promise changed on purpose")
+
+    p_verify_retire = sp_verify.add_parser("retire", help="Retire a property — with a reason")
+    p_verify_retire.add_argument("id")
+    p_verify_retire.add_argument("--why", required=True)
+
+    p_verify_waive = sp_verify.add_parser("waive", help="Record why no property can be written for paths")
+    p_verify_waive.add_argument("paths", nargs="+")
+    p_verify_waive.add_argument("--why", required=True)
+
+    p_verify_mutate = sp_verify.add_parser("mutate", help="Plant defects, count what the check catches, keep the red run")
+    p_verify_mutate.add_argument("id")
+    p_verify_mutate.add_argument("--max", type=int, default=300, help="Most defects to plant")
+    p_verify_mutate.add_argument("--seed", type=int, default=1, help="Sampling seed — same seed, same defects")
+    p_verify_mutate.add_argument("--timeout", type=int, default=600)
+    p_verify_mutate.add_argument("--min", type=float, default=None, help="Exit 1 when the score without timeouts is under this percent")
+
+    sp_verify.add_parser("audit", help="Every row with its honest state")
+    sp_verify.add_parser("gaps", help="Code files no property or waiver covers")
+
+    p_verify_gate = sp_verify.add_parser("gate", help="What the ledger says when a finish is claimed — exit 1 blocks it")
+    p_verify_gate.add_argument("--required", default="any", choices=["any", "properties", "off"],
+                               help="properties: rows must exist and hold; any: rows or waivers; off: only audit what is there")
+
+    p_review = sub.add_parser("review", help="Independent judge rounds with lenses, triage, convergence")
+    sp_review = p_review.add_subparsers(dest="review_action", required=True)
+    for name, helptext in (("status", "Where the review stands"), ("start", "Start the next round"), ("triage", "Check triage and close the round")):
+        review_sub = sp_review.add_parser(name, help=helptext)
+        review_sub.add_argument("--rounds", type=int, default=2, help="Planned rounds (<=2: every round judges everything)")
+
+    p_handoff = sub.add_parser("handoff", help="Context-reset handoff: clean-tree validated notes between sessions")
+    sp_handoff = p_handoff.add_subparsers(dest="handoff_action", required=True)
+    p_ho_req = sp_handoff.add_parser("request", help="Ask for a handoff at the next boundary")
+    p_ho_req.add_argument("--note", default="")
+    p_ho_check = sp_handoff.add_parser("check", help="Record a boundary reading — exit 1 means HANDOFF")
+    p_ho_check.add_argument("--used", type=int, default=None, help="Tokens this thread has used")
+    p_ho_check.add_argument("--window", type=int, default=None, help="Context window size")
+    p_ho_check.add_argument("--at", type=int, default=None, dest="at", help="Token limit that triggers handoff")
+    p_ho_check.add_argument("--after", type=int, default=None, help="Boundary count that triggers handoff")
+    p_ho_check.add_argument("--unattended", action="store_true", help="Log thresholds without acting — nobody would open the fresh session")
+    sp_handoff.add_parser("cancel", help="Cancel a pending handoff request")
+    sp_handoff.add_parser("done", help="Write the pending handoff — gated on note, clean tree, boundary at HEAD")
+    sp_handoff.add_parser("resume", help="A fresh session picks up the note")
+
+    p_visual = sub.add_parser("visual", help="Web visual verification: viewport matrix + in-page checks")
+    p_visual.add_argument("url", help="The page to verify")
+    p_visual.add_argument("--matrix", default="standard", choices=["standard", "phone", "tablet", "desktop", "all"])
+    p_visual.add_argument("--viewports", default="", help="Comma-separated viewport names, overrides --matrix")
+    p_visual.add_argument("--shots", default="", help="Directory for the screenshots")
+
+    p_blind = sub.add_parser("blindeval", help="Blinded bake-off protocol: sealed keys, order flips, leak scans")
+    sp_blind = p_blind.add_subparsers(dest="blind_action", required=True)
+
+    def blind_parser(name: str) -> argparse.ArgumentParser:
+        parser = sp_blind.add_parser(name)
+        parser.add_argument("--dir", default=".task/blindeval", help="Bake-off directory")
+        return parser
+
+    p_blind_init = blind_parser("init")
+    p_blind_init.add_argument("--arms", nargs=2, default=["skill-off", "skill-on"], help="The two arm names")
+    p_blind_init.add_argument("--briefs", nargs="+", required=True, help="Brief ids")
+    p_blind_init.add_argument("--seed", type=int, default=1)
+    p_blind_init.add_argument("--protocol", default="", help="Protocol file — frozen before the draw")
+    blind_parser("build")
+    blind_parser("seal")
+    p_blind_verdict = blind_parser("verdict")
+    p_blind_verdict.add_argument("--brief", required=True)
+    p_blind_verdict.add_argument("--order", default="o1", choices=["o1", "o2"])
+    p_blind_verdict.add_argument("--winner", required=True, choices=["A", "B", "tie"])
+    p_blind_verdict.add_argument("--why", required=True)
+    p_blind_verdict.add_argument("--sealed", required=True, help="The key seal the verdict quotes")
+    blind_parser("tally")
+
 
     sp_task.add_parser("context", help="Print the hook-injected contract block")
 
@@ -4631,6 +5143,12 @@ def main(argv: list[str] | None = None) -> int:
         "agents": cmd_agents,
         "linkedin": cmd_linkedin,
         "task": cmd_task,
+        "proof": cmd_proof,
+        "verify": cmd_verify,
+        "review": cmd_review,
+        "handoff": cmd_handoff,
+        "visual": cmd_visual,
+        "blindeval": cmd_blindeval,
         "sync": cmd_sync,
         "graphify": cmd_graphify,
         "tunnel": cmd_tunnel,
