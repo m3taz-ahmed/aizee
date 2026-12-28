@@ -90,8 +90,8 @@ def test_checks_asset_exists_and_is_self_contained() -> None:
 
 
 def test_unknown_matrix_refused(tmp_path: Path) -> None:
-    if playwright_missing():
-        pytest.skip("playwright not installed")
+    # Input validation precedes the browser-availability check by design —
+    # this test is browserless on every platform.
     verifier = VisualVerifier()
     with pytest.raises(ValueError, match="unknown matrix"):
         verifier.check("http://localhost", matrix="bogus")
@@ -194,8 +194,7 @@ class TestPlaywrightMissing:
 
 class TestViewportValidation:
     def test_unknown_viewport_refused(self) -> None:
-        if playwright_missing():
-            pytest.skip("playwright not installed")
+        # Browserless like test_unknown_matrix_refused — validation first.
         with pytest.raises(ValueError, match="unknown viewport"):
             VisualVerifier().check("http://x", viewport_names=["hologram"])
 

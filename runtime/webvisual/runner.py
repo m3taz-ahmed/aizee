@@ -114,15 +114,18 @@ class VisualVerifier:
         shots_dir: Path | None = None,
         viewport_names: list[str] | None = None,
     ) -> MatrixResult:
-        missing = playwright_missing()
-        if missing:
-            raise RuntimeError(missing)
+        # Input validation first: a bogus matrix or viewport is a programming
+        # error and must surface even when the browser runtime is missing —
+        # resource availability never gates input validation.
         names = viewport_names or MATRICES.get(matrix)
         if not names:
             raise ValueError(f"unknown matrix {matrix!r} — one of {', '.join(sorted(MATRICES))}")
         unknown = [name for name in names if name not in VIEWPORTS]
         if unknown:
             raise ValueError(f"unknown viewport(s): {', '.join(unknown)}")
+        missing = playwright_missing()
+        if missing:
+            raise RuntimeError(missing)
         results: list[ViewportResult] = []
         for name in names:
             results.append(self._check_one(url, name, shots_dir))

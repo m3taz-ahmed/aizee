@@ -1,5 +1,9 @@
 # Changelog
 
+## [6.26.1] - 2026-12-28 (browserless coverage floor — visual validation ordering)
+
+- **Visual-matrix input validation precedes the browser-availability check** (`runtime/webvisual/runner.py`) — a bogus matrix or viewport name is a programming error and must surface even when playwright is not installed; resource availability never gates input validation. Root-caused from the v6.25.0/v6.26.0 tag-release workflow failures: the fresh Windows runner installs without the `[visual]` extra, the validation tests were incorrectly skip-gated on playwright presence, and the two validation branches then sat uncovered at 99.99% against the 100% floor. Both tests are now browserless by design; coverage proven at exactly 100% with the playwright import blocked.
+
 ## [6.26.0] - 2026-12-28 (agent runtime discipline — decepticon extraction)
 
 - **Agent runtime discipline — eight machines ported from the bittersecurity/decepticon study (MIT)** — the engineering discipline of a production autonomous agent, domain-separated from its security tooling; every package deterministic, model-free, and at 100% branch coverage:
