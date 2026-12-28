@@ -4,7 +4,7 @@ Each file here activates when the AI detects a specific task type. Counts and th
 
 ## Numbered Workflows (Trigger-Based)
 
-This directory contains **90** `.md` files: **76** numbered trigger-based workflows (`00`-`75`) plus standards protocols and reference files.
+This directory contains **91** `.md` files: **77** numbered trigger-based workflows (`00`-`76`) plus standards protocols and reference files.
 
 | Trigger / Task Type | Workflow File | When to Use |
 |---|---|---|
@@ -84,6 +84,7 @@ This directory contains **90** `.md` files: **76** numbered trigger-based workfl
 | launch website marketing | `73-marketing-seo-aeo-launch-monitor.md` | Closed-loop digital marketing + SEO + AEO operating protocol for any site — launch baseli... |
 | harness improvement | `74-contrastive-harness-review.md` | Governed protocol for improving agent harnesses/skills from contrastive execution evidenc... |
 | 75-evidence-driven-finish | `75-evidence-driven-finish.md` | Four machines ported from the 100x-engineer-skill study (2026-12), one |
+| 76-agent-runtime-discipline | `76-agent-runtime-discipline.md` | Eight machines ported from the bittersecurity/decepticon study (2026-12) — |
 
 ## Standards & Reference Files
 

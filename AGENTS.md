@@ -134,16 +134,24 @@ Every built-in capability below is installed and verified. Prefer the matching c
 | `aizee spec derive-checklist <id>` | Deriving a verification checklist from spec requirement rows |
 | `aizee find <q>` / `aizee goal <obj>` | Discovering the right skill/workflow for a task |
 | `aizee routine <list\|match\|begin\|seen\|done>` | Recurring personal routines: named dossiers + durable cross-session state (see `workflows/66-routine-runner.md`) |
-| `aizee proof <start\|try\|finish\|again\|drop\|list\|receipt>` | Proof receipts — a fix is proven only when the same steps fail on the old tree and pass on the new; `finish` refuses without evidence (see `workflows/75-evidence-driven-finish.md`) |
+| `aizee proof <start\|try\|finish\|again\|drop\|list\|receipt>` | Proof receipts — a fix is proven only when the same steps fail on the old tree and pass on the new; `finish` refuses without evidence, a `--wired` end-to-end try, and a failure-path declaration (see `workflows/75-evidence-driven-finish.md`) |
 | `aizee verify <add\|run\|mutate\|sync\|gaps\|gate>` | Verification ledger + AST mutation testing — a property that never failed proves nothing; `gate` blocks finishing on unproven/stale rows |
 | `aizee review <start\|triage\|status>` | Independent judge rounds with lenses (code/product/ship), severity-tagged findings, enforced triage — the builder never marks its own work |
 | `aizee handoff <request\|check\|done\|resume\|cancel>` | Context-reset handoff — gated note validation, commit-boundary proof, staleness detection, watchdog refusal |
 | `aizee visual <url> [--matrix]` | Web visual verification matrix — 15 viewports, in-page checks, one-color/invalid screenshots are not proof |
 | `aizee blindeval <init\|build\|seal\|verdict\|tally>` | Blinded A/B skill evaluation — sealed keys, arm-order flips, leak scans void tampered draws |
+| `aizee slop scan [path]` | AI-slop scan for code and prose — swallowed exceptions, vague tests, flag words, restating docstrings; floor violations fail the gate (see `workflows/76-agent-runtime-discipline.md`) |
+| `aizee guard scan [path]` | Banned-pattern enforcement — `shell=True`, blanket type-ignores, weak hashes, `verify=False`, production asserts; mechanical, exit 1 blocks |
+| `aizee steer <post\|drain\|pending>` | Operator steering inbox — mid-run guidance (reprioritize/exclude/hint/abort) without killing the run; archive-first drain loses nothing |
+| `aizee hitl <pending\|decide>` | Human-in-the-loop approval decisions — per-tool-pattern gates, fail-closed timeout, redacted args, redirect support |
+| `aizee plandag <commit\|update\|ready\|fact\|revoke\|status>` | Versioned plan DAG — typed outcomes (`no-finding` is legitimate), prerequisite forms, fact revocation reopens dependent work transitively |
+| `aizee outbounds cap [--file\|--text]` | Tool-output bounds — oversized output spills to workspace with head/tail preview, one huge result cannot blow the context window |
+| `aizee stepbudget status --used N --cap M` | Visible step budget — warn near the cap, graceful hard-stop with final answer instead of runtime-kill momentum loss |
+| `aizee fallback parse <chain>` | Model fallback chain validation — ordered tiers, fatal config/policy/budget errors never walk the chain |
 
 **Event-triggered rules (fire without being asked):**
 
-- When a task's domain matches none of the loaded persona skills → run `aizee find <task description>` before implementing; 381 skills + 89 workflows are indexed (name + triggers + description) even when not persona-mapped.
+- When a task's domain matches none of the loaded persona skills → run `aizee find <task description>` before implementing; 381 skills + 91 workflows are indexed (name + triggers + description) even when not persona-mapped.
 - When the user references a standing/recurring task ("تابع X", "check X again", "follow up", a named routine) → run `aizee routine match "<message>"` before asking for context; ambiguous → present candidates, never guess.
 - After adding/installing a skill → run `aizee skill lock-update`, then `aizee skill lock-check`.
 - After changing an MCP server config → run `aizee mcp freeze <server> --check`.
@@ -300,7 +308,7 @@ aizee/                         # Sovereign root (AIZEE_ROOT)
 ├── aizee_mcp/                 # MCP server (59 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
 ├── skills/                    # 381 persona + lord skills
-├── workflows/                 # 76 trigger-based execution protocols
+├── workflows/                 # 77 trigger-based execution protocols
 ├── rules/                     # Compressed behavioral rules
 ├── tech-stack/                # 291 version-locked stack references
 │   └── spec-driven-templates/ # SDD templates (spec/plan/tasks/constitution/checklist)

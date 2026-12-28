@@ -7,14 +7,14 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="CI status"></a>
     <img src="https://img.shields.io/badge/Version-6.25.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="Version 6.25.0">
-    <img src="https://img.shields.io/badge/Tests-9488%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 9488 passed">
+    <img src="https://img.shields.io/badge/Tests-9817%20passed-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="Tests: 9817 passed">
     <img src="https://img.shields.io/badge/Coverage-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="Coverage 100%">
     <img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="License: MIT">
   </p>
   <p>
     <img src="https://img.shields.io/badge/Personas-29-EC4899?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="29 Personas">
     <img src="https://img.shields.io/badge/Skills-381-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="381 Skills">
-    <img src="https://img.shields.io/badge/Workflows-76-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="76 Workflows">
+    <img src="https://img.shields.io/badge/Workflows-77-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="77 Workflows">
     <img src="https://img.shields.io/badge/Tech--Stack-291-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="291 Tech-Stack refs">
   </p>
   <p>
@@ -66,6 +66,33 @@ A **zero-compromise, version-controlled operating system** that sits between you
 | Guardrails that exist but aren't on the path | **v6: enforcement wired into `Kernel.act()` + every MCP call** |
 
 ---
+
+## What's New in v6.26.0 — Agent Runtime Discipline (decepticon extraction)
+
+A full study of `bittersecurity/decepticon` — a production autonomous agent — converted into eight deterministic runtime machines plus a deepened finish standard, all domain-separated from its security tooling:
+
+- **Wired end-to-end finish standard** — `aizee proof` now refuses "done" unless a passing try is marked `--wired` (executed through the real runtime surface — compiling is not works, tests passing is not wired) and the failure path is declared: `--failure-path` says what breaks and how it was watched breaking, escape hatches are on the record in the receipt.
+- **AI-slop detection** (`aizee slop scan`) — the quality-bar catalogue mechanized for code and prose: swallowed exceptions, vague test names, tautological mocks, flag words, restating docstrings, speculative `**kwargs`. Floor-tier violations fail the gate and are never waivable.
+- **Guard rules + harness gate** (`aizee guard scan`) — banned patterns enforced mechanically: `shell=True` outside allowlisted paths, blanket type-ignores, weak hashes without `usedforsecurity=False`, `verify=False`, production asserts. Now a harness gate scanning 354 production files — the baseline is clean with every waiver on the record.
+- **Output bounds** (`aizee outbounds cap`) — oversized tool output spills to the workspace with head/tail preview; one huge result cannot blow the context window. Hardened against the original's prefix-collision spill ids.
+- **Step budget** (`aizee stepbudget status`) — the budget is visible to the model: warn near the cap, graceful hard-stop with a final answer instead of runtime-kill momentum loss, runway-aware.
+- **Model fallback** (`aizee fallback`) — ordered chain with the critical rule: fatal config/policy/budget errors never walk the chain; events are observable, chains capped at 8 unique models.
+- **Operator steering** (`aizee steer`) — mid-run guidance inbox (reprioritize/exclude/hint/abort-objective); archive-first drain never loses operator input.
+- **HITL approvals** (`aizee hitl`) — per-tool-pattern approval gates with fail-closed timeout, redacted secret args, redirect decisions, audit-only shadow mode; operator approval never overrides deeper gates.
+- **Plan DAG** (`aizee plandag`) — versioned objective graph with typed outcomes (`no-finding` is a legitimate completion), three prerequisite forms, revision-checked commits, and fact revocation that reopens dependent work transitively through a fixed-point cascade.
+- Workflow: `workflows/76-agent-runtime-discipline.md`. All eight packages at 100% branch coverage; the transport layer uses condition-signaled waits that sleep-mocking test harnesses cannot flatten into spin loops.
+
+## What's New in v6.25.0 — Evidence-Driven Finish (100x extraction)
+
+A full study of the 100x-engineer-skill methodology converted into six enforced machines:
+
+- **Proof receipts** (`aizee proof`) — a fix is proven only when the same owner-visible steps fail on the old tree and pass on the new; `finish` refuses without evidence, changed files, a second look, and a mandatory not-checked admission. Sealed receipts survive hand-editing detection.
+- **Verification ledger + AST mutation testing** (`aizee verify`) — a property that never failed proves nothing: `mutate` plants one defect at a time and keeps the first kill as the red run; `gate` blocks finishing on unproven or stale rows.
+- **Independent judge rounds** (`aizee review`) — the builder never marks its own work: lensed rounds (code/product/ship), severity-tagged findings, enforced triage where a blocker cannot be deferred, post-close edit detection.
+- **Context-reset handoff** (`aizee handoff`) — gated note validation with commit-boundary proof, staleness detection, watchdog refusal.
+- **Web visual verification** (`aizee visual`) — 15-viewport matrices with in-page checks; invalid or one-color screenshots are not proof.
+- **Blinded evaluation** (`aizee blindeval`) — sealed keys, arm-order flips, leak scans; verdicts quoting the wrong seal are void.
+- Workflow: `workflows/75-evidence-driven-finish.md`. First real-world catches: the mutation tester found two legitimate survivors on its first run, and the finish gate rejected the extraction's own tests for using two different before/after commands.
 
 ## What's New in v6.24.0 — Skill-Library Routing Hygiene & Zero-Collision Lint
 
@@ -502,7 +529,7 @@ one command that fixes it.
 ├── _bmad/                   # BMAD runtime (config/scripts — gitignored)
 ├── .agents/skills           # Junction distribution for agent harnesses
 ├── deps.yaml                # External dependency manifest (check/install)
-├── workflows/               # 76 trigger-based execution protocols
+├── workflows/               # 77 trigger-based execution protocols
 ├── rules/                   # Compressed behavioral rules
 ├── tech-stack/              # 291 version-locked stack references
 ├── dashboard/               # Web dashboard (Python stdlib HTTP)

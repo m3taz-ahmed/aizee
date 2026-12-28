@@ -6,14 +6,14 @@
   <p>
     <a href="https://github.com/m3taz-ahmed/aizee/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/m3taz-ahmed/aizee/validate.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=1a1a2e" alt="حالة CI"></a>
     <img src="https://img.shields.io/badge/%D8%A5%D8%B5%D8%AF%D8%A7%D8%B1-6.25.0-6C63FF?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="الإصدار 6.25.0">
-    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-9488%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="9488 اختبار ناجح">
+    <img src="https://img.shields.io/badge/%D8%A7%D8%AE%D8%AA%D8%A8%D8%A7%D8%B1%D8%A7%D8%AA-9817%20%D9%86%D8%A7%D8%AC%D8%AD-00C896?style=for-the-badge&logo=pytest&logoColor=white&labelColor=1a1a2e" alt="9817 اختبار ناجح">
     <img src="https://img.shields.io/badge/%D8%AA%D8%BA%D8%B7%D9%8A%D8%A9-100%25-10B981?style=for-the-badge&logo=codecov&logoColor=white&labelColor=1a1a2e" alt="تغطية 100%">
     <img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B1%D8%AE%D8%B5%D8%A9-MIT-3B82F6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=1a1a2e" alt="الرخصة: MIT">
   </p>
   <p>
     <img src="https://img.shields.io/badge/%D8%B4%D8%AE%D8%B5%D9%8A%D8%A7%D8%AA-29-EC4899?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="29 شخصية">
     <img src="https://img.shields.io/badge/%D9%85%D9%87%D8%A7%D8%B1%D8%A7%D8%AA-381-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="381 مهارة">
-    <img src="https://img.shields.io/badge/%D8%B3%D9%8A%D8%B1_%D8%A7%D9%84%D8%B9%D9%85%D9%84-76-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="76 سير عمل">
+    <img src="https://img.shields.io/badge/%D8%B3%D9%8A%D8%B1_%D8%A7%D9%84%D8%B9%D9%85%D9%84-77-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="77 سير عمل">
     <img src="https://img.shields.io/badge/%D9%85%D8%B1%D8%A7%D8%AC%D8%B9_%D8%AA%D9%82%D9%86%D9%8A%D8%A9-291-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="291 مرجع تقنية">
   </p>
   <p>
@@ -65,6 +65,33 @@ $ aizee doctor --json | jq .verdict
 | حواجز حماية موجودة لكن خارج المسار | **v6: الإنفاذ مربوط بـ `Kernel.act()` وكل استدعاء MCP** |
 
 ---
+
+## الجديد في v6.26.0 — انضباط تشغيل الوكيل (استخلاص decepticon)
+
+دراسة كاملة لريبو `bittersecurity/decepticon` — وكيل مستقل production — اتحولت لتمن آلات runtime حتمية زائد تعميق لمعيار الإنهاء، كلها منفصلة عن الدومين الأمني بتاعه:
+
+- **معيار wired end-to-end للإنهاء** — `aizee proof` بقى يرفض "خلصت" إلا لو في try ناجحة متعلّم عليها `--wired` (اتنفذت عبر سطح التشغيل الحقيقي — الترجمة مش شغل، ونجاح الاختبارات مش wiring) ومسار الفشل متصرّح عنه: `--failure-path` بيقول إيه اللي بيكسر وإزاي اتفرجنا عليه وهو بيكسر، ومخارج الهروب مسجلة في الإيصال.
+- **كشف AI-slop** (`aizee slop scan`) — كتالوج معيار الجودة متطبّق آليًا على الكود والنثر: استثناءات مبلوعة، أسماء اختبارات غامضة، موكات tautological، كلمات الديكور، docstrings بتعيد التوقيع. مخالفات الـfloor بتسقط البوابة ومش قابلة للتنازل أبدًا.
+- **قواعد الحراسة + بوابة harness** (`aizee guard scan`) — الأنماط الممنوعة متنفَّذ آليًا: `shell=True` بره المسارات المصرّح بها، type-ignore شامل، هاشات ضعيفة، `verify=False`، asserts في الإنتاج. بقت بوابة harness بتمسح 354 ملف إنتاج — خط الأساس نضيف وكل تنازل مسجَّل.
+- **قيود المخرجات** (`aizee outbounds cap`) — مخرجات الأدوات الضخمة بتتسكب لمساحة العمل مع معاينة رأس/ذيل؛ نتيجة ضخمة واحدة مش هتفجر نافذة السياق. متحصّنة ضد تصادم بادئة الـspill في الأصل.
+- **ميزانية الخطوات** (`aizee stepbudget status`) — الميزانية مرئية للموديل نفسه: تحذير قرب الحد، وإيقاف نهائي نظيف بإجابة أخيرة بدل موت الرن وضياع الزخم، وواعي بالـrunway.
+- **fallback للموديلات** (`aizee fallback`) — سلسلة مرتبة بقاعدة حرجة: أخطاء config/policy/budget القاتلة مبتعدّيش على السلسلة أبدًا؛ الأحداث مرصودة والسلاسل محدودة بـ8 موديلات فريدة.
+- **توجيه المشغّل** (`aizee steer`) — صندوق توجيه أثناء الرن (إعادة أولويات/استثناء/تلميح/إجهاض هدف)؛ التفريغ بيؤرشف الأول فمش بيضيع أي إدخال من المشغّل.
+- **موافقات HITL** (`aizee hitl`) — بوابات موافقة لكل نمط-أداة مع timeout يقفل-عند-الفشل، وسائط سرية محجوبة، قرارات redirect، ووضع audit-only للتظليل؛ موافقة المشغّل مبتتجاوزش البوابات الأعمق.
+- **DAG الخطة** (`aizee plandag`) — رسم أهداف مُرقَّم بنتائج مُنوَّعة (`no-finding` إتمام شرعي)، تلات صيغ متطلبات، commits مفحوصة المراجعة، وإبطال facts بيعيد فتح الشغل المعتمد عليها بشكل transitively عبر سلسلة نقطة-ثابتة.
+- سير العمل: `workflows/76-agent-runtime-discipline.md`. الباكدجات التمانية كلها بتغطية فروع 100%؛ وطبقة النقل بتستخدم انتظارًا مُشارًا بالـcondition مش بيتحول لدوران تحت محاكاة الـsleep في الاختبارات.
+
+## الجديد في v6.25.0 — الإنهاء المُثبت بالأدلة (استخلاص 100x)
+
+دراسة كاملة لمنهجية 100x-engineer-skill اتحولت لست آلات منفَّذة:
+
+- **إيصالات الإثبات** (`aizee proof`) — الإصلاح مثبت بس لما نفس الخطوات المرئية للمالك تفشل على الشجرة القديمة وتنجح على الجديدة؛ `finish` بيرفض بدون دليل وملفات متغيرة ونظرة تانية واعتراف إجباري باللي مش متفحص. الإيصالات مختومة ضد التعديل اليدوي.
+- **سجل التحقق + اختبار طفرات AST** (`aizee verify`) — خاصية مافشلتش أبدًا مش بتثبت حاجة: `mutate` بيزرع عيبًا واحدًا في المرة وبيحتفظ بأول قتل كرن أحمر؛ `gate` بيمنع الإنهاء على صفوف غير مثبتة أو قديمة.
+- **جولات القاضي المستقل** (`aizee review`) — البنّاء مش بيصحح شغل نفسه: جولات بعدسات (كود/منتج/شحن)، نتائج موسومة بالخطورة، triage منفَّذ البلاكر فيه مش بيتأجل، وكشف تعديل ما بعد الإغلاق.
+- **هاندأوف إعادة ضبط السياق** (`aizee handoff`) — تحقق مبوَّب من الملاحظة مع إثبات حدود-الكوميت، كشف تقادم، ورفض تحت المراقبة.
+- **التحقق البصري للويب** (`aizee visual`) — مصفوفات 15 viewport بفحوصات داخل-الصفحة؛ الاسكرينشوت المعطوب أو أحادي اللون مش إثبات.
+- **التقييم الأعمى** (`aizee blindeval`) — مفاتيح مختومة، قلّبات ترتيب الأذرع، مسح تسريب؛ الأحكام اللي بتستشهد بختم غلط باطلة.
+- سير العمل: `workflows/75-evidence-driven-finish.md`. أول صيد واقعي: اختبار الطفرات لقى ناجيين شرعيين من أول تشغيل، وبوابة الإنهاء رفضت اختبارات الاستخلاص نفسها لاستخدامها أمرين مختلفين قبل/بعد.
 
 ## الجديد في v6.24.0 — نظافة توجيه مكتبة المهارات وصفر تصادمات في اللينت
 
@@ -129,7 +156,7 @@ $ aizee doctor --json | jq .verdict
 - **مانيفست gitagent** (`runtime/gitagent.py`) — `aizee agent manifest [--write]` بيطلّع `agent.yaml` بـ spec_version `0.1.0` مبني من نفس فهرس الاكتشاف بتاع `skill-index.json`.
 - **نقل محتوى** — `agentic-code-review` (مراجعة ببوابة ثقة: فلتر ≥80%، سلم severity، شرط الدليل الحرفي) + ست حزم جديدة كليًا: `network-diagnostics` و`defi-evm-security` و`e2e-testing-playwright` و`fsharp-patterns` و`perl-patterns` و`rails-patterns`.
 
-## الجديد في v6.25.0 — درايفرات متكيفة مع الجهاز وضمان الإصدار
+## الجديد في v6.13.0 — درايفرات متكيفة مع الجهاز وضمان الإصدار
 
 موجة تبنّي من تقرير الدراسة (`docs/studies/study-stickman-apkstart-2026-11-18.md`):
 
