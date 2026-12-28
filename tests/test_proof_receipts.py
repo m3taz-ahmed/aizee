@@ -16,7 +16,7 @@ import pytest
 
 from runtime.proof import ProofError, ProofManager, ProofState
 from runtime.proof.gittree import changed_files, head_commit, snapshot
-from runtime.proof.models import ProofKind
+from runtime.proof.models import Proof, ProofKind
 from runtime.proof.runner import did_not_run, last_line, run_command
 from runtime.proof.sealing import load_key, seal, verify
 
@@ -366,8 +366,11 @@ class TestFinishGate:
         mgr.start("fix", "cart total is wrong")
         mgr.try_command(None, "run the cart check", cmd_app(), before=True)
         (root / "app.py").write_text("print('fixed')\n", encoding="utf-8")
-        mgr.try_command(None, "run the cart check", cmd_app())
-        return mgr.finish(not_checked=["nothing"])
+        mgr.try_command(None, "run the cart check", cmd_app(), wired=True)
+        return mgr.finish(
+            not_checked=["nothing"],
+            failure_path="ran the cart check against an empty cart — exits 2 with a clean message",
+        )
 
     def test_full_fix_flow(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
         result = self._fix_proven(repo_mgr, tmp_path)
@@ -446,7 +449,12 @@ class TestFinishGate:
         repo_mgr.try_command(None, "use the feature", cmd_pass())
         (tmp_path / "app.py").write_text("print('v2')\n", encoding="utf-8")
         repo_mgr.try_command(None, "use the feature", cmd_pass())
-        result = repo_mgr.finish(not_checked=["nothing"], no_review="no second agent available offline")
+        result = repo_mgr.finish(
+            not_checked=["nothing"],
+            no_review="no second agent available offline",
+            no_wire="feature is library-internal, no user surface",
+            no_failure_path="pure addition, nothing to break",
+        )
         assert "proof" in result
         proof = repo_mgr.get(result["proof"])
         assert proof.review is not None and proof.review["looked"] is False
@@ -459,6 +467,8 @@ class TestFinishGate:
         result = repo_mgr.finish(
             not_checked=["nothing"],
             review={"by": "reviewer-agent", "note": "works, no drift"},
+            no_wire="feature is library-internal, no user surface",
+            failure_path="passed a corrupt payload — rejected with a typed error",
         )
         proof = repo_mgr.get(result["proof"])
         assert proof.review is not None and proof.review["looked"] is True
@@ -481,8 +491,11 @@ class TestFinishGate:
         mgr.start("fix", "cart total is wrong")
         mgr.try_command(None, "run the cart check", cmd_app(), before=True)
         (root / "app.py").write_text("print('fixed')\n", encoding="utf-8")
-        mgr.try_command(None, "run the cart check", cmd_app())
-        return mgr.finish(not_checked=["edge case with empty cart"])
+        mgr.try_command(None, "run the cart check", cmd_app(), wired=True)
+        return mgr.finish(
+            not_checked=["edge case with empty cart"],
+            no_failure_path="no failure mode beyond the bug itself",
+        )
 
     def test_again_reruns_commands(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
         repo_mgr.start("feature", "add thing")
@@ -505,8 +518,11 @@ class TestFinishGate:
         (tmp_path / "app.py").write_text("print('v2')\n", encoding="utf-8")
         shot_after = tmp_path / "after.png"
         shot_after.write_bytes(make_png(300, 300, seed=5))
-        repo_mgr.try_shot(None, "the cart screen", shot_after)
-        result = repo_mgr.finish(not_checked=["nothing"])
+        repo_mgr.try_shot(None, "the cart screen", shot_after, wired=True)
+        result = repo_mgr.finish(
+            not_checked=["nothing"],
+            no_failure_path="rendering-only change, failure is the bug itself",
+        )
         assert "proof" in result
 
     def test_identical_shots_do_not_count(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
@@ -570,7 +586,10 @@ class TestFinishEdgeBranches:
         repo_mgr.try_shot(None, "the cart screen", _write_png(repo_mgr, seed=2))
         # remove the before picture so reading it raises OSError
         (repo_mgr.proofs_dir / repo_mgr.pick(None).id / before.shot).unlink()
-        result = repo_mgr.finish(not_checked=["nothing"])
+        result = repo_mgr.finish(
+            not_checked=["nothing"], no_wire="rendering probe only",
+            no_failure_path="no behavior change",
+        )
         receipt_file = repo_mgr.proofs_dir / result["proof"] / "RECEIPT.md"
         assert receipt_file.exists()
 
@@ -810,6 +829,139 @@ class TestReceiptSections:
             out = repo_mgr.proofs_dir / proof.id / entry.output
             if out.exists():
                 out.unlink()
-        result = repo_mgr.finish(not_checked=["nothing"])
+        result = repo_mgr.finish(
+            not_checked=["nothing"], no_wire="receipt-formatting probe only",
+            no_failure_path="no behavior change",
+        )
         text = (repo_mgr.proofs_dir / result["proof"] / "RECEIPT.md").read_text(encoding="utf-8")
         assert "(full output:" not in text
+
+
+# ---------------------------------------------------------------------------
+# the wired end-to-end standard (piece 2, decepticon extraction)
+# ---------------------------------------------------------------------------
+
+
+@needs_git
+class TestWiredGate:
+    def _fix_ready(self, mgr: ProofManager, root: Path, wired: bool) -> None:
+        mgr.start("fix", "cart total is wrong")
+        mgr.try_command(None, "run the cart check", cmd_app(), before=True)
+        (root / "app.py").write_text("print('fixed')\n", encoding="utf-8")
+        mgr.try_command(None, "run the cart check", cmd_app(), wired=wired)
+
+    def test_unwired_passing_try_refused(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        self._fix_ready(repo_mgr, tmp_path, wired=False)
+        with pytest.raises(ProofError) as exc:
+            repo_mgr.finish(not_checked=["nothing"], no_failure_path="n/a")
+        assert "wired end-to-end" in str(exc.value)
+
+    def test_no_wire_escape_hatch_accepted(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        self._fix_ready(repo_mgr, tmp_path, wired=False)
+        result = repo_mgr.finish(
+            not_checked=["nothing"],
+            no_wire="the fix is inside a library with no operator surface",
+            no_failure_path="failure is the bug itself",
+        )
+        proof = repo_mgr.get(result["proof"])
+        assert proof.wired is not None and proof.wired["met"] is False
+        assert "library" in proof.wired["why"]
+
+    def test_wired_try_records_met(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        self._fix_ready(repo_mgr, tmp_path, wired=True)
+        result = repo_mgr.finish(not_checked=["nothing"], no_failure_path="n/a")
+        proof = repo_mgr.get(result["proof"])
+        assert proof.wired is not None and proof.wired["met"] is True
+        assert proof.wired["tries"]
+
+    def test_wired_check_try_does_not_count(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        repo_mgr.start("fix", "cart total is wrong")
+        repo_mgr.try_command(None, "run the cart check", cmd_app(), before=True)
+        (tmp_path / "app.py").write_text("print('fixed')\n", encoding="utf-8")
+        repo_mgr.try_command(None, "the project's own tests", cmd_app(), wired=True, check=True)
+        with pytest.raises(ProofError) as exc:
+            repo_mgr.finish(not_checked=["nothing"], no_failure_path="n/a")
+        assert "wired end-to-end" in str(exc.value)
+
+    def test_wired_failing_try_does_not_count(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        repo_mgr.start("fix", "cart total is wrong")
+        repo_mgr.try_command(None, "run the cart check", cmd_app(), before=True)
+        (tmp_path / "app.py").write_text("print('fixed')\n", encoding="utf-8")
+        repo_mgr.try_command(None, "run the cart check", cmd_fail(), wired=True)
+        with pytest.raises(ProofError) as exc:
+            repo_mgr.finish(not_checked=["nothing"], no_failure_path="n/a")
+        message = str(exc.value)
+        assert "wired end-to-end" in message or "still fails" in message
+
+    def test_failure_path_silence_refused(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        self._fix_ready(repo_mgr, tmp_path, wired=True)
+        with pytest.raises(ProofError) as exc:
+            repo_mgr.finish(not_checked=["nothing"])
+        assert "failure path" in str(exc.value)
+
+    def test_failure_path_recorded(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        self._fix_ready(repo_mgr, tmp_path, wired=True)
+        result = repo_mgr.finish(
+            not_checked=["nothing"],
+            failure_path="fed corrupt input — exits 2 with a typed error",
+        )
+        proof = repo_mgr.get(result["proof"])
+        assert proof.failure_path is not None and proof.failure_path["verified"] is True
+        assert "corrupt input" in proof.failure_path["what"]
+
+    def test_no_failure_path_recorded(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        self._fix_ready(repo_mgr, tmp_path, wired=True)
+        result = repo_mgr.finish(
+            not_checked=["nothing"], no_failure_path="pure addition, nothing to break"
+        )
+        proof = repo_mgr.get(result["proof"])
+        assert proof.failure_path is not None and proof.failure_path["verified"] is False
+
+    def test_receipt_wired_sections(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        self._fix_ready(repo_mgr, tmp_path, wired=True)
+        result = repo_mgr.finish(
+            not_checked=["nothing"],
+            failure_path="watched it break on corrupt input",
+        )
+        receipt = result["receipt"]
+        assert "Wired end-to-end" in receipt
+        assert "Failure path" in receipt
+        assert "verified" in receipt
+        assert "wired" in receipt  # the *(wired)* table marker
+
+    def test_receipt_escape_hatch_sections(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        self._fix_ready(repo_mgr, tmp_path, wired=False)
+        result = repo_mgr.finish(
+            not_checked=["nothing"],
+            no_wire="no operator surface",
+            no_failure_path="nothing to break",
+        )
+        receipt = result["receipt"]
+        assert "no wire-through" in receipt
+        assert "none verified" in receipt
+
+    def test_again_preserves_wired(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        repo_mgr.start("feature", "add thing")
+        repo_mgr.try_command(None, "run it", cmd_pass(), wired=True)
+        (tmp_path / "app.py").write_text("print('v2')\n", encoding="utf-8")
+        repo_mgr.again()
+        proof = repo_mgr.pick(None)
+        latest = proof.latest(before=False)
+        assert any(entry.wired for entry in latest.values())
+
+    def test_wired_serialization_round_trip(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        self._fix_ready(repo_mgr, tmp_path, wired=True)
+        proof = repo_mgr.pick(None)
+        restored = Proof.from_dict(proof.to_dict())
+        assert any(entry.wired for entry in restored.tries)
+
+
+def test_open_proof_receipt_omits_wired_sections(repo_mgr: ProofManager) -> None:
+    """A receipt built before finishing carries no wired/failure-path sections."""
+    from runtime.proof.receipt import build_receipt
+
+    repo_mgr.start("fix", "the bug")
+    proof = repo_mgr.pick(None)
+    receipt = build_receipt(proof, repo_mgr.proofs_dir)
+    assert "Wired end-to-end" not in receipt
+    assert "Failure path" not in receipt

@@ -20,14 +20,25 @@ fixed.
 aizee proof start fix "<what the owner asked>"
 aizee proof try "<what you try>" --run "<command>" --before   # on the broken code
 # ... make the fix ...
-aizee proof try "<same steps>" --run "<same command>"          # on the fixed code
-aizee proof finish --not-checked "edge case X" --not-checked "performance"
+aizee proof try "<same steps>" --run "<same command>" --wired  # on the fixed code
+aizee proof finish --not-checked "edge case X"   --failure-path "<what breaks and how you watched it break>"
 ```
 
 - `finish` refuses (structured `NOT_PROVEN`) without the before/after pair.
+- **The wired end-to-end standard** (decepticon extraction, 2026-12):
+  compiling is not works; tests passing is not wired. At least one passing
+  non-check try must carry `--wired` — executed through the real runtime
+  surface the owner touches — or the finisher declares why no wire-through
+  applies with `--no-wire "<why>"`. The escape hatch is on the record, in
+  the receipt.
+- **The failure path is verified, not assumed.** `finish` requires
+  `--failure-path "<what breaks and how you watched it break>"` or
+  `--no-failure-path "<why none applies>"` — silence is not an option, and
+  either way the declaration lands in the receipt.
 - The receipt is a Markdown table: what was tried, before/after outcome,
-  changed files, second-look status, and what was NOT checked — the
-  not-checked admission is mandatory.
+  changed files, second-look status, wired verification, failure-path
+  verification, and what was NOT checked — the not-checked admission is
+  mandatory.
 - `aizee proof again` re-runs every command on the code as it is now —
   staleness detection. Pictures whose files changed are named for retake.
 

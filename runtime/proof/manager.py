@@ -187,10 +187,17 @@ class ProofManager(FinishMixin):
         expect: str = "",
         before: bool = False,
         check: bool = False,
+        wired: bool = False,
         cwd: str = ".",
         timeout_s: int = TRY_TIMEOUT_S,
     ) -> ProofTry:
-        """Run *run* as the owner would and record exactly what happened."""
+        """Run *run* as the owner would and record exactly what happened.
+
+        ``wired`` declares that this try exercises the real runtime surface —
+        the command a user actually types, the endpoint a client actually
+        hits — as opposed to an isolated unit-level probe. Compiling is not
+        works; tests passing is not wired.
+        """
         proof = self._must_be_open(self.pick(proof_id))
         if not _one_line(what):
             raise ProofError("WHAT_REQUIRED", "say what you tried, in words the owner would use")
@@ -204,12 +211,12 @@ class ProofManager(FinishMixin):
                 f"'{run}' did not start (exit {result['exit']}), so nothing was recorded — "
                 + (last_line(result["output"]) or "check the command"),
             )
-        entry = self._record_command(proof, what, run, expect, before, check, cwd, result)
+        entry = self._record_command(proof, what, run, expect, before, check, wired, cwd, result)
         return entry
 
     def _record_command(
         self, proof: Proof, what: str, run: str, expect: str,
-        before: bool, check: bool, cwd: str, result: dict[str, Any],
+        before: bool, check: bool, wired: bool, cwd: str, result: dict[str, Any],
     ) -> ProofTry:
         number = len(proof.tries) + 1
         out_name = f"try-{number}.txt"
@@ -218,7 +225,8 @@ class ProofManager(FinishMixin):
         (self.proofs_dir / proof.id / out_name).write_text(out_text + tail + "\n", encoding="utf-8")
         missing = bool(expect) and expect not in result["output"]
         entry = ProofTry(
-            what=_one_line(what), before=before, check=check, run=run, expect=expect, cwd=cwd,
+            what=_one_line(what), before=before, check=check, wired=wired,
+            run=run, expect=expect, cwd=cwd,
             n=number, at=_now(), tree=self._snapshot(), exit=result["exit"],
             timed_out=result["timed_out"], missing=missing,
             passed=result["exit"] == 0 and not missing, said=last_line(result["output"]),
@@ -228,8 +236,14 @@ class ProofManager(FinishMixin):
         self._save(proof)
         return entry
 
-    def try_shot(self, proof_id: str | None, what: str, image: Path, before: bool = False) -> ProofTry:
-        """Record a screenshot the agent took — new, PNG, and not blank."""
+    def try_shot(
+        self, proof_id: str | None, what: str, image: Path, before: bool = False, wired: bool = False
+    ) -> ProofTry:
+        """Record a screenshot the agent took — new, PNG, and not blank.
+
+        ``wired`` declares the picture shows the real surface a user sees,
+        not a test harness rendering.
+        """
         proof = self._must_be_open(self.pick(proof_id))
         if not _one_line(what):
             raise ProofError("WHAT_REQUIRED", "say what the picture shows, in plain words")
@@ -252,7 +266,7 @@ class ProofManager(FinishMixin):
         shutil.copyfile(source, self.proofs_dir / proof.id / name)
         entry = ProofTry(
             what=_one_line(what), before=before, shot=name, n=number,
-            at=_now(), tree=self._snapshot(), passed=True,
+            at=_now(), tree=self._snapshot(), passed=True, wired=wired,
         )
         proof.tries.append(entry)
         self._save(proof)
@@ -273,7 +287,7 @@ class ProofManager(FinishMixin):
             if entry.run:
                 done.append(self.try_command(
                     proof.id, entry.what, entry.run, entry.expect,
-                    entry.before, entry.check, entry.cwd, timeout_s,
+                    entry.before, entry.check, entry.wired, entry.cwd, timeout_s,
                 ))
         tree = self._snapshot()
         stale_pictures = [e.what for e in latest.values() if e.shot and e.tree != tree]

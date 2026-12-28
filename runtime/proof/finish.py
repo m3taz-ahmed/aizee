@@ -76,6 +76,9 @@ class FinishMixin:
         not_checked: list[str] | None = None,
         review: dict[str, Any] | None = None,
         no_review: str = "",
+        failure_path: str = "",
+        no_failure_path: str = "",
+        no_wire: str = "",
     ) -> dict[str, Any]:
         """Close the proof and write the receipt — or refuse, naming why.
 
@@ -83,9 +86,17 @@ class FinishMixin:
         pass ``["nothing"]`` when nothing is left unchecked. Features get
         one second look: ``review`` records it, ``no_review`` says why it
         could not happen — silence is not an option.
+
+        The wired end-to-end standard (ported from decepticon): compiling
+        is not works, tests passing is not wired. At least one passing
+        non-check try must be marked ``wired`` — executed through the real
+        runtime surface — or the finisher declares why no wire-through
+        applies with ``no_wire``. The failure path is verified, not assumed:
+        ``failure_path`` names what failure mode was exercised and how;
+        ``no_failure_path`` says why none applies. Silence is not an option.
         """
         proof = self._must_be_open(self.pick(proof_id))
-        errors = self._gate_errors(proof, review, no_review)
+        errors = self._gate_errors(proof, review, no_review, failure_path, no_failure_path, no_wire)
         gaps = [_one_line(g) for g in (not_checked or []) if _one_line(g)]
         if not gaps:
             errors.append(
@@ -102,6 +113,8 @@ class FinishMixin:
         proof.finished_at = _now()
         proof.changed = self._changed(proof.start, self._snapshot())
         proof.review = self._review_record(proof, review, no_review)
+        proof.wired = self._wired_record(proof, no_wire)
+        proof.failure_path = self._failure_path_record(failure_path, no_failure_path)
         proof.not_checked = normalized
         self._save(proof)
         receipt = build_receipt(proof, self.proofs_dir, full=True)
@@ -111,7 +124,8 @@ class FinishMixin:
     # -- validation pieces -----------------------------------------------------
 
     def _gate_errors(
-        self, proof: Proof, review: dict[str, Any] | None, no_review: str
+        self, proof: Proof, review: dict[str, Any] | None, no_review: str,
+        failure_path: str = "", no_failure_path: str = "", no_wire: str = "",
     ) -> list[str]:
         errors: list[str] = []
         tree = self._snapshot()
@@ -134,7 +148,55 @@ class FinishMixin:
         review_error = self._review_error(proof, review, no_review)
         if review_error:
             errors.append(review_error)
+        wired_error = self._wired_error(proof, no_wire)
+        if wired_error:
+            errors.append(wired_error)
+        failure_error = self._failure_path_error(failure_path, no_failure_path)
+        if failure_error:
+            errors.append(failure_error)
         return errors
+
+    # -- the wired end-to-end standard -----------------------------------------
+
+    @staticmethod
+    def _wired_passing(proof: Proof) -> list[ProofTry]:
+        after = proof.latest(before=False)
+        return [
+            entry for entry in after.values()
+            if entry.wired and not entry.check and entry.passed
+        ]
+
+    def _wired_error(self, proof: Proof, no_wire: str) -> str | None:
+        if self._wired_passing(proof) or _one_line(no_wire):
+            return None
+        return (
+            "nothing shows the change wired end-to-end — tests passing is not wired: "
+            "run the real surface the owner touches and record it with `aizee proof try ... --wired`, "
+            "or, when no wire-through applies to this change, say why with --no-wire '<why>'"
+        )
+
+    @staticmethod
+    def _wired_record(proof: Proof, no_wire: str) -> dict[str, Any]:
+        wired = FinishMixin._wired_passing(proof)
+        if wired:
+            return {"met": True, "tries": [entry.n for entry in wired]}
+        return {"met": False, "why": _one_line(no_wire)}
+
+    @staticmethod
+    def _failure_path_error(failure_path: str, no_failure_path: str) -> str | None:
+        if _one_line(failure_path) or _one_line(no_failure_path):
+            return None
+        return (
+            "the failure path is verified, not assumed — pass --failure-path "
+            "'<what breaks and how you watched it break>', or, when no failure mode "
+            "applies to this change, say why with --no-failure-path '<why>'"
+        )
+
+    @staticmethod
+    def _failure_path_record(failure_path: str, no_failure_path: str) -> dict[str, Any]:
+        if _one_line(failure_path):
+            return {"verified": True, "what": _one_line(failure_path)}
+        return {"verified": False, "why": _one_line(no_failure_path)}
 
     def _staleness_errors(self, tree: str | None, after: dict[str, ProofTry]) -> list[str]:
         stale = [entry for entry in after.values() if tree and entry.tree != tree]

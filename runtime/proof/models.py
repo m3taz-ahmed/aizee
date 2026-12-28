@@ -55,6 +55,7 @@ class ProofTry:
     what: str
     before: bool = False
     check: bool = False
+    wired: bool = False
     run: str = ""
     expect: str = ""
     cwd: str = "."
@@ -81,6 +82,7 @@ class ProofTry:
             "what": self.what,
             "before": self.before,
             "check": self.check,
+            "wired": self.wired,
             "run": self.run,
             "expect": self.expect,
             "cwd": self.cwd,
@@ -102,6 +104,7 @@ class ProofTry:
             what=str(data.get("what", "")),
             before=bool(data.get("before", False)),
             check=bool(data.get("check", False)),
+            wired=bool(data.get("wired", False)),
             run=str(data.get("run", "")),
             expect=str(data.get("expect", "")),
             cwd=str(data.get("cwd", ".")),
@@ -134,6 +137,8 @@ class Proof:
     changed: list[str] | None = None
     review: dict[str, Any] | None = None
     not_checked: list[str] = field(default_factory=list)
+    wired: dict[str, Any] | None = None
+    failure_path: dict[str, Any] | None = None
     dropped: dict[str, str] | None = None
     version: int = 1
 
@@ -168,6 +173,8 @@ class Proof:
             "changed": self.changed,
             "review": self.review,
             "not_checked": list(self.not_checked),
+            "wired": self.wired,
+            "failure_path": self.failure_path,
             "dropped": self.dropped,
         }
 
@@ -187,5 +194,7 @@ class Proof:
             changed=data.get("changed"),
             review=data.get("review"),
             not_checked=[str(g) for g in data.get("not_checked", [])],
+            wired=data.get("wired"),
+            failure_path=data.get("failure_path"),
             dropped=data.get("dropped"),
         )

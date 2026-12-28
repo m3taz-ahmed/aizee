@@ -69,6 +69,8 @@ def build_receipt(proof: Proof, proofs_dir: Path, full: bool = False) -> str:
     lines.extend(_checks_section(checks))
     lines.extend(_changed_section(proof))
     lines.extend(_review_section(proof))
+    lines.extend(_wired_section(proof))
+    lines.extend(_failure_path_section(proof))
     unchecked = "; ".join(_cell(g) for g in proof.not_checked) or "nothing — the agent declared everything checked"
     lines.extend([f"**Not checked:** {unchecked}", ""])
     lines.extend(_honesty_lines(used))
@@ -82,7 +84,8 @@ def _table(before: dict[str, ProofTry], used: list[tuple[str, ProofTry]], full: 
     header = ["| Tried | Before | After |", "|---|---|---|"] if any_before else ["| Tried | Result |", "|---|---|"]
     rows = []
     for key, entry in used:
-        cells = [_cell(entry.what)]
+        what = _cell(entry.what) + (" *(wired)*" if entry.wired else "")
+        cells = [what]
         if any_before:
             cells.append(_was(before.get(key), full))
         cells.append(_was(entry, full))
@@ -122,6 +125,35 @@ def _review_section(proof: Proof) -> list[str]:
         detail = f" — {note}" if note else ""
         return [f"**Second look:** a separate reviewer{who} checked the result{detail}", ""]
     return [f"**Second look:** none, {_cell(str(review.get('why', '')))}", ""]
+
+
+def _wired_section(proof: Proof) -> list[str]:
+    wired = proof.wired
+    if not wired:
+        return []
+    if wired.get("met"):
+        tries = wired.get("tries") or []
+        detail = f" — recorded as {'try' if len(tries) == 1 else 'tries'} " + ", ".join(
+            f"#{n}" for n in tries
+        ) if tries else ""
+        return [
+            "**Wired end-to-end:** yes — the real surface the owner touches was run, "
+            "not only tested" + detail,
+            "",
+        ]
+    return [
+        f"**Wired end-to-end:** no wire-through, {_cell(str(wired.get('why', '')))}",
+        "",
+    ]
+
+
+def _failure_path_section(proof: Proof) -> list[str]:
+    failure = proof.failure_path
+    if not failure:
+        return []
+    if failure.get("verified"):
+        return [f"**Failure path:** verified — {_cell(str(failure.get('what', '')))}", ""]
+    return [f"**Failure path:** none verified, {_cell(str(failure.get('why', '')))}", ""]
 
 
 def _honesty_lines(used: list[tuple[str, ProofTry]]) -> list[str]:

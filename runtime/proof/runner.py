@@ -45,6 +45,7 @@ def _kill_tree(pid: int) -> None:
 def run_command(command: str, cwd: Path, timeout_s: int) -> dict[str, Any]:
     """Run *command*, capturing combined output; kill the tree on timeout."""
     try:
+        # guard-waive:shell-true proof receipts run the owner-visible command verbatim — the shell string is the artifact being proven
         proc = subprocess.Popen(
             command,
             shell=True,
