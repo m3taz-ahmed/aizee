@@ -358,6 +358,7 @@ class HandoffManager:
         trigger = last if last and last.get("verdict") == "HANDOFF" else None
         at = timestamp()
         compact = re.sub(r"[-:]", "", at)
+        # guard-waive:assert-in-prod problems raise above when there is no commit — invariant witness
         assert commit is not None  # problems raise above when there is no commit
         handoff_id = f"{compact}-{commit[:7]}"
         record = {

@@ -178,6 +178,7 @@ class VerifyLedger:
     def run_command(self, command: str, timeout_s: int, cwd: Path | None = None) -> dict[str, Any]:
         """The command is the shell's, so it works with the shell of the machine."""
         try:
+            # guard-waive:shell-true ledger property commands are owner-authored shell strings by design — same trust level as the Makefile
             proc = subprocess.run(
                 command, shell=True, cwd=cwd or self.project_root,
                 capture_output=True, text=True, timeout=timeout_s, errors="replace",

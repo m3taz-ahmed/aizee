@@ -250,6 +250,7 @@ class VectorMemory:
         except RuntimeError as exc:
             logger.warning("Vector embed failed for batch: %s", exc)
             return
+        # guard-waive:assert-in-prod numpy availability is established before these paths — type narrowing witness
         assert np is not None  # narrowed for type checkers
         u64s = np.array([_mem_id_to_uint64(mid) for mid in mem_ids], dtype=np.uint64)
         for u64, mid in zip(u64s, mem_ids, strict=True):
@@ -275,6 +276,7 @@ class VectorMemory:
             present = [u for u in u64s if str(int(u)) in self.id_map]
             if not present:
                 return []
+            # guard-waive:assert-in-prod numpy availability is established before these paths — type narrowing witness
             assert np is not None  # narrowed for type checkers
             allowlist = np.array(present, dtype=np.uint64)
         scores, ids_arr = self.index.search(vector, k=k, allowlist=allowlist)
@@ -296,6 +298,7 @@ class VectorMemory:
         """Remove a batch of memories and persist the index once."""
         if not self.is_available() or not mem_ids:
             return
+        # guard-waive:assert-in-prod numpy availability is established before these paths — type narrowing witness
         assert np is not None  # narrowed for type checkers
         u64s = np.array([_mem_id_to_uint64(mid) for mid in mem_ids], dtype=np.uint64)
         popped: list[tuple[str, str | None]] = []
@@ -402,6 +405,7 @@ class VectorStore:
         filter_metadata: dict[str, Any] | None,
     ) -> list[tuple[int, float]]:
         """Numpy-accelerated brute-force search."""
+        # guard-waive:assert-in-prod numpy availability is established before these paths — type narrowing witness
         assert np is not None
         query = np.array(query_vector, dtype=np.float32)
         vectors = np.array(self._vectors, dtype=np.float32)
@@ -473,6 +477,7 @@ class VectorStore:
         non-matching vectors during scoring rather than after top-k
         selection (Qdrant's filter-during-traversal pattern).
         """
+        # guard-waive:assert-in-prod numpy availability is established before these paths — type narrowing witness
         assert np is not None
         mask = np.ones(len(self._vectors), dtype=np.float32)
         for i, meta in enumerate(self._metadata):

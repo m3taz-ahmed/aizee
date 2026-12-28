@@ -217,9 +217,37 @@ class EvalHarness:
         # state/sbom.json (CycloneDX) covering OWASP LLM03; check_sbom.py then
         # validates it against state/deny_list.txt. Logic below is unchanged.
         results["validate-globals"] = self._run("validate-globals", [py, "scripts/validate-globals.py"])
+        results["guard"] = self._run_guard()
 
         all_pass = all(v.get("returncode", -1) == 0 for v in results.values())
         return {"results": results, "all_pass": all_pass}
+
+    def _run_guard(self) -> dict[str, Any]:
+        """Banned-pattern enforcement over production trees (decepticon piece 9).
+
+        Runs in-process — the scan is read-only AST/regex work, fast enough
+        that a subprocess per tree would be pure overhead. Tests are excluded
+        by the scanner's own path policy.
+        """
+        try:
+            from runtime.guardrules import GuardReport, format_report, scan_path
+        except ImportError as exc:  # pragma: no cover - runtime is always importable here
+            return {"ok": False, "output": f"guardrules import failed: {exc}", "returncode": -1}
+        combined = GuardReport()
+        output_lines = []
+        for tree in ("runtime", "memory", "aizee_mcp", "eval", "dashboard", "scripts"):
+            root = self.root / tree
+            if not root.exists():
+                continue
+            report = scan_path(root, project_root=self.root)
+            combined.violations.extend(report.violations)
+            combined.files_scanned += report.files_scanned
+        output_lines.append(format_report(combined))
+        report_text = "\n".join(output_lines)
+        return {
+            "returncode": 0 if combined.passes else 1,
+            "output": report_text[-4000:],
+        }
 
     def run_evidence_gates(
         self,

@@ -751,9 +751,11 @@ class McpClient:
         init_req = json.dumps({"jsonrpc": "2.0", "id": str(uuid.uuid4()),
             "method": "initialize", "params": {"protocolVersion": DEFAULT_CLIENT_VERSION,
             "capabilities": {}, "clientInfo": {"name": "aizee", "version": config.VERSION}}}) + "\n"
+        # guard-waive:assert-in-prod stdin/stdout are piped by construction — type narrowing witness
         assert proc.stdin is not None
         proc.stdin.write(init_req.encode())
         await proc.stdin.drain()
+        # guard-waive:assert-in-prod stdin/stdout are piped by construction — type narrowing witness
         assert proc.stdout is not None
         init_line = await asyncio.wait_for(proc.stdout.readline(), timeout=_DEFAULT_TIMEOUT)
         if not init_line:
@@ -771,9 +773,11 @@ class McpClient:
         """Send tools/call request and return parsed response."""
         call_req = json.dumps({"jsonrpc": "2.0", "id": str(uuid.uuid4()),
             "method": "tools/call", "params": {"name": tool_name, "arguments": arguments}}) + "\n"
+        # guard-waive:assert-in-prod stdin/stdout are piped by construction — type narrowing witness
         assert proc.stdin is not None
         proc.stdin.write(call_req.encode())
         await proc.stdin.drain()
+        # guard-waive:assert-in-prod stdin/stdout are piped by construction — type narrowing witness
         assert proc.stdout is not None
         resp_line = await asyncio.wait_for(proc.stdout.readline(), timeout=_DEFAULT_TIMEOUT)
         if not resp_line:

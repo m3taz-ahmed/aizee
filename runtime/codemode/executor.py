@@ -381,6 +381,7 @@ class CodeModeExecutor:
     @staticmethod
     def _write_msg(proc: subprocess.Popen[str], msg: dict[str, Any]) -> bool:
         try:
+            # guard-waive:assert-in-prod stdin is piped by construction — type narrowing witness
             assert proc.stdin is not None
             proc.stdin.write(json.dumps(msg, default=str) + "\n")
             proc.stdin.flush()

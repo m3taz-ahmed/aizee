@@ -15,7 +15,7 @@ import json
 from enum import Enum
 from typing import Any
 
-from aizee_mcp._compat import FastMCP  # pyright: ignore
+from aizee_mcp._compat import FastMCP  # pyright: ignore[reportMissingImports]
 from runtime import post_queue
 from runtime.schemas import ValidationError
 

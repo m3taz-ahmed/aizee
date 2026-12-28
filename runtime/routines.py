@@ -288,7 +288,9 @@ def _cron_next(expr: str, after: datetime) -> datetime | None:
     if any(s is None for s in sets):
         return None
     minute_s, hour_s, dom_s, month_s, dow_s = sets
+    # guard-waive:assert-in-prod cron parser contract — type narrowing witness, not input validation
     assert minute_s is not None and hour_s is not None and dom_s is not None
+    # guard-waive:assert-in-prod cron parser contract — type narrowing witness, not input validation
     assert month_s is not None and dow_s is not None
     # cron DOW 0..7 (0 and 7 = Sunday) -> python weekday (Mon=0 .. Sun=6)
     weekdays = {((d - 1) % 7) for d in dow_s}
@@ -601,6 +603,7 @@ def scaffold(
         body = body.replace("triggers: []", f"triggers: {trig_yaml}", 1)
     path.write_text(body, encoding="utf-8")
     routine = _load_routine(path, scope, os_root)
+    # guard-waive:assert-in-prod we just wrote the dossier — invariant witness, not input validation
     assert routine is not None  # we just wrote a valid dossier
     save_state(routine, _empty_state(name))
     return {"name": name, "scope": scope, "dossier": str(path), "state": str(routine.state_path)}

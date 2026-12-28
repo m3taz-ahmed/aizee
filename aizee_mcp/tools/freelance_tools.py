@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from aizee_mcp._compat import FastMCP  # pyright: ignore
+from aizee_mcp._compat import FastMCP  # pyright: ignore[reportMissingImports]
 from runtime.billing_ledger import Client, Invoice, InvoiceStatus, Payment, PaymentStatus
 from runtime.pricing_calculator import recommended_rate
 from runtime.schemas import ValidationError

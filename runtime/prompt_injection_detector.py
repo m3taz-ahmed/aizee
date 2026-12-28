@@ -266,6 +266,7 @@ class PromptInjectionDetector:
         self, text: str, stage1_verdict: InjectionVerdict
     ) -> SemanticDetectionResult:
         """Call the model_fn and interpret its output."""
+        # guard-waive:assert-in-prod method is only reached when model_fn is configured — invariant witness
         assert self._model_fn is not None
         try:
             raw_output = self._model_fn(text)

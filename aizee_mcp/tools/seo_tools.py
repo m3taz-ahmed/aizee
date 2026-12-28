@@ -25,7 +25,7 @@ from collections import deque
 from datetime import date, timedelta
 from typing import Any
 
-from aizee_mcp._compat import FastMCP  # pyright: ignore
+from aizee_mcp._compat import FastMCP  # pyright: ignore[reportMissingImports]
 
 from .common import _MAX_INPUT_LENGTH, truncate, validate_query
 

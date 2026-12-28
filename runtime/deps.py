@@ -414,6 +414,7 @@ def install_command(spec: DepSpec, ctx: _Ctx, outdated: bool = False) -> str | N
 def _default_runner(cmd: str) -> tuple[int, str]:
     """Run a manifest install command. Trusted repo content — shell for && support."""
     try:
+        # guard-waive:shell-true deps.yaml manifest install commands are trusted repo content and need && chaining
         proc = subprocess.run(  # trusted deps.yaml manifest commands need && chaining — aizee-scan: ignore
             cmd, shell=True, capture_output=True, text=True,
             timeout=_INSTALL_TIMEOUT, check=False,

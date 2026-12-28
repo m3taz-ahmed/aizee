@@ -14,7 +14,7 @@ import json
 import math
 from typing import Any
 
-from aizee_mcp._compat import FastMCP  # pyright: ignore
+from aizee_mcp._compat import FastMCP  # pyright: ignore[reportMissingImports]
 from runtime import (
     attribution_model,
     funnel_tracker,
