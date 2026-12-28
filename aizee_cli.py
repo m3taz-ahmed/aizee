@@ -990,10 +990,11 @@ def cmd_proof(args: argparse.Namespace) -> int:
         if args.run:
             entry = mgr.try_command(
                 args.id, args.what, args.run, expect=args.expect,
-                before=args.before, check=args.check, cwd=args.cwd, timeout_s=args.timeout,
+                before=args.before, check=args.check, wired=args.wired,
+                cwd=args.cwd, timeout_s=args.timeout,
             )
         else:
-            entry = mgr.try_shot(args.id, args.what, Path(args.shot), before=args.before)
+            entry = mgr.try_shot(args.id, args.what, Path(args.shot), before=args.before, wired=args.wired)
         state = "works" if entry.passed else "recorded — still failing"
         console.print(f"[green]Try {entry.n}:[/green] {state}")
         return 0 if entry.passed else 1
@@ -1011,6 +1012,8 @@ def cmd_proof(args: argparse.Namespace) -> int:
             review = {"note": args.review, "by": args.reviewed_by}
         result = mgr.finish(
             args.id, not_checked=args.not_checked, review=review, no_review=args.no_review,
+            failure_path=args.failure_path, no_failure_path=args.no_failure_path,
+            no_wire=args.no_wire,
         )
         print(result["receipt"])
         return 0
@@ -1287,6 +1290,251 @@ def cmd_visual(args: argparse.Namespace) -> int:
         if viewport.error:
             console.print(f"    [red]{viewport.error}[/red]")
     return 1 if result.verdict == "broken" else 0
+
+
+def cmd_slop(args: argparse.Namespace) -> int:
+    """AI-slop scan: comment/prose slop, defensive coding, vague tests."""
+    from runtime.codeslop.scanner import format_report, scan_path
+
+    target = Path(args.path) if args.path else _project_root(args)
+    report = scan_path(target, project_root=_project_root(args))
+    print(format_report(report))
+    # craft-tier findings are advisory; floor violations fail the gate
+    return 0 if report.passes_floor else 1
+
+
+def cmd_guard(args: argparse.Namespace) -> int:
+    """Banned-pattern enforcement: shell=True, blanket ignores, weak hashes."""
+    from runtime.guardrules import format_report, scan_path
+
+    target = Path(args.path) if args.path else _project_root(args)
+    report = scan_path(target, project_root=_project_root(args))
+    print(format_report(report))
+    return 0 if report.passes else 1
+
+
+def cmd_steer(args: argparse.Namespace) -> int:
+    """Operator steering inbox: post guidance, drain it, count what is pending."""
+    from runtime.steering.core import SteeringInbox, format_guidance
+
+    inbox = SteeringInbox(_project_root(args) / ".task" / "steering")
+    action = args.steer_action
+
+    if action == "post":
+        message = inbox.post(args.text, kind=args.kind, priority=args.priority)
+        console.print(f"[green]Posted:[/green] {message.kind} — {message.text[:80]}")
+        return 0
+
+    if action == "drain":
+        messages = inbox.drain()
+        if not messages:
+            console.print("[dim]Inbox empty.[/dim]")
+            return 0
+        print(format_guidance(messages))
+        return 0
+
+    if action == "pending":
+        count = inbox.pending_count()
+        console.print(f"{count} guidance message(s) pending")
+        return 0
+
+    return 0
+
+
+def cmd_hitl(args: argparse.Namespace) -> int:
+    """Operator decision surface for the human-in-the-loop approval gate."""
+    from runtime.hitl import ApprovalDecision, FileApprovalTransport
+
+    transport = FileApprovalTransport(_project_root(args) / ".task" / "hitl")
+    action = args.hitl_action
+
+    if action == "pending":
+        if not transport.requests_path.exists():
+            console.print("[dim]No approval requests.[/dim]")
+            return 0
+        decided = transport._read_decisions()
+        pending = []
+        import json as _json
+
+        for line in transport.requests_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                payload = _json.loads(line)
+            except _json.JSONDecodeError:
+                continue
+            if isinstance(payload, dict) and payload.get("request_id") not in decided:
+                pending.append(payload)
+        if not pending:
+            console.print("[dim]No undecided requests.[/dim]")
+            return 0
+        for request in pending:
+            console.print(
+                f"  {request.get('request_id')} — {request.get('tool_name')} "
+                f"args={request.get('tool_args_redacted')}"
+            )
+        return 0
+
+    if action == "decide":
+        redirect_args = None
+        if args.action == "redirect":
+            import json as _json
+
+            try:
+                redirect_args = _json.loads(args.redirect_json)
+            except _json.JSONDecodeError as exc:
+                console.print(f"[red]--redirect-json is not valid json: {exc}[/red]")
+                return 1
+        import time as _time
+
+        decision = ApprovalDecision(
+            request_id=args.request_id, action=args.action,
+            operator_note=args.note, redirect_args=redirect_args,
+            decided_at=_time.time(),
+        )
+        transport.post_decision(decision)
+        console.print(f"[green]Decision recorded:[/green] {args.action} for {args.request_id}")
+        return 0
+
+    return 0
+
+
+def cmd_plandag(args: argparse.Namespace) -> int:
+    """Versioned plan DAG: typed outcomes, prerequisites, fact revocation."""
+    import json as _json
+
+    from runtime.plandag import Objective, ObjectiveOutcome, ObjectiveStatus, PlanDAG, PlanFact
+
+    state_file = _project_root(args) / ".task" / "plandag" / "plan.json"
+
+    def load() -> PlanDAG:
+        if state_file.exists():
+            return PlanDAG.from_dict(_json.loads(state_file.read_text(encoding="utf-8")))
+        return PlanDAG()
+
+    def save(dag: PlanDAG) -> None:
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(_json.dumps(dag.to_dict(), indent=2), encoding="utf-8")
+
+    action = args.plandag_action
+
+    if action == "commit":
+        payload = _json.loads(Path(args.file).read_text(encoding="utf-8"))
+        objectives = [Objective.from_dict(item) for item in payload]
+        dag = load()
+        dag.commit(objectives, expected_revision=dag.revision)
+        save(dag)
+        console.print(f"[green]Committed revision {dag.revision}[/green] — {len(objectives)} objective(s)")
+        return 0
+
+    if action == "update":
+        dag = load()
+        outcome = ObjectiveOutcome(args.outcome) if args.outcome else None
+        evidence = [item.strip() for item in args.evidence.split(",") if item.strip()]
+        updated = dag.update_objective(
+            args.objective_id, ObjectiveStatus(args.status),
+            outcome=outcome, evidence_refs=evidence, notes=args.notes,
+        )
+        save(dag)
+        console.print(f"[green]{updated.id}:[/green] {updated.status.value}")
+        return 0
+
+    if action == "ready":
+        dag = load()
+        frontier = dag.ready_frontier()
+        if not frontier:
+            console.print("[dim]Nothing ready — everything is resolved, active, or blocked.[/dim]")
+            return 0
+        for obj in frontier:
+            console.print(f"  [P{obj.priority}] {obj.id} — {obj.title}")
+        return 0
+
+    if action == "fact":
+        dag = load()
+        evidence = [item.strip() for item in args.evidence.split(",") if item.strip()]
+        recorded = dag.record_fact(PlanFact(
+            id=args.fact_id, producer_id=args.producer,
+            statement=args.claim, verified=args.verified, evidence_refs=evidence,
+        ))
+        save(dag)
+        console.print(f"[green]Fact recorded:[/green] {recorded.id}")
+        return 0
+
+    if action == "revoke":
+        dag = load()
+        invalidated = dag.revoke_fact(args.fact_id, args.reason)
+        save(dag)
+        console.print(f"[yellow]Fact revoked.[/yellow] Reopened: {', '.join(invalidated) or 'nothing active'}")
+        return 0
+
+    if action == "status":
+        dag = load()
+        console.print(f"revision {dag.revision} — {len(dag.objectives)} objective(s), {len(dag.facts)} fact(s)")
+        for obj in dag.objectives.values():
+            outcome_text = f" [{obj.outcome.value}]" if obj.outcome else ""
+            console.print(f"  {obj.id}: {obj.status.value}{outcome_text}")
+        return 0
+
+    return 0
+
+
+def cmd_outbounds(args: argparse.Namespace) -> int:
+    """Bound tool output by lines/bytes, spilling the overflow to the workspace."""
+    from runtime.outbounds.core import bound_output
+
+    if args.file:
+        text = Path(args.file).read_text(encoding="utf-8", errors="replace")
+    elif args.text:
+        text = args.text
+    else:
+        import sys as _sys
+
+        text = _sys.stdin.read()
+    spill_dir = _project_root(args) / ".task" / "tool-output"
+    result = bound_output(
+        text, spill_dir, max_lines=args.max_lines, max_bytes=args.max_bytes,
+        tool_name=args.tool,
+    )
+    print(result.text)
+    if result.truncated and result.spill_path:
+        import sys as _sys
+
+        print(
+            f"spilled {result.original_lines} lines "
+            f"({result.original_bytes} bytes) -> {result.spill_path}",
+            file=_sys.stderr,
+        )
+    return 0
+
+
+def cmd_stepbudget(args: argparse.Namespace) -> int:
+    """Step-budget verdict: the phase and reminder for one loop state."""
+    from runtime.stepbudget.core import StepBudget
+
+    budget = StepBudget(args.cap, warn_at_pct=args.warn_at)
+    verdict = budget.evaluate(args.used, remaining_runway=args.runway)
+    console.print(f"phase: {verdict.phase.value} — {verdict.steps_used}/{verdict.total_steps} steps")
+    if verdict.note:
+        print(verdict.note)
+    return 1 if verdict.hard_stop else 0
+
+
+def cmd_fallback(args: argparse.Namespace) -> int:
+    """Model-fallback chain: parse validation and fatal-error classification."""
+    from runtime.modelfallback.core import FallbackChain
+
+    action = args.fallback_action
+
+    if action == "parse":
+        chain = FallbackChain.parse(args.chain)
+        if chain is None:
+            console.print("[yellow]empty chain — no fallback configured[/yellow]")
+            return 0
+        console.print(f"[green]valid chain:[/green] {' → '.join(chain.models)}")
+        return 0
+
+    return 0
 
 
 def cmd_blindeval(args: argparse.Namespace) -> int:
@@ -4446,6 +4694,7 @@ def main(argv: list[str] | None = None) -> int:
     p_proof_try.add_argument("--expect", default="", help="Text the output has to hold")
     p_proof_try.add_argument("--before", action="store_true", help="Record on the old (broken) side")
     p_proof_try.add_argument("--check", action="store_true", help="Project's own check — never counts as using it")
+    p_proof_try.add_argument("--wired", action="store_true", help="End-to-end through the real runtime surface — compiling is not wired")
     p_proof_try.add_argument("--cwd", default=".", help="Working directory inside the project")
     p_proof_try.add_argument("--timeout", type=int, default=600, help="Seconds before the process tree is stopped")
     p_proof_try.add_argument("--id", default="", help="Proof id (needed when more than one is open)")
@@ -4459,6 +4708,9 @@ def main(argv: list[str] | None = None) -> int:
     p_proof_finish.add_argument("--review", default="", help="What a second looker found (features)")
     p_proof_finish.add_argument("--reviewed-by", default="", help="Who took the second look")
     p_proof_finish.add_argument("--no-review", default="", help="Why no second look could happen")
+    p_proof_finish.add_argument("--failure-path", default="", help="What failure mode was verified and how")
+    p_proof_finish.add_argument("--no-failure-path", default="", help="Why no failure mode applies")
+    p_proof_finish.add_argument("--no-wire", default="", help="Why no end-to-end wire-through applies")
 
     p_proof_drop = sp_proof.add_parser("drop", help="Drop a proof with a reason")
     p_proof_drop.add_argument("--why", required=True, help="Why the proof is dropped")
@@ -4569,6 +4821,78 @@ def main(argv: list[str] | None = None) -> int:
 
 
     sp_task.add_parser("context", help="Print the hook-injected contract block")
+
+    p_slop = sub.add_parser("slop", help="AI-slop scan: comment/prose slop, defensive coding, vague tests")
+    sp_slop = p_slop.add_subparsers(dest="slop_action", required=True)
+    p_slop_scan = sp_slop.add_parser("scan", help="Scan a file or tree for AI slop")
+    p_slop_scan.add_argument("path", nargs="?", default="", help="File or directory (default: project root)")
+
+    p_guard = sub.add_parser("guard", help="Banned-pattern enforcement: shell=True, blanket ignores, weak hashes")
+    sp_guard = p_guard.add_subparsers(dest="guard_action", required=True)
+    p_guard_scan = sp_guard.add_parser("scan", help="Scan a file or tree for banned patterns")
+    p_guard_scan.add_argument("path", nargs="?", default="", help="File or directory (default: project root)")
+
+    p_steer = sub.add_parser("steer", help="Operator steering inbox: mid-run guidance without killing the run")
+    sp_steer = p_steer.add_subparsers(dest="steer_action", required=True)
+    p_steer_post = sp_steer.add_parser("post", help="Post one guidance message")
+    p_steer_post.add_argument("text", help="The guidance, in plain words")
+    p_steer_post.add_argument("--kind", default="guidance", help="guidance | reprioritize | exclude | credential | hint | abort-objective")
+    p_steer_post.add_argument("--priority", default="normal", choices=["low", "normal", "high", "urgent"])
+    sp_steer.add_parser("drain", help="Consume every pending message (archive-first, nothing lost)")
+    sp_steer.add_parser("pending", help="Count pending messages")
+
+    p_hitl = sub.add_parser("hitl", help="Human-in-the-loop approvals: operator decision surface")
+    sp_hitl = p_hitl.add_subparsers(dest="hitl_action", required=True)
+    sp_hitl.add_parser("pending", help="List undecided approval requests")
+    p_hitl_decide = sp_hitl.add_parser("decide", help="Record the operator's decision for one request")
+    p_hitl_decide.add_argument("request_id")
+    p_hitl_decide.add_argument("--action", required=True, choices=["allow", "deny", "redirect"])
+    p_hitl_decide.add_argument("--note", default="", help="Operator note, on the record")
+    p_hitl_decide.add_argument("--redirect-json", default="{}", help="Replacement args json for redirect")
+
+    p_plandag = sub.add_parser("plandag", help="Versioned plan DAG: typed outcomes, prerequisites, fact revocation")
+    sp_plandag = p_plandag.add_subparsers(dest="plandag_action", required=True)
+    p_pd_commit = sp_plandag.add_parser("commit", help="Commit objectives from a json file at the current revision")
+    p_pd_commit.add_argument("file", help="Json array of objectives")
+    p_pd_update = sp_plandag.add_parser("update", help="Transition one objective")
+    p_pd_update.add_argument("objective_id")
+    p_pd_update.add_argument("--status", required=True, choices=["pending", "in-progress", "completed", "blocked", "cancelled"])
+    p_pd_update.add_argument("--outcome", default="", choices=["", "finding", "no-finding", "objective-met", "inconclusive", "infrastructure-error", "scope-refused", "invalidated"])
+    p_pd_update.add_argument("--evidence", default="", help="Comma-separated evidence paths")
+    p_pd_update.add_argument("--notes", default="")
+    sp_plandag.add_parser("ready", help="The ready frontier: pending leaf objectives with met prerequisites")
+    p_pd_fact = sp_plandag.add_parser("fact", help="Record a fact produced by a completed objective")
+    p_pd_fact.add_argument("fact_id")
+    p_pd_fact.add_argument("--producer", required=True)
+    p_pd_fact.add_argument("--claim", default="", help="The fact statement")
+    p_pd_fact.add_argument("--verified", action="store_true")
+    p_pd_fact.add_argument("--evidence", default="", help="Comma-separated evidence paths")
+    p_pd_revoke = sp_plandag.add_parser("revoke", help="Revoke a fact — dependent work reopens transitively")
+    p_pd_revoke.add_argument("fact_id")
+    p_pd_revoke.add_argument("--reason", required=True)
+    sp_plandag.add_parser("status", help="Revision, objectives, facts")
+
+    p_outbounds = sub.add_parser("outbounds", help="Bound tool output by lines/bytes with workspace spill")
+    sp_outbounds = p_outbounds.add_subparsers(dest="outbounds_action", required=True)
+    p_ob_cap = sp_outbounds.add_parser("cap", help="Cap text from --file, --text, or stdin")
+    p_ob_cap.add_argument("--file", default="", help="Read text from this file")
+    p_ob_cap.add_argument("--text", default="", help="Text to cap")
+    p_ob_cap.add_argument("--tool", default="", help="Tool name for the spill record")
+    p_ob_cap.add_argument("--max-lines", type=int, default=500)
+    p_ob_cap.add_argument("--max-bytes", type=int, default=30000)
+
+    p_stepbudget = sub.add_parser("stepbudget", help="Visible step budget: verdict, warnings, graceful hard stop")
+    sp_stepbudget = p_stepbudget.add_subparsers(dest="stepbudget_action", required=True)
+    p_sb_status = sp_stepbudget.add_parser("status", help="The verdict for one loop state")
+    p_sb_status.add_argument("--used", type=int, required=True, help="Steps consumed")
+    p_sb_status.add_argument("--cap", type=int, required=True, help="Total step budget")
+    p_sb_status.add_argument("--runway", type=int, default=None, help="Distance to the runtime hard cap, when known")
+    p_sb_status.add_argument("--warn-at", type=float, default=0.7, help="Warning threshold fraction")
+
+    p_fallback = sub.add_parser("fallback", help="Model fallback chain: validation and classification")
+    sp_fallback = p_fallback.add_subparsers(dest="fallback_action", required=True)
+    p_fb_parse = sp_fallback.add_parser("parse", help="Validate a chain declaration")
+    p_fb_parse.add_argument("chain", help="Comma-separated ids, json array, 'auto', or 'none'")
 
     p_spec = sub.add_parser("spec", help="Spec-driven development commands")
     p_spec.add_argument("subcommand", choices=["list", "analyze", "converge", "scaffold", "advance", "propose", "changes", "archive", "review", "derive-checklist"])
@@ -5149,6 +5473,14 @@ def main(argv: list[str] | None = None) -> int:
         "handoff": cmd_handoff,
         "visual": cmd_visual,
         "blindeval": cmd_blindeval,
+        "slop": cmd_slop,
+        "guard": cmd_guard,
+        "steer": cmd_steer,
+        "hitl": cmd_hitl,
+        "plandag": cmd_plandag,
+        "outbounds": cmd_outbounds,
+        "stepbudget": cmd_stepbudget,
+        "fallback": cmd_fallback,
         "sync": cmd_sync,
         "graphify": cmd_graphify,
         "tunnel": cmd_tunnel,
