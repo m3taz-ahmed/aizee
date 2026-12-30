@@ -15,7 +15,6 @@ import functools
 import inspect
 import json
 import logging
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
@@ -25,79 +24,25 @@ from typing import Any, ClassVar
 import yaml
 
 from runtime.policy import GuardrailRegistry, default_guardrail_registry
+from runtime.safe_regex import safe_search as _bounded_regex_search
 from runtime.schemas import AizeeError, ErrorSeverity, PolicyDeniedError
 
 _logger = logging.getLogger(__name__)
 
-# B7: ReDoS protection - compiled regex cache and limits.
-_COMPILED_REGEX_CACHE: dict[str, re.Pattern[str]] = {}
-_MAX_REGEX_CACHE_SIZE = 1024  # Evict oldest entries beyond this (memory-DoS guard).
-_MAX_REGEX_PATTERN_LEN = 200  # Reject overly complex patterns.
+# B7: ReDoS protection now lives in runtime.safe_regex: the regex package
+# evaluates many catastrophic cases in near-linear time and enforces a hard
+# C-level timeout on EVERY platform - the previous signal.alarm approach
+# left Windows (aiZee's primary platform) completely unprotected.
 _MAX_REGEX_INPUT_LEN = 10000  # Reject excessively long input strings.
-_REGEX_TIMEOUT_SECONDS = 2  # Max time for a single regex match (Unix only).
 
 
 def _safe_regex_search(pattern: str, text: str) -> bool:
-    """Safely execute a regex search with ReDoS protections (B7).
+    """Safely execute a regex search with cross-platform ReDoS protection.
 
-    - Rejects patterns longer than ``_MAX_REGEX_PATTERN_LEN``.
-    - Rejects input longer than ``_MAX_REGEX_INPUT_LEN``.
-    - Compiles the pattern once and caches it in ``_COMPILED_REGEX_CACHE``.
-    - Uses ``signal.alarm`` timeout on Unix; skips timeout on Windows.
+    Kept as a thin wrapper for compatibility; the implementation delegates
+    to ``runtime.safe_regex`` (compile cache, length caps, hard timeout).
     """
-    if len(pattern) > _MAX_REGEX_PATTERN_LEN:
-        _logger.warning(
-            "Guardian regex rejected: pattern exceeds %d chars", _MAX_REGEX_PATTERN_LEN
-        )
-        return False
-    if not isinstance(text, str):
-        _logger.warning("Guardian regex rejected: non-str input (%s)", type(text).__name__)
-        return False
-    if len(text) > _MAX_REGEX_INPUT_LEN:
-        _logger.warning(
-            "Guardian regex rejected: input exceeds %d chars", _MAX_REGEX_INPUT_LEN
-        )
-        return False
-    # Compile and cache the pattern (bounded: evict oldest on overflow).
-    compiled = _COMPILED_REGEX_CACHE.get(pattern)
-    if compiled is None:
-        try:
-            compiled = re.compile(pattern)
-        except re.error as exc:
-            _logger.warning("Guardian regex compilation failed: %s (pattern=%r)", exc, pattern)
-            return False
-        if len(_COMPILED_REGEX_CACHE) >= _MAX_REGEX_CACHE_SIZE:
-            _COMPILED_REGEX_CACHE.pop(next(iter(_COMPILED_REGEX_CACHE)))
-        _COMPILED_REGEX_CACHE[pattern] = compiled
-    # Apply timeout on Unix via signal.alarm; skip on Windows.
-    import os as _os
-    import signal as _signal
-
-    use_alarm = hasattr(_signal, "SIGALRM") and _os.name != "nt"
-    if use_alarm:  # pragma: no cover - POSIX-only path (no signal.alarm on Windows)
-        sigalrm: Any = getattr(_signal, "SIGALRM", None)
-        alarm_fn: Any = getattr(_signal, "alarm", None)
-
-        def _timeout_handler(_signum: int, _frame: Any) -> None:
-            raise TimeoutError("Guardian regex match timed out")
-
-        old_handler = _signal.signal(sigalrm, _timeout_handler)
-        alarm_fn(_REGEX_TIMEOUT_SECONDS)
-        try:
-            return bool(compiled.search(text))
-        except TimeoutError:
-            _logger.warning("Guardian regex timed out after %ds (pattern=%r)", _REGEX_TIMEOUT_SECONDS, pattern)
-            return False
-        finally:
-            alarm_fn(0)
-            _signal.signal(sigalrm, old_handler)
-    else:
-        # Windows: no signal.alarm - run without timeout.
-        try:
-            return bool(compiled.search(text))
-        except Exception as exc:
-            _logger.warning("Guardian regex match failed: %s (pattern=%r)", exc, pattern)
-            return False
+    return _bounded_regex_search(pattern, text, max_input_len=_MAX_REGEX_INPUT_LEN)
 
 
 class DecisionStatus(str, Enum):
@@ -191,10 +136,28 @@ class KillSwitchRule:
         return False, ""
 
 
+def _pathnorm_equal(a: str, b: str) -> bool:
+    """Lazy pathnorm.paths_equal wrapper (keeps guardian import cheap)."""
+    from runtime.pathnorm import paths_equal
+
+    return paths_equal(a, b)
+
+
+def _pathnorm_match(pattern: str, path: str) -> bool:
+    """Lazy pathnorm.path_match wrapper (keeps guardian import cheap)."""
+    from runtime.pathnorm import path_match
+
+    return path_match(pattern, path)
+
+
 def _glob_match(pattern: str, path: str) -> bool:
-    """Simple glob match using fnmatch (stdlib)."""
-    import fnmatch
-    return fnmatch.fnmatch(path, pattern)
+    """Glob match with target-filesystem case semantics (P0 pathnorm fix).
+
+    Replaces raw fnmatch: separators are canonicalized cross-platform and
+    Windows-shaped paths match case-insensitively everywhere, closing the
+    ``SRC\\secret`` bypass of a ``src/secret`` kill-switch pattern on NTFS.
+    """
+    return _pathnorm_match(pattern, path)
 
 
 class GuardConfig:
@@ -260,6 +223,10 @@ class _PredicateEvaluator:
         "nin": lambda a, b: False if isinstance(a, _MissingSentinel) else a not in b,
         "contains": lambda a, b: b in a if isinstance(a, (str, list, tuple)) else False,
         "regex": lambda a, b: _safe_regex_search(b, str(a)) if a is not None and not isinstance(a, _MissingSentinel) else False,
+        # Path-aware ops (P0): filesystem comparison under target
+        # case/separator semantics instead of raw string equality.
+        "path_eq": lambda a, b: False if isinstance(a, _MissingSentinel) else _pathnorm_equal(str(a), str(b)),
+        "path_glob": lambda a, b: False if isinstance(a, _MissingSentinel) else _pathnorm_match(str(b), str(a)),
     }
 
     def __init__(self, attributes: dict[str, Any]) -> None:

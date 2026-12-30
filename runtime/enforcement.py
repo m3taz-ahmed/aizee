@@ -39,6 +39,7 @@ from runtime.agent_gateway import (
     Verdict,
     redact_secrets,
 )
+from runtime.approval_cache import ApprovalScope
 from runtime.enums import Decision
 
 _logger = logging.getLogger(__name__)
@@ -130,9 +131,21 @@ def _is_approved(kernel: Any, server: str, tool: str, args: dict[str, Any]) -> b
     return False
 
 
-def approve_tool_call(kernel: Any, server: str, tool: str, args: dict[str, Any]) -> None:
-    """Record approval for an MCP tool call in the session cache."""
-    kernel.approval_cache.approve({"type": "mcp", "server": server, "tool": tool, "args": args})
+def approve_tool_call(
+    kernel: Any,
+    server: str,
+    tool: str,
+    args: dict[str, Any],
+    scope: ApprovalScope = ApprovalScope.EXACT,
+) -> None:
+    """Record approval for an MCP tool call in the session cache.
+
+    ``scope`` defaults to exact-fingerprint approval; pass
+    ``ApprovalScope.TOOL``/``SERVER`` for an explicit, monotonically wider
+    session grant (the cache never narrows back).
+    """
+    action = {"type": "mcp", "server": server, "tool": tool, "args": args}
+    kernel.approval_cache.approve(action, scope=scope)
 
 
 def _injection_settings(kernel: Any) -> dict[str, Any]:

@@ -20,6 +20,7 @@ from runtime.spec.models import (
     SpecManifest,
     SpecPhase,
     Task,
+    has_unresolved_markers,
 )
 from runtime.spec.scaffold import ScaffoldingMixin
 
@@ -37,13 +38,20 @@ class _SpecValidator:
         if spec.phase == SpecPhase.SPECIFY:
             if not spec.requirements:
                 return "No requirements defined"
+            unresolved = _SpecValidator.clarification_locations(spec)
+            if unresolved:
+                return f"Unresolved clarifications: {unresolved[:2]}"
             violations = _SpecValidator.constitution_violations(spec)
             if violations:
                 return f"Constitution violations: {violations[:2]}"
         if spec.phase == SpecPhase.PLAN and not spec.plan:
             return "No plan defined"
-        if spec.phase == SpecPhase.TASKS and not spec.tasks:
-            return "No tasks defined"
+        if spec.phase == SpecPhase.TASKS:
+            if not spec.tasks:
+                return "No tasks defined"
+            parallel_conflicts = _SpecValidator.parallel_dependency_conflicts(spec)
+            if parallel_conflicts:
+                return f"Parallel dependency conflicts: {parallel_conflicts[:2]}"
         if spec.phase == SpecPhase.IMPLEMENT:
             pending = [t.id for t in spec.tasks if t.status != "done"]
             if pending:
@@ -54,6 +62,44 @@ class _SpecValidator:
         if spec.phase == SpecPhase.DONE:
             return "Already done"
         return None
+
+    @staticmethod
+    def clarification_locations(spec: Spec) -> list[str]:
+        """Locations of unresolved-clarification markers (spec-kit discipline).
+
+        A requirement or story still carrying ``NEEDS CLARIFICATION``/``TBD``/
+        ``??`` means the reading is not finished - the spec must not advance
+        to planning, because every downstream artifact inherits the ambiguity.
+        """
+        locations: list[str] = []
+        if has_unresolved_markers(spec.description):
+            locations.append("spec description")
+        for req in spec.requirements:
+            if has_unresolved_markers(req.description):
+                locations.append(f"requirement {req.id}")
+            if req.user_story and has_unresolved_markers(req.user_story):
+                locations.append(f"user story of {req.id}")
+        return locations
+
+    @staticmethod
+    def parallel_dependency_conflicts(spec: Spec) -> list[str]:
+        """[P] tasks that depend on other [P] tasks - a contradiction.
+
+        The spec-kit marker certifies a task is safe to run concurrently with
+        other parallel tasks at its dependency level. Depending on another
+        parallel task means one of them must complete first, so at least one
+        of the pair is mismarked. Depending on serial tasks is fine: those
+        finish in earlier waves before any parallel batch starts.
+        """
+        parallel_ids = {t.id for t in spec.tasks if t.parallel}
+        conflicts: list[str] = []
+        for task in spec.tasks:
+            if not task.parallel:
+                continue
+            bad = [d for d in task.depends_on if d in parallel_ids]
+            if bad:
+                conflicts.append(f"{task.id} depends on parallel {bad}")
+        return conflicts
 
     @staticmethod
     def constitution_violations(spec: Spec) -> list[str]:
@@ -320,11 +366,16 @@ class _SpecContentHelper:
         spec.plan = plan
         self._e._save(spec)
 
-    def add_task(self, spec_id: str, description: str, depends_on: list[str] | None = None, estimate_hours: float = 0.0) -> Task:
-        """Add a task to a spec (Tasks phase)."""
+    def add_task(self, spec_id: str, description: str, depends_on: list[str] | None = None, estimate_hours: float = 0.0, parallel: bool = False) -> Task:
+        """Add a task to a spec (Tasks phase).
+
+        ``parallel`` is the explicit spec-kit [P] opt-in; a ``[P]`` prefix in
+        the description sets it too (``Task.__post_init__``), so
+        markdown-authored task lists and API calls express the same fact.
+        """
         spec = self._e._require_phase(spec_id, SpecPhase.TASKS, "add tasks")
         task_id = self._e._next_id(spec_id, "TASK", [t.id for t in spec.tasks])
-        task = Task(id=task_id, description=description, depends_on=depends_on or [], estimate_hours=estimate_hours)
+        task = Task(id=task_id, description=description, depends_on=depends_on or [], estimate_hours=estimate_hours, parallel=parallel)
         spec.tasks.append(task)
         self._e._save(spec)
         return task
@@ -494,8 +545,8 @@ class SpecEngine(ChangesMixin, ScaffoldingMixin, AnalysisMixin):
     def set_plan(self, spec_id: str, plan: dict[str, Any]) -> None:
         self._content.set_plan(spec_id, plan)
 
-    def add_task(self, spec_id: str, description: str, depends_on: list[str] | None = None, estimate_hours: float = 0.0) -> Task:
-        return self._content.add_task(spec_id, description, depends_on, estimate_hours)
+    def add_task(self, spec_id: str, description: str, depends_on: list[str] | None = None, estimate_hours: float = 0.0, parallel: bool = False) -> Task:
+        return self._content.add_task(spec_id, description, depends_on, estimate_hours, parallel)
 
     def update_task_status(self, spec_id: str, task_id: str, status: str) -> bool:
         return self._content.update_task_status(spec_id, task_id, status)

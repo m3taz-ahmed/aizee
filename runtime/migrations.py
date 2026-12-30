@@ -14,6 +14,7 @@ Usage::
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -183,7 +184,7 @@ class MigrationRunner:
             return 0
         uri = f"file:{self.db_path}?mode=ro"
         try:
-            with sqlite3.connect(uri, uri=True) as conn:
+            with contextlib.closing(sqlite3.connect(uri, uri=True)) as conn:
                 return self._get_version(conn)
         except sqlite3.Error:
             return 0
@@ -213,7 +214,11 @@ class MigrationRunner:
         so concurrent runners cannot interleave. Missing migration functions
         fail loudly (raise). Hash mismatches raise (fail-closed).
         """
-        with self._lock, sqlite3.connect(self.db_path) as conn:
+        # ``with sqlite3.connect()`` manages the transaction but NEVER
+        # closes the connection — without contextlib.closing the handle
+        # leaks to the GC, and on Windows the database file stays locked
+        # (undeletable) until a collection cycle happens to run.
+        with self._lock, contextlib.closing(sqlite3.connect(self.db_path)) as conn, conn:
             conn.execute("BEGIN IMMEDIATE")
             try:
                 version = self._get_version(conn)
@@ -255,7 +260,10 @@ class MigrationRunner:
             raise NotImplementedError(
                 f"Cannot roll back to future version {version} (current max {CURRENT_VERSION})"
             )
-        with sqlite3.connect(self.db_path) as conn:
+        # ``with conn`` provides the transaction (commit/rollback); the
+        # outer closing() releases the handle deterministically — plain
+        # ``with sqlite3.connect()`` never closes (stdlib gotcha).
+        with contextlib.closing(sqlite3.connect(self.db_path)) as conn, conn:
             current = self._get_version(conn)
             if current <= version:
                 logger.debug("Schema already at or below version %d", version)

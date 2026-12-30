@@ -24,6 +24,7 @@ from runtime.repository import (
     BaseRepository,  # LAYERING NOTE: memory->runtime cross-layer dep; tracked for refactor
 )
 
+from . import provenance
 from .hybrid import HybridSearcher
 from .schema_contract import verify_schema_integrity
 from .vector import VectorMemory
@@ -663,10 +664,16 @@ class MemoryStore(BaseRepository):
             FOREIGN KEY (mem_id) REFERENCES memories(id) ON DELETE CASCADE
         )
         """,
+        # mem0/graphiti adoption: attribution + immutable mutation log.
+        # Additive-only — old databases grow these on first open.
+        provenance.PROVENANCE_TABLE_SQL,
+        provenance.HISTORY_TABLE_SQL,
     ]
     _index_sql: ClassVar[list[str]] = [
         "CREATE INDEX IF NOT EXISTS idx_mem_kind ON memories(kind)",
         "CREATE INDEX IF NOT EXISTS idx_mem_source ON memories(source)",
+        provenance.PROVENANCE_INDEX_SQL,
+        provenance.HISTORY_INDEX_SQL,
         "CREATE INDEX IF NOT EXISTS idx_mem_valid_to ON memories(valid_to)",
         "CREATE INDEX IF NOT EXISTS idx_mem_valid_from ON memories(valid_from)",
         "CREATE INDEX IF NOT EXISTS idx_mem_created_at ON memories(created_at)",
@@ -704,6 +711,8 @@ class MemoryStore(BaseRepository):
         self._ensure_bank_column()
         # Additive schema-integrity check: warn on drift, never block init.
         self._verify_schema()
+        # Self-healing: rebuild the FTS index when it drifted from memories.
+        self._heal_fts_index()
 
     def _memory_flag(self, name: str, default: bool = True) -> bool:
         """Read a ``memory`` settings-section flag live (settings override layer).
@@ -807,27 +816,104 @@ class MemoryStore(BaseRepository):
             )
 
     def _migrate_decay_table(self) -> None:
-        """Migrate legacy memory_decay table to add ON DELETE CASCADE if missing."""
+        """Migrate legacy memory_decay to ON DELETE CASCADE - atomic and crash-safe.
+
+        Two independent atomic steps, each correct for every reachable state:
+
+        1. **Orphan completion**: a crash inside a pre-fix migration could
+           strand ``memory_decay_legacy`` holding live data. Whenever the
+           legacy table exists, its rows are copied (``OR IGNORE`` - rows
+           already in the modern table win) and the copy dropped, inside one
+           explicit transaction. This step is idempotent: re-running after a
+           crash simply completes the copy.
+        2. **Constraint rebuild**: with no legacy table present, a
+           ``memory_decay`` lacking CASCADE is rebuilt by rename + recreate
+           + copy + drop inside one explicit transaction.
+
+        SQLite DDL is transactional, so each step either commits fully or
+        rolls back - a process crash can no longer strand partial state, and
+        databases already stranded by the pre-fix migration are healed.
+        """
         try:
+            # Separate blocks: each step is its own transaction (the context
+            # commits at exit), so the second BEGIN never nests inside the first.
             with self._conn() as conn:
-                row = conn.execute("SELECT sql FROM sqlite_master WHERE name='memory_decay'").fetchone()
-                if row is None or row["sql"] is None:
-                    return
-                sql = row["sql"]
-                if "ON DELETE CASCADE" in sql:
-                    return
-                # Recreate with new DDL preserving existing data
-                conn.execute("ALTER TABLE memory_decay RENAME TO memory_decay_legacy")
-                for ddl in _DecayHelper._decay_table_sql:
-                    conn.execute(ddl)
-                conn.execute(
-                    "INSERT OR IGNORE INTO memory_decay (mem_id, decay_score, last_accessed, access_count) "
-                    "SELECT mem_id, decay_score, last_accessed, access_count FROM memory_decay_legacy"
-                )
-                conn.execute("DROP TABLE memory_decay_legacy")
-                logger.info("Migrated memory_decay table to add ON DELETE CASCADE")
+                self._complete_legacy_decay_copy(conn)
+            with self._conn() as conn:
+                self._rebuild_decay_if_needed(conn)
         except Exception as exc:  # pragma: no cover - best effort
             logger.warning("Failed to migrate memory_decay table: %s", exc)
+
+    @staticmethod
+    def _table_sql(conn: sqlite3.Connection, name: str) -> str | None:
+        """DDL text of a table, or None when absent."""
+        row = conn.execute("SELECT sql FROM sqlite_master WHERE name=?", (name,)).fetchone()
+        return row["sql"] if row is not None else None
+
+    def _complete_legacy_decay_copy(self, conn: sqlite3.Connection) -> None:
+        """Absorb a stranded memory_decay_legacy table, if one exists."""
+        if self._table_sql(conn, "memory_decay_legacy") is None:
+            return
+        conn.execute("BEGIN IMMEDIATE")
+        # CREATE IF NOT EXISTS covers the crash window where the modern
+        # table was never created; existing rows are authoritative (OR IGNORE).
+        for ddl in _DecayHelper._decay_table_sql:
+            conn.execute(ddl)
+        conn.execute(
+            "INSERT OR IGNORE INTO memory_decay (mem_id, decay_score, last_accessed, access_count) "
+            "SELECT mem_id, decay_score, last_accessed, access_count FROM memory_decay_legacy"
+        )
+        conn.execute("DROP TABLE memory_decay_legacy")
+        logger.info("Recovered stranded memory_decay_legacy data")
+
+    def _rebuild_decay_if_needed(self, conn: sqlite3.Connection) -> None:
+        """Rebuild memory_decay with CASCADE when it lacks the constraint."""
+        sql = self._table_sql(conn, "memory_decay")
+        if sql is None or "ON DELETE CASCADE" in sql:
+            return
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("ALTER TABLE memory_decay RENAME TO memory_decay_legacy")
+        for ddl in _DecayHelper._decay_table_sql:
+            conn.execute(ddl)
+        conn.execute(
+            "INSERT OR IGNORE INTO memory_decay (mem_id, decay_score, last_accessed, access_count) "
+            "SELECT mem_id, decay_score, last_accessed, access_count FROM memory_decay_legacy"
+        )
+        conn.execute("DROP TABLE memory_decay_legacy")
+        logger.info("Migrated memory_decay table to add ON DELETE CASCADE")
+
+    def _heal_fts_index(self) -> None:
+        """Rebuild the FTS index when it has drifted from the memories table.
+
+        The AFTER INSERT/DELETE/UPDATE triggers keep the index in sync in the
+        steady state, but rows written while a trigger was missing or broken
+        (interrupted upgrades, manual database surgery) produce no error -
+        just silently stale search results.
+
+        Drift detection must NOT count rows in ``memories_fts`` itself: this
+        is an external-content FTS5 table, so reads pass straight through to
+        the memories table and the counts always agree - even with a empty
+        index. The genuine index-side count lives in the internal FTS5
+        backing table ``memories_fts_docsize`` (one row per indexed
+        document). A mismatch proves drift, and FTS5's built-in ``rebuild``
+        then re-indexes from the content table. Best-effort: healing failure
+        never blocks init.
+        """
+        try:
+            with self._conn() as conn:
+                if self._table_sql(conn, "memories_fts_docsize") is None:
+                    return
+                memories = conn.execute("SELECT COUNT(*) AS c FROM memories").fetchone()["c"]
+                indexed = conn.execute("SELECT COUNT(*) AS c FROM memories_fts_docsize").fetchone()["c"]
+                if memories != indexed:
+                    conn.execute("INSERT INTO memories_fts(memories_fts) VALUES('rebuild')")
+                    logger.warning(
+                        "FTS index drifted from memories (%d rows vs %d indexed) - rebuilt",
+                        memories,
+                        indexed,
+                    )
+        except sqlite3.Error as exc:  # pragma: no cover - best effort
+            logger.warning("FTS self-heal failed: %s", exc)
 
     def _verify_schema(self) -> None:
         """Warn (do not block) if the on-disk schema drifted from the contract."""
@@ -976,7 +1062,7 @@ class MemoryStore(BaseRepository):
                 (m.id, m.kind, m.content, m.source, m.meta, m.created_at,
                  m.valid_from, m.valid_to, sig, m.bank)
             )
-        with self._conn() as conn:
+        with self._conn(immediate=True) as conn:
             # Check which IDs already exist BEFORE inserting.
             # This prevents faiss "id already present in index" crashes
             # when re-ingesting unchanged files (deterministic IDs collide).
@@ -999,6 +1085,20 @@ class MemoryStore(BaseRepository):
                 """,
                 rows,
             )
+            # mem0/graphiti adoption: creation events + attribution, written
+            # in the SAME transaction so a memory can never exist without
+            # its birth record. Only genuinely-new rows (not dedup no-ops)
+            # produce events.
+            by_id = {m.id: m for m in memories}
+            for new_id in (r[0] for r in rows if r[0] not in pre_existing):
+                m = by_id[new_id]
+                provenance.record_event(
+                    conn, m.id, provenance.EVENT_CREATED,
+                    content=m.content, meta=m.meta,
+                    valid_from=m.valid_from, valid_to=m.valid_to,
+                )
+                if m.source:
+                    provenance.add_provenance(conn, m.id, "declared", m.source)
         # Only add to vector index the memories that were actually new.
         # Re-ingesting unchanged files produces duplicate IDs that SQLite
         # silently ignores (INSERT OR IGNORE), but faiss's add_with_ids
@@ -1094,8 +1194,19 @@ class MemoryStore(BaseRepository):
     def invalidate(self, mem_id: str) -> None:
         now = datetime.now(timezone.utc).isoformat()
         with self._conn() as conn:
-            conn.execute("UPDATE memories SET valid_to = ? WHERE id = ?", (now, mem_id))
+            cur = conn.execute("UPDATE memories SET valid_to = ? WHERE id = ?", (now, mem_id))
             conn.execute("DELETE FROM memory_decay WHERE mem_id = ?", (mem_id,))
+            if cur.rowcount > 0:
+                row = conn.execute(
+                    "SELECT content, meta, valid_from FROM memories WHERE id = ?", (mem_id,)
+                ).fetchone()
+                provenance.record_event(
+                    conn, mem_id, provenance.EVENT_INVALIDATED,
+                    content=row["content"] if row else None,
+                    meta=row["meta"] if row else None,
+                    valid_from=row["valid_from"] if row else None,
+                    valid_to=now,
+                )
         if self.vector and self.vector.is_available():
             self.vector.remove(mem_id)
 
@@ -1152,6 +1263,11 @@ class MemoryStore(BaseRepository):
                 "UPDATE memories SET meta = ?, integrity_sig = ? WHERE id = ?",
                 (meta_json, sig, mem_id),
             )
+            provenance.record_event(
+                conn, mem_id, provenance.EVENT_META_UPDATED,
+                content=mem.content, meta=meta_json,
+                valid_from=mem.valid_from, valid_to=mem.valid_to,
+            )
         return True
 
     def list_pinned(self, limit: int = 100) -> list[Memory]:
@@ -1163,6 +1279,39 @@ class MemoryStore(BaseRepository):
             ).fetchall()
         return [self._row_to_memory(r) for r in rows]
 
+    # --- mem0/graphiti adoption: provenance + history queries ------------
+
+    def add_provenance(
+        self,
+        mem_id: str,
+        source_type: str,
+        source_ref: str = "",
+        *,
+        extractor: str = "",
+        confidence: float | None = None,
+    ) -> str:
+        """Record an additional attribution for a memory (corroboration)."""
+        with self._conn() as conn:
+            return provenance.add_provenance(
+                conn, mem_id, source_type, source_ref,
+                extractor=extractor, confidence=confidence,
+            )
+
+    def memory_provenance(self, mem_id: str) -> list[dict[str, Any]]:
+        """Every attribution of a memory, oldest first."""
+        with self._conn() as conn:
+            return provenance.provenance_for(conn, mem_id)
+
+    def memory_history(self, mem_id: str, limit: int = 100) -> list[dict[str, Any]]:
+        """The mutation chain of a memory, newest first.
+
+        Walking the chain backwards reconstructs every prior state — the
+        "what did we believe before the correction?" question mem0/graphiti
+        answer as a first-class query.
+        """
+        with self._conn() as conn:
+            return provenance.history_for(conn, mem_id, limit)
+
     def soft_delete(self, mem_id: str) -> bool:
         """Tombstone a memory: hidden from reads, row + signature preserved
         for audit/restore. Pinned memories refuse soft-delete."""
@@ -1173,6 +1322,10 @@ class MemoryStore(BaseRepository):
                 (now, mem_id),
             )
             deleted = cur.rowcount > 0
+            if deleted:
+                # The tombstoned row itself preserves content/meta — the
+                # event marker is what the history chain needs here.
+                provenance.record_event(conn, mem_id, provenance.EVENT_DELETED)
         if deleted and self.vector and self.vector.is_available():
             self.vector.remove(mem_id)
         return deleted
@@ -1185,6 +1338,8 @@ class MemoryStore(BaseRepository):
                 (mem_id,),
             )
             restored = cur.rowcount > 0
+            if restored:
+                provenance.record_event(conn, mem_id, provenance.EVENT_RESTORED)
         if restored:
             mem = self.get(mem_id)
             if mem is not None and self.vector and self.vector.is_available():

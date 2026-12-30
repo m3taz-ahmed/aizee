@@ -3,20 +3,12 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 
+from runtime.spec.models import UNRESOLVED_MARKERS as _UNRESOLVED_MARKERS
 from runtime.spec.models import Spec
 from runtime.spec.templates import render_template, spec_context
-
-# Unresolved-clarification markers — boundary-aware so ordinary punctuation
-# ("what??", embedded "TBDX") does not false-flag a finished row.
-_UNRESOLVED_MARKERS = (
-    re.compile(r"\bNEEDS CLARIFICATION\b"),
-    re.compile(r"\bTBD\b"),
-    re.compile(r"(?<!\w)\?\?(?!\w)"),
-)
 
 
 class ScaffoldingMixin:

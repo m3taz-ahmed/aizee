@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 import config
+from runtime.secrets_broker import default_broker
 
 _logger = logging.getLogger(__name__)
 
@@ -481,6 +482,19 @@ class McpClient:
             env = {k: v for k, v in os.environ.items()
                    if k in allowed or k.upper() in folded_essential}
             env["AIZEE_ROOT"] = str(self.os_root)
+        # Scoped secrets (microsandbox/gocker adoption): when the server
+        # config declares a ``secrets`` list, the broker grants EXACTLY those
+        # keys and the broad prefix-family passthrough above is discarded -
+        # a compromised server never inherits credentials it did not declare.
+        # Servers without the key keep legacy behavior during migration.
+        declared = self.config.get("secrets") if self.config else None
+        if declared is not None:
+            broker = default_broker(self.os_root)
+            essential_env = {
+                k: v for k, v in env.items() if k.upper() in {a.upper() for a in essential}
+            }
+            env = {**essential_env, **broker.scoped_env(list(declared), self.server_name)}
+            env["AIZEE_ROOT"] = str(self.os_root)
         extra_path = _user_script_dirs()
         if extra_path:
             path_key = _env_key(env, "PATH")
@@ -588,7 +602,20 @@ class McpClient:
         except McpProtocolError as exc:
             self._release_locked(proc)
             raise RuntimeError(str(exc)) from exc
+        # MCP spec: the client MUST send notifications/initialized after a
+        # successful handshake, before any other operation. Servers written
+        # against strict SDKs gate readiness on it — omitting it (the
+        # pre-contract-test behavior) hangs spec-conformant servers.
+        self._notify(proc, {"jsonrpc": "2.0", "method": "notifications/initialized"})
         _PROC_INIT[self._key] = True
+
+    @staticmethod
+    def _notify(proc: subprocess.Popen[str], payload: dict[str, Any]) -> None:
+        """Write a JSON-RPC notification (no id, no response expected)."""
+        if proc.stdin is None:
+            raise RuntimeError("Process pipes not available")
+        proc.stdin.write(json.dumps(payload) + "\n")
+        proc.stdin.flush()
 
     def _release_locked(self, proc: subprocess.Popen[str] | None = None) -> None:
         proc = proc or _PROC_POOL.pop(self._key, None)
@@ -767,6 +794,12 @@ class McpClient:
             self._negotiated_version = negotiate(extract_protocol_version(init_resp))
         except McpProtocolError as exc:
             return {"ok": False, "error": str(exc)}
+        # MCP spec: notifications/initialized completes the handshake before
+        # any further request (see the sync path for the spec rationale).
+        proc.stdin.write(
+            (json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n").encode()
+        )
+        await proc.stdin.drain()
         return None
 
     async def _async_call(self, proc: asyncio.subprocess.Process, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:

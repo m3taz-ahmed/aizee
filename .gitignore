@@ -154,3 +154,5 @@ skills/**/.github/
 # theme-factory SKILL.md workflow step 1 requires displaying this PDF
 !skills/theme-factory/theme-showcase.pdf
 /docs/plans
+# hypothesis failure-replay database is machine-local state (shrinking cache)
+.hypothesis/

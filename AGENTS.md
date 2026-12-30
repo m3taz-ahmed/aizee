@@ -247,7 +247,7 @@ aiZee follows a layered design:
 
 - **Managers** — `runtime/managers/` (PolicyManager, WorkflowManager, AgentManager, ChatManager).
 
-- **Runtime Modules** — 180 governance modules in `runtime/`.
+- **Runtime Modules** — 188 governance modules in `runtime/`.
 
 - **MCP Server** — `aizee_mcp/` exposes 59 tools via FastMCP (marketing tool modules gated via `disabledToolModules`).
 
@@ -298,13 +298,13 @@ aiZee follows a layered design:
 aizee/                         # Sovereign root (AIZEE_ROOT)
 ├── aizee_cli.py               # CLI entry point
 ├── config.py                  # Root discovery + version
-├── runtime/                   # Kernel + 180 governance modules
+├── runtime/                   # Kernel + 188 governance modules
 │   ├── kernel.py              # Facade
 │   ├── managers/              # Policy/Workflow/Agent/Chat managers
 │   ├── storage_backend.py     # StorageBackend protocol + factory
 │   ├── service_catalog.py     # ServiceDescriptor + multi-index catalog
 │   ├── schemas.py             # Pydantic + exceptions + pagination
-│   └── ...                    # 180 governance modules
+│   └── ...                    # 188 governance modules
 ├── aizee_mcp/                 # MCP server (59 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
 ├── skills/                    # 381 persona + lord skills
@@ -420,6 +420,12 @@ When making changes, follow these priorities:
 
 - Call `factory.shutdown_all()` on process exit to flush + close
 
+- SQLite migrations are additive-only (opencode discipline): never drop or rewrite user data outside an explicit, atomic, data-preserving rebuild. `ALTER TABLE ADD COLUMN` with defaults is the default tool; table rebuilds (constraint changes SQLite cannot express additively) must run inside one transaction, be idempotent under re-entry, and include crash-orphan recovery for any intermediate table they create (see `MemoryStore._migrate_decay_table`).
+
+- Every SQLite connection goes through `runtime/sqlite_util.apply_resilience_pragmas` (30s busy timeout, WAL, synchronous=NORMAL). `foreign_keys` enforcement is opt-in per schema, never assumed — it is a semantic change, not resilience.
+
+- FTS external-content indexes can silently drift from their content tables when triggers are missing/broken; stores self-heal on init by comparing the FTS backing `*_docsize` count (never the pass-through virtual table count) and rebuilding on mismatch.
+
 
 
 ## Common Mistakes
@@ -497,6 +503,8 @@ If behavior is unclear:
 - Avoid noisy logs in performance-critical paths
 
 - Log error context: error_code, severity, operation, user (if relevant)
+
+- Telemetry hygiene invariants (e2b discipline, enforced in `runtime/audit.redact_sensitive` + `runtime/telemetry`): (1) a denied/rejected action is logged as metadata only — never its args or payload, because rejected input is attacker-controlled by definition; (2) every event sink applies the shared redaction — sensitive keys and secret-looking values never reach disk; (3) bulk strings are length-bounded (`MAX_VALUE_CHARS`) so one event cannot swamp the trail; (4) metric label values must be low-cardinality by design (route templates, never raw paths or IDs) — the registry hard-caps cardinality but design is the real control.
 
 
 

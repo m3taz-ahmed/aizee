@@ -281,6 +281,12 @@ class PolicyRuleSchema(BaseModel):
     approvers: list[str] = Field(default_factory=list)
     # Payload rewrite applied when action == "modify" (YAML `set:` map).
     set: dict[str, Any] = Field(default_factory=dict)
+    # First-class scope (gemini-cli discipline): the rule only applies to
+    # actions targeting this MCP server and/or tool. Expressing scope in the
+    # condition string is possible but forgettable; a structural field makes
+    # the restriction unmissable and auditable. Empty means unscoped.
+    server: str = ""
+    tool: str = ""
 
 
 class PolicyFileSchema(BaseModel):

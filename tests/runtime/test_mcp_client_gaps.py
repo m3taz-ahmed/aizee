@@ -165,3 +165,19 @@ class TestAsyncSpawn:
                 assert out["sync"] == 1
                 m.assert_called_once()
         asyncio.run(go())
+
+
+class TestNotify:
+    def test_notify_without_stdin_raises(self) -> None:
+        proc = MagicMock()
+        proc.stdin = None
+        with pytest.raises(RuntimeError, match="pipes not available"):
+            McpClient._notify(proc, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def test_notify_writes_jsonl_frame(self) -> None:
+        proc = MagicMock()
+        McpClient._notify(proc, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+        written = proc.stdin.write.call_args[0][0]
+        assert json.loads(written)["method"] == "notifications/initialized"
+        assert written.endswith("\n")
+        proc.stdin.flush.assert_called_once()

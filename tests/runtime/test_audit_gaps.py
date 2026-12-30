@@ -281,3 +281,15 @@ class TestVerifyGaps:
         with patch.object(Path, "open", side_effect=OSError("gone")):
             r = log.verify_chain()
         assert r["valid"] is False
+
+    def test_last_hash_grows_window_for_oversized_record(self, tmp_path):
+        """A single JSONL record larger than the 8KB initial window forces the
+        backward scan to grow the window (lines 359-360) before finding the
+        record boundary - the exact case the growth logic exists for."""
+        log = AuditLogger(tmp_path)
+        # Many unclipped keys (each under the 2048 hygiene cap) still produce
+        # one JSONL record far beyond the 8KB initial scan window.
+        log.log("big", {f"k{i}": "y" * 1900 for i in range(10)})
+        expected = log._last_hash()  # cached in-memory, no scan
+        fresh = AuditLogger(tmp_path)  # cache-miss: real tail-scan
+        assert fresh._last_hash() == expected

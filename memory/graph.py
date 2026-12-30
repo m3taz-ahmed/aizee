@@ -7,6 +7,7 @@ from tables, columns, and foreign keys without calling an embedding model.
 
 from __future__ import annotations
 
+import contextlib
 import re
 import sqlite3
 from dataclasses import dataclass, field
@@ -91,7 +92,7 @@ class SchemaGraph:
             return graph
         # Read-only open: never create a DB as a side effect of a read.
         uri = f"file:{self.db_path}?mode=ro"
-        with sqlite3.connect(uri, uri=True, timeout=10) as conn:
+        with contextlib.closing(sqlite3.connect(uri, uri=True, timeout=10)) as conn:
             conn.row_factory = sqlite3.Row
             tables = [row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")]
             tables = [t for t in tables if not t.startswith("sqlite_")][: _MAX_TABLES]

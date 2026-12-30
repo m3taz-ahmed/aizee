@@ -278,3 +278,41 @@ class AnalysisMixin:
             "suggested_tasks": suggested_tasks,
             "converged": len(findings) == 0,
         }
+
+    def execution_waves(self, spec_id: str) -> list[dict[str, Any]]:
+        """Compute dependency-ordered execution waves for a spec's tasks.
+
+        Each wave is the set of tasks whose dependencies all live in earlier
+        waves, split by the spec-kit [P] marker: ``parallel_tasks`` are
+        certified independent of each other and may run concurrently within
+        the wave, while ``serial_tasks`` must run one at a time (their author
+        made no independence claim). Wave order itself is strict: wave N+1
+        never starts before wave N completes.
+
+        Raises:
+            ValueError: spec missing, a dependency references an unknown
+                task, or the dependency graph has a cycle.
+        """
+        spec = self.load_spec(spec_id)
+        if spec is None:
+            raise ValueError(f"Spec not found: {spec_id}")
+        by_id = {t.id: t for t in spec.tasks}
+        unknown = sorted({d for t in spec.tasks for d in t.depends_on if d not in by_id})
+        if unknown:
+            raise ValueError(f"Unknown task dependencies: {unknown}")
+        waves: list[dict[str, Any]] = []
+        placed: set[str] = set()
+        remaining = dict(by_id)
+        while remaining:
+            layer = [t for t in remaining.values() if all(d in placed for d in t.depends_on)]
+            if not layer:
+                raise ValueError(f"Dependency cycle among: {sorted(remaining)}")
+            waves.append({
+                "wave": len(waves),
+                "parallel_tasks": sorted(t.id for t in layer if t.parallel),
+                "serial_tasks": sorted(t.id for t in layer if not t.parallel),
+            })
+            for task in layer:
+                placed.add(task.id)
+                del remaining[task.id]
+        return waves

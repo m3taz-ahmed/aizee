@@ -18,6 +18,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import ClassVar
 
+from runtime.sqlite_util import apply_resilience_pragmas
+
 _logger = logging.getLogger(__name__)
 
 
@@ -46,21 +48,28 @@ class BaseRepository:
         self._init_schema()
 
     def _create_conn(self) -> sqlite3.Connection:
-        """Create a new SQLite connection with WAL mode and busy timeout."""
+        """Create a new SQLite connection with the shared resilience pragmas."""
         conn = sqlite3.connect(self.db_path, check_same_thread=False)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA busy_timeout=5000")
-        conn.execute("PRAGMA foreign_keys=ON")
+        # 30s busy timeout (was 5s): DBOS/PyRIT production evidence shows the
+        # shorter default fails spuriously under real writer contention.
+        apply_resilience_pragmas(conn)
         return conn
 
     @contextmanager
-    def _conn(self) -> Iterator[sqlite3.Connection]:
+    def _conn(self, *, immediate: bool = False) -> Iterator[sqlite3.Connection]:
         """Yield a SQLite connection from the pool.
 
         Connections are created on demand up to ``_pool_size``. On exit the
         connection is returned to the pool (not closed). Commits on success,
         rolls back on exception. Thread-safe via RLock.
+
+        ``immediate=True`` opens the transaction with BEGIN IMMEDIATE
+        (DBOS discipline): the write lock is acquired upfront instead of
+        escalating mid-transaction. Deferred upgrade under a concurrent
+        writer is the classic SQLITE_BUSY_SNAPSHOT failure; write-intent
+        batch paths should opt in. Read paths must not — immediate mode
+        excludes other writers for the whole transaction.
         """
         conn: sqlite3.Connection | None = None
         with self._lock:
@@ -71,6 +80,11 @@ class BaseRepository:
             if conn is None:
                 conn = self._create_conn()
         try:
+            if immediate:
+                # Acquiring the write lock at once also waits out any
+                # concurrent writer within the 30s busy timeout instead of
+                # failing the upgrade halfway through the transaction.
+                conn.execute("BEGIN IMMEDIATE")
             yield conn
             conn.commit()
         except Exception as exc:
@@ -90,11 +104,17 @@ class BaseRepository:
                 conn.execute(sql)
 
     def close(self) -> None:
-        """Close any persistent resources. Base implementation is a no-op
-        since ``_conn()`` opens/closes per-call. Subclasses with persistent
-        connections should override.
+        """Close all pooled connections.
+
+        The pool retains connections across ``_conn()`` calls, so closing
+        must drain it — the earlier no-op implementation leaked every
+        connection (and pinned the database file on Windows) for any
+        embedder that called ``close()`` in good faith. After close, the
+        next ``_conn()`` transparently creates a fresh connection, so a
+        store surviving accidental reuse degrades gracefully instead of
+        crashing.
         """
-        return None
+        self.close_all()
 
     def close_all(self) -> None:
         """Close all pooled connections."""

@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from runtime.audit import redact_sensitive
+
 _logger = logging.getLogger(__name__)
 
 
@@ -69,6 +71,11 @@ class TelemetryCollector:
     ) -> None:
         if not self.enabled:
             return  # telemetry.enabled=false in settings - collection is off
+        # Telemetry hygiene (e2b discipline): the metadata bag is caller-
+        # controlled and historically written raw - a credentials-bearing
+        # dict would land in plaintext in telemetry.jsonl. The same shared
+        # redaction as the audit log applies here: sensitive keys redacted,
+        # secret-looking values redacted, bulk strings length-bounded.
         event = TelemetryEvent(
             timestamp=datetime.now(timezone.utc).isoformat(),
             type=event_type,
@@ -77,7 +84,7 @@ class TelemetryCollector:
             status=status,
             tokens=tokens,
             cost=cost,
-            metadata=metadata or {},
+            metadata=redact_sensitive(metadata or {}),
         )
         self._rotate_if_needed()
         with self.log_path.open("a", encoding="utf-8") as f:

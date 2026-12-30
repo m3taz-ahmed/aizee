@@ -201,7 +201,7 @@ def add_calc_row(ledger: VerifyLedger) -> None:
     out = ledger.add({
         "id": "calc-bounds", "kind": "postcondition",
         "property": "clamp never escapes its bounds, ever",
-        "covers": "src", "command": f"{sys.executable} -m pytest tests/ -x -q", "level": "bounded",
+        "covers": "src", "command": f"\"{sys.executable}\" -m pytest tests/ -x -q", "level": "bounded",
     })
     assert out["errors"] == []
 
@@ -257,7 +257,7 @@ def test_mutate_baseline_must_be_green(project: Path) -> None:
     ledger = VerifyLedger(project)
     ledger.add({
         "id": "broken-check", "kind": "state", "property": "a property whose check always fails",
-        "covers": "src", "command": f"{sys.executable} -c \"import sys; sys.exit(1)\"", "level": "sampled",
+        "covers": "src", "command": f"\"{sys.executable}\" -c \"import sys; sys.exit(1)\"", "level": "sampled",
     })
     row = ledger.row("broken-check")
     assert row is not None
@@ -432,7 +432,7 @@ def _mutation_row(covers: str = "src/calc.py"):  # type: ignore[no-untyped-def]
 
     return LedgerRow(
         id="calc-works", kind="postcondition", property="clamp stays inside its bounds",
-        covers=covers, command=f"{sys.executable} -m pytest tests -x -q", level="bounded",
+        covers=covers, command=f"\"{sys.executable}\" -m pytest tests -x -q", level="bounded",
     )
 
 

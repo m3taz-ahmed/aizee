@@ -37,6 +37,43 @@ _SECRET_VALUE_RE = re.compile(
 
 _GENESIS_HASH = "0" * 64
 
+# Telemetry hygiene bound (e2b discipline): single string values in audit
+# details are clipped to this many characters. Audit is an evidence trail,
+# not a payload store - investigative value lives in the first bytes, while
+# unbounded values (command output, file contents) would let one event
+# swamp the append-only log and bury neighboring evidence.
+MAX_VALUE_CHARS = 2048
+
+
+def _clip_value(text: str) -> str:
+    """Bound a string value for the audit log, marking the truncation."""
+    if len(text) <= MAX_VALUE_CHARS:
+        return text
+    return f"{text[:MAX_VALUE_CHARS]}…[truncated {len(text) - MAX_VALUE_CHARS} chars]"
+
+
+def redact_sensitive(value: Any, key_name: str = "") -> Any:
+    """Redact sensitive values using both key-name and content matching.
+
+    Shared telemetry hygiene for every aiZee event sink (audit, telemetry,
+    metrics annotations): key names that look sensitive redact the whole
+    value; string values redact only on assignment-like secrets or known
+    token prefixes (never bare substrings - "monkey" stays intact); all
+    strings are length-bounded by :func:`_clip_value`. Recurses dicts/lists.
+    """
+    # Key-based redaction: if the key name looks sensitive, redact entire value
+    if key_name and _SENSITIVE_KEYS.search(key_name):
+        return "[REDACTED]"
+    if isinstance(value, dict):
+        return {k: redact_sensitive(v, key_name=k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_sensitive(v, key_name=key_name) for v in value]
+    if isinstance(value, str):
+        if _SECRET_VALUE_RE.search(value):
+            return "[REDACTED]"
+        return _clip_value(value)
+    return value
+
 # Module-level cache for the audit HMAC key (B6).
 _audit_key_cache: bytes | None = None
 _audit_key_lock = threading.Lock()
@@ -264,23 +301,13 @@ class AuditLogger:
             _logger.warning("Audit log rotation failed: %s", exc)
 
     def _redact(self, value: Any, key_name: str = "") -> Any:
-        """Redact sensitive values using both key-name and content matching.
+        """Redact sensitive values - delegates to the shared module function.
 
-        - If the key name matches a sensitive pattern, the entire value is redacted.
-        - String values are redacted only on assignment-like secrets or known
-          token prefixes (never bare substrings - "monkey" stays intact).
-        - Recursively processes dicts and lists.
+        Kept as a method so existing subclass/test call sites stay valid;
+        the logic itself lives in :func:`redact_sensitive` so every event
+        sink (audit, telemetry) applies identical hygiene.
         """
-        # Key-based redaction: if the key name looks sensitive, redact entire value
-        if key_name and _SENSITIVE_KEYS.search(key_name):
-            return "[REDACTED]"
-        if isinstance(value, dict):
-            return {k: self._redact(v, key_name=k) for k, v in value.items()}
-        if isinstance(value, list):
-            return [self._redact(v, key_name=key_name) for v in value]
-        if isinstance(value, str) and _SECRET_VALUE_RE.search(value):
-            return "[REDACTED]"
-        return value
+        return redact_sensitive(value, key_name)
 
     def _last_hash(self) -> str:
         """Return the hash of the last entry in the log, or genesis if empty.

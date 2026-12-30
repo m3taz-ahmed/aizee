@@ -4,9 +4,25 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
+
+# Unresolved-clarification markers (spec-kit discipline) - boundary-aware so
+# ordinary punctuation ("what??", embedded "TBDX") does not false-flag a
+# finished row. Shared by the scaffold checklist and the phase gate: a spec
+# carrying these is not ready to leave the Specify phase.
+UNRESOLVED_MARKERS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bNEEDS CLARIFICATION\b"),
+    re.compile(r"\bTBD\b"),
+    re.compile(r"(?<!\w)\?\?(?!\w)"),
+)
+
+
+def has_unresolved_markers(text: str) -> bool:
+    """True when *text* carries any unresolved-clarification marker."""
+    return any(m.search(text) for m in UNRESOLVED_MARKERS)
 
 
 class SpecPhase(str, Enum):
@@ -97,6 +113,16 @@ class Task:
     # WS-E W1: Task verification - evidence required before "done"
     verification_evidence: str = ""  # command output, test result, or URL
     verified: bool = False  # set True when evidence is reviewed
+    # spec-kit [P] marker: task is certified safe to run in parallel with
+    # other parallel tasks at the same dependency level (independent files,
+    # no shared state). Auto-set when the description carries the [P] prefix.
+    parallel: bool = False
+
+    def __post_init__(self) -> None:
+        # The marker in prose and the flag are one fact: constructing a Task
+        # from any path (API, JSON, markdown import) must agree on it.
+        if self.description.strip().upper().startswith("[P]"):
+            self.parallel = True
 
 
 @dataclass
@@ -131,7 +157,8 @@ class Spec:
             "tasks": [
                 {"id": t.id, "description": t.description, "status": t.status,
                  "depends_on": t.depends_on, "estimate_hours": t.estimate_hours,
-                 "verification_evidence": t.verification_evidence, "verified": t.verified}
+                 "verification_evidence": t.verification_evidence, "verified": t.verified,
+                 "parallel": t.parallel}
                 for t in self.tasks
             ],
             "created_at": self.created_at,
@@ -181,6 +208,7 @@ class Spec:
                     estimate_hours=t.get("estimate_hours", 0.0),
                     verification_evidence=t.get("verification_evidence", ""),
                     verified=bool(t.get("verified", False)),
+                    parallel=bool(t.get("parallel", False)),
                 )
                 for t in tasks
             ],

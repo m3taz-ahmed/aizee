@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import ast
-import fnmatch
 import functools
 import importlib.util
 import logging
@@ -187,7 +186,12 @@ class PluginGuard:
         patterns = self.resource_patterns.get(action)
         if patterns:
             # Explicit resource grant overrides default denial for matching paths.
-            return any(fnmatch.fnmatch(resource, pat) for pat in patterns)
+            # pathnorm (P0): canonicalizes separators and applies target-fs
+            # case semantics, so a "Write:C:/src/*" grant behaves the same on
+            # every host and cannot be case-bypassed on Windows volumes.
+            from runtime.pathnorm import path_match
+
+            return any(path_match(pat, resource) for pat in patterns)
         # No resource patterns for this action - fall back to action-level check.
         return self.is_allowed(action)
 

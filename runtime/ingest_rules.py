@@ -21,11 +21,12 @@ Files matching no rule fall back to the caller's default bank/kind.
 
 from __future__ import annotations
 
-import fnmatch
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+
+from runtime.pathnorm import path_match
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,9 @@ def match_file(
     if normalized.startswith("./"):
         normalized = normalized[2:]
     for rule in rules:
-        if fnmatch.fnmatch(normalized, rule.match):
+        # pathnorm (P0): host-default case semantics for project-relative
+        # paths, uniform separator handling on every platform.
+        if path_match(rule.match, normalized):
             return IngestDecision(
                 bank=rule.bank,
                 kind=rule.kind,

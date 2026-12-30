@@ -207,7 +207,11 @@ def _read_db_schema(db_path: Path) -> tuple[dict[str, str], dict[str, str]]:
     indexes: dict[str, str] = {}
     if not db_path.exists():
         return tables, indexes
-    with sqlite3.connect(db_path) as conn:
+    # NOTE: ``with sqlite3.connect()`` is only a transaction context — it
+    # never closes the connection. Close explicitly or the database file
+    # stays locked until the GC feels like it (on Windows: undeletable).
+    conn = sqlite3.connect(db_path)
+    try:
         for row in conn.execute("SELECT name, sql FROM sqlite_master WHERE type='table'"):
             name, sql = row
             if name.startswith("sqlite_"):
@@ -218,6 +222,8 @@ def _read_db_schema(db_path: Path) -> tuple[dict[str, str], dict[str, str]]:
             if not sql:  # skip auto-indexes
                 continue
             indexes[name] = sql
+    finally:
+        conn.close()
     return tables, indexes
 
 
@@ -344,6 +350,31 @@ def default_memory_contract() -> SchemaContract:
                 FOREIGN KEY (mem_id) REFERENCES memories(id) ON DELETE CASCADE
             )
         """,
+        "memory_provenance": """
+            CREATE TABLE IF NOT EXISTS memory_provenance (
+                id TEXT PRIMARY KEY,
+                mem_id TEXT NOT NULL,
+                source_type TEXT NOT NULL,
+                source_ref TEXT,
+                extractor TEXT,
+                confidence REAL,
+                observed_at TEXT NOT NULL
+            )
+        """,
+        "memory_history": """
+            CREATE TABLE IF NOT EXISTS memory_history (
+                id TEXT PRIMARY KEY,
+                mem_id TEXT NOT NULL,
+                event TEXT NOT NULL,
+                content TEXT,
+                meta TEXT,
+                valid_from TEXT,
+                valid_to TEXT,
+                reason TEXT,
+                actor TEXT,
+                recorded_at TEXT NOT NULL
+            )
+        """,
     }
     indexes: dict[str, str] = {
         "idx_mem_kind": "CREATE INDEX IF NOT EXISTS idx_mem_kind ON memories(kind)",
@@ -355,7 +386,9 @@ def default_memory_contract() -> SchemaContract:
         "idx_rel_source": "CREATE INDEX IF NOT EXISTS idx_rel_source ON relations(source_id)",
         "idx_rel_target": "CREATE INDEX IF NOT EXISTS idx_rel_target ON relations(target_id)",
         "idx_decay_last_accessed": "CREATE INDEX IF NOT EXISTS idx_decay_last_accessed ON memory_decay(last_accessed)",
+        "idx_prov_mem": "CREATE INDEX IF NOT EXISTS idx_prov_mem ON memory_provenance(mem_id)",
+        "idx_hist_mem": "CREATE INDEX IF NOT EXISTS idx_hist_mem ON memory_history(mem_id, recorded_at)",
     }
-    contract = SchemaContract(tables=tables, indexes=indexes, version="v4")
+    contract = SchemaContract(tables=tables, indexes=indexes, version="v5")
     contract.content_hash = contract.compute_hash()
     return contract

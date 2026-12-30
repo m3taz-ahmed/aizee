@@ -46,7 +46,7 @@ def add_row(ledger: VerifyLedger, row_id: str = "add-works", **overrides: str) -
         "id": row_id, "kind": "postcondition",
         "property": "add returns the sum of its two arguments",
         "covers": "src/util.py",
-        "command": f"{sys.executable} -c \"from src.util import add; assert add(1, 2) == 3\"",
+        "command": f"\"{sys.executable}\" -c \"from src.util import add; assert add(1, 2) == 3\"",
         "level": "bounded",
     }
     fields.update(overrides)
@@ -272,7 +272,7 @@ def test_run_missing_row(project: Path) -> None:
 
 def test_run_broken_on_failure(project: Path) -> None:
     ledger = VerifyLedger(project)
-    add_row(ledger, command=f"{sys.executable} -c \"import sys; sys.exit(1)\"")
+    add_row(ledger, command=f"\"{sys.executable}\" -c \"import sys; sys.exit(1)\"")
     res = ledger.run("add-works", timeout_s=30)
     assert res["ok"] is False
     assert ledger.audit()["rows"][0]["state"] == "broken"
@@ -280,14 +280,14 @@ def test_run_broken_on_failure(project: Path) -> None:
 
 def test_run_broken_when_fail_line_despite_exit0(project: Path) -> None:
     ledger = VerifyLedger(project)
-    add_row(ledger, command=f"{sys.executable} -c \"print('FAILED test_x')\"")
+    add_row(ledger, command=f"\"{sys.executable}\" -c \"print('FAILED test_x')\"")
     res = ledger.run("add-works", timeout_s=30)
     assert res["ok"] is False and "shows a failure" in res["note"]
 
 
 def test_run_exhaustive_rejects_bounded_report(project: Path) -> None:
     ledger = VerifyLedger(project)
-    add_row(ledger, level="exhaustive", command=f"{sys.executable} -c \"print('BOUNDED at 100 states')\"")
+    add_row(ledger, level="exhaustive", command=f"\"{sys.executable}\" -c \"print('BOUNDED at 100 states')\"")
     res = ledger.run("add-works", timeout_s=30)
     assert res["ok"] is False and "BOUNDED" in res["note"]
 
@@ -423,7 +423,7 @@ def test_head_short_without_git(project: Path) -> None:
 
 def test_run_command_timeout(project: Path) -> None:
     ledger = VerifyLedger(project)
-    out = ledger.run_command(f"{sys.executable} -c \"import time; time.sleep(30)\"", 1)
+    out = ledger.run_command(f"\"{sys.executable}\" -c \"import time; time.sleep(30)\"", 1)
     assert out["timed_out"] is True
 
 

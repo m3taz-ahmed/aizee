@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, TypedDict
 
+from runtime.sqlite_util import apply_resilience_pragmas
+
 # ---------------------------------------------------------------------------
 # Channel reducers
 # ---------------------------------------------------------------------------
@@ -215,7 +217,9 @@ class SqliteCheckpointSaver(BaseCheckpointSaver):
         self._closed = False
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA journal_mode=WAL")
+        # Shared resilience pragmas: WAL + 30s busy timeout (was: none here,
+        # so concurrent readers hit bare "database is locked" errors).
+        apply_resilience_pragmas(self._conn)
         self._conn.execute(_SCHEMA_SQL)
         self._conn.execute(_INDEX_SQL)
         # Migrate pre-existing DBs: backfill the thread_id column + index.

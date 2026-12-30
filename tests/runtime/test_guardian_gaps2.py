@@ -23,12 +23,14 @@ class TestRegexSearch:
         assert _safe_regex_search("(", "text") is False
 
     def test_cache_eviction(self):
-        import runtime.guardian as g
+        # The compile cache moved to runtime.safe_regex with the regex-module
+        # adoption; it is keyed by (pattern, flags) tuples and bounded there.
+        from runtime.safe_regex import _COMPILED_CACHE
 
-        g._COMPILED_REGEX_CACHE.clear()
+        _COMPILED_CACHE.clear()
         for i in range(1100):
             _safe_regex_search(f"p{i}", "x")
-        assert len(g._COMPILED_REGEX_CACHE) <= 1024
+        assert len(_COMPILED_CACHE) <= 1024
 
 
 class TestKillSwitch:

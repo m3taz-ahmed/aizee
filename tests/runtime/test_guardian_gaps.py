@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 
 from runtime.guardian import (
-    _COMPILED_REGEX_CACHE,
     _MISSING,
     ActionRequest,
     DecisionStatus,
@@ -17,9 +14,19 @@ from runtime.guardian import (
     _safe_regex_search,
     invoke,
 )
+from runtime.safe_regex import _COMPILED_CACHE, _MAX_CACHE_SIZE
 
 
 class TestSafeRegex:
+    """Guardian's regex wrapper, post safe_regex adoption.
+
+    The compile cache now lives in ``runtime.safe_regex`` keyed by
+    ``(pattern, flags)`` tuples, and timeout enforcement is the regex
+    package's hard C-level timeout — no SIGALRM platform branching exists
+    anymore, so the old unix/windows path tests were replaced by real
+    timeout-behavior coverage.
+    """
+
     def test_too_long_pattern(self):
         assert _safe_regex_search("a" * 10_000, "x") is False
 
@@ -30,41 +37,31 @@ class TestSafeRegex:
         assert _safe_regex_search("([", "x") is False
 
     def test_match_and_cache(self):
-        _COMPILED_REGEX_CACHE.clear()
+        _COMPILED_CACHE.clear()
         assert _safe_regex_search(r"\d+", "abc123") is True
         assert _safe_regex_search(r"\d+", "abc") is False
-        assert r"\d+" in _COMPILED_REGEX_CACHE
+        assert (r"\d+", 0) in _COMPILED_CACHE
 
     def test_cache_eviction(self):
-        _COMPILED_REGEX_CACHE.clear()
-        import runtime.guardian as g
-
-        for i in range(g._MAX_REGEX_CACHE_SIZE + 5):
+        _COMPILED_CACHE.clear()
+        for i in range(_MAX_CACHE_SIZE + 5):
             _safe_regex_search(f"pat{i}", "x")
-        assert len(_COMPILED_REGEX_CACHE) <= g._MAX_REGEX_CACHE_SIZE
+        assert len(_COMPILED_CACHE) <= _MAX_CACHE_SIZE
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="SIGALRM absent")
-    def test_unix_timeout_path(self):
+    def test_catastrophic_pattern_is_bounded(self):
+        # The behavior the whole adoption exists for: a textbook ReDoS
+        # pattern completes in bounded time on EVERY platform (no signals),
+        # reported as no-match rather than hanging the guardian.
+        import time
+
+        start = time.perf_counter()
+        result = _safe_regex_search(r"(a+)+$", "a" * 30 + "!")
+        elapsed = time.perf_counter() - start
+        assert result is False
+        assert elapsed < 5.0  # unprotected stdlib re would hang for aeons
+
+    def test_plain_match_still_works(self):
         assert _safe_regex_search("abc", "xabc") is True
-
-    def test_windows_no_alarm(self):
-        # On Windows we exercise the else-branch implicitly.
-        assert _safe_regex_search("abc", "xabc") is True
-
-    def test_windows_search_exception(self, monkeypatch):
-        # Force the no-SIGALRM path and make compiled.search raise -> warn + False.
-        import os
-
-        import runtime.guardian as g
-
-        class _Boom:
-            def search(self, _text):
-                raise RuntimeError("regex engine blew up")
-
-        monkeypatch.setattr(os, "name", "nt")
-        _COMPILED_REGEX_CACHE.clear()
-        _COMPILED_REGEX_CACHE["boom_pat"] = _Boom()
-        assert g._safe_regex_search("boom_pat", "x") is False
 
 
 class TestMissingSentinel:

@@ -87,8 +87,20 @@ class PolicyRule:
     priority: int = 0  # Higher priority wins; tie -> file order (GATE-B3)
     # Payload rewrite applied when action == "modify" (YAML `set:` map).
     modifications: dict[str, Any] = field(default_factory=dict)
+    # First-class scope: when set, the rule applies only to actions whose
+    # ``server``/``tool`` attribute matches exactly. Scoped rules cannot be
+    # forgotten into existence the way condition-embedded scoping can -
+    # "allow write" scoped to server X never leaks to server Y.
+    server: str = ""
+    tool: str = ""
     # Pre-parsed condition AST (compiled once at load, not per evaluation).
     _tree: ast.Expression | None = field(default=None, repr=False, compare=False)
+
+    def scope_matches(self, action: dict[str, Any]) -> bool:
+        """True when this rule's scope covers *action* (unscoped covers all)."""
+        if self.server and str(action.get("server", "")) != self.server:
+            return False
+        return not (self.tool and str(action.get("tool", "")) != self.tool)
 
 
 def _safe_priority(raw: Any) -> int:
@@ -345,6 +357,8 @@ class PolicyEngine:
                     approvers=validated.approvers,
                     priority=_safe_priority(r.get("priority", 0)),
                     modifications=validated.set if validated.action == "modify" else {},
+                    server=validated.server,
+                    tool=validated.tool,
                     _tree=tree,
                 )
             )
@@ -368,6 +382,11 @@ class PolicyEngine:
             self._resort()
             ordered = self._ordered
         for rule in ordered:
+            # Scoped rules are filtered before evaluation: a rule written
+            # for one server/tool is invisible to every other action, so a
+            # permissive scoped rule can never leak across the boundary.
+            if not rule.scope_matches(action):
+                continue
             if _SafeEvaluator(action).evaluate(rule.condition, rule._tree):
                 result = {
                     "decision": rule.action,

@@ -33,10 +33,12 @@ dependencies = [
     "rich>=15.0,<16.0",
     "cryptography>=42.0,<52.0",
     "psutil>=7.0,<8.0",
+    "regex>=2024.11.6,<2027.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
+    "types-regex>=2024.11.6",
     "pytest>=9.0,<10.0",
     "pytest-cov>=7.0,<8.0",
     "coverage>=7.16.2,<7.17; python_version < '3.11'",
@@ -45,6 +47,7 @@ dev = [
     "pytest-timeout>=2.0,<3.0",
     "pytest-xdist>=3.0,<4.0",
     "pytest-rerunfailures>=14.0,<17.0",
+    "hypothesis>=6.100,<7.0",
     "ruff>=0.6,<1.0",
     "mypy>=2.0,<3.0",
     "types-pyyaml",
@@ -141,7 +144,7 @@ exclude = [
     "scripts/ui-ux-pro-max/",
 ]
 [[tool.mypy.overrides]]
-module = ["yaml", "sentence_transformers", "turbovec", "numpy", "psutil", "sentry_sdk", "defusedxml", "defusedxml.ElementTree", "fastembed", "sqlite_vec", "markitdown", "playwright", "playwright.sync_api"]
+module = ["yaml", "sentence_transformers", "turbovec", "numpy", "psutil", "sentry_sdk", "defusedxml", "defusedxml.ElementTree", "fastembed", "microsandbox", "sqlite_vec", "markitdown", "playwright", "playwright.sync_api"]
 ignore_missing_imports = true
 
 # Test files: included in type checking but with relaxed strictness.

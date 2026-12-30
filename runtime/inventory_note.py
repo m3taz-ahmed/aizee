@@ -20,6 +20,7 @@ counts are worse than no counts.
 
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -85,7 +86,7 @@ def _memory_counts(root: Path) -> tuple[int, int, list[str]]:
     if not db.is_file():
         return 0, 0, []
     try:
-        with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as conn:
+        with contextlib.closing(sqlite3.connect(f"file:{db}?mode=ro", uri=True)) as conn:
             rows = conn.execute(
                 "SELECT bank, COUNT(*) FROM memories WHERE deleted_at IS NULL GROUP BY bank"
             ).fetchall()

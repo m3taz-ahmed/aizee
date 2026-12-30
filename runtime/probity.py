@@ -12,7 +12,20 @@ import re
 from pathlib import Path
 from typing import Any, Final
 
+import regex as _regex
+
+from runtime.safe_regex import bounded_search
 from runtime.schemas import AizeeError, ErrorSeverity
+
+
+def _compile(pattern: str) -> Any:
+    """Compile a guardrail pattern with the timeout-capable regex engine.
+
+    Construction still raises on invalid patterns (operator feedback is
+    immediate), but execution uses ``bounded_search`` so a pathological
+    pattern degrades to a logged no-match instead of hanging the gate.
+    """
+    return _regex.compile(pattern)
 
 # Action type aliases - normalize diverse action labels to canonical probity
 # types so that rules matching "command"/"write"/"edit" also catch "Bash",
@@ -85,7 +98,7 @@ class ForbidCommandPattern(GuardrailRule):
 
     def __init__(self, name: str, pattern: str, message: str, strict: bool = False) -> None:
         self.name = name
-        self._pattern = re.compile(pattern)
+        self._pattern = _compile(pattern)
         self._message = message
         self._strict = strict
 
@@ -95,13 +108,13 @@ class ForbidCommandPattern(GuardrailRule):
         command = event.get("command", "")
         if not isinstance(command, str):
             return None
-        if self._pattern.search(command):
+        if bounded_search(self._pattern, command):
             return GuardrailViolationError(self.name, self._message)
         from runtime.argv_guard import analyze
 
         report = analyze(command)
         for simple in report.commands:
-            if self._pattern.search(" ".join(simple.argv)):
+            if bounded_search(self._pattern, " ".join(simple.argv)):
                 return GuardrailViolationError(self.name, self._message)
         if self._strict and report.possible_match:
             return GuardrailViolationError(
@@ -116,19 +129,19 @@ class RequireCommand(GuardrailRule):
 
     def __init__(self, name: str, before: str, after: str, message: str) -> None:
         self.name = name
-        self._before = re.compile(before)
-        self._after = re.compile(after)
+        self._before = _compile(before)
+        self._after = _compile(after)
         self._message = message
 
     def check(self, event: dict[str, Any]) -> GuardrailViolationError | None:
         if event.get("type") != "exec":
             return None
         command = event.get("command", "")
-        if not isinstance(command, str) or not self._after.search(command):
+        if not isinstance(command, str) or not bounded_search(self._after, command):
             return None
         history = event.get("history", [])
         for prior in reversed(history):
-            if self._before.search(str(prior)):
+            if bounded_search(self._before, str(prior)):
                 return None
         return GuardrailViolationError(self.name, self._message)
 
@@ -138,14 +151,14 @@ class ForbidContentPattern(GuardrailRule):
 
     def __init__(self, name: str, pattern: str, message: str) -> None:
         self.name = name
-        self._pattern = re.compile(pattern)
+        self._pattern = _compile(pattern)
         self._message = message
 
     def check(self, event: dict[str, Any]) -> GuardrailViolationError | None:
         if event.get("type") != "write":
             return None
         content = event.get("content", "")
-        if isinstance(content, str) and self._pattern.search(content):
+        if isinstance(content, str) and bounded_search(self._pattern, content):
             return GuardrailViolationError(self.name, self._message)
         return None
 

@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from runtime.schemas import StorageError, ValidationError
+from runtime.sqlite_util import apply_resilience_pragmas
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS observations (
@@ -199,8 +200,9 @@ class ObservationStore:
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self.db_path), timeout=10)
-        conn.execute("PRAGMA journal_mode=WAL")
-        return conn
+        # Shared resilience pragmas: keeps WAL and raises the effective busy
+        # timeout from the 10s connect parameter to the standard 30s.
+        return apply_resilience_pragmas(conn)
 
     # -- pending queue -----------------------------------------------------
 
