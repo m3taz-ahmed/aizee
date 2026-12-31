@@ -154,15 +154,39 @@ class TestKeyResolution:
 
     def test_autogen_getlogin_fallback(self, tmp_path, monkeypatch):
         import os as _os
+        import platform as _plat
+        monkeypatch.setattr(_plat, "system", lambda: "Windows")
         monkeypatch.setattr(_os, "getlogin",
                             lambda: (_ for _ in ()).throw(OSError("x")))
         assert isinstance(_get_fernet(), Fernet)
 
     def test_autogen_acl_exception_fallback(self, tmp_path, monkeypatch):
+        import platform as _plat
         import subprocess as _sp
+        monkeypatch.setattr(_plat, "system", lambda: "Windows")
         monkeypatch.setattr(_sp, "run",
                             lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no icacls")))
         assert isinstance(_get_fernet(), Fernet)
+
+    def test_autogen_windows_acl_invocation(self, tmp_path, monkeypatch):
+        """icacls is invoked with the resolved user when the key is auto-generated."""
+        import platform as _plat
+        import subprocess as _sp
+        monkeypatch.setattr(_plat, "system", lambda: "Windows")
+        calls = []
+
+        def capture(cmd, **kw):
+            calls.append(cmd)
+            return None
+
+        monkeypatch.setattr(_sp, "run", capture)
+        assert isinstance(_get_fernet(), Fernet)
+        assert len(calls) == 1
+        cmd = calls[0]
+        assert cmd[0] == "icacls"
+        assert "/inheritance:r" in cmd
+        assert "/grant:r" in cmd
+        assert cmd[-1].endswith(":(R,W)")
 
 
 class TestRoundtrip:

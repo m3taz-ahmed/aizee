@@ -38,6 +38,23 @@ def test_clear_missing_dir(tmp_path: Path) -> None:
     assert StepCache(tmp_path / "nope").clear() == 0
 
 
+def test_clear_unlink_oserror_deterministic(tmp_path: Path, monkeypatch) -> None:
+    """unlink OSError is skipped per-file regardless of host locking semantics."""
+    c = StepCache(tmp_path / "c")
+    c.put("a", 1)
+    real_unlink = Path.unlink
+
+    def flaky_unlink(self, *args, **kwargs):
+        if self.suffix == ".json" and self.parent == c._dir:
+            raise OSError("simulated lock")
+        return real_unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", flaky_unlink)
+    assert c.clear() == 0  # victim skipped, no propagation
+    monkeypatch.undo()
+    assert c.clear() == 1
+
+
 def test_clear_skips_undeletable_file(tmp_path: Path) -> None:
     c = StepCache(tmp_path / "c")
     c.put("a", 1)

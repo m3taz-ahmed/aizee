@@ -227,11 +227,13 @@ class TestCoverageGaps:
         base = {"id": "d", "name": "d", "kind": Kind.BINARY, "severity": "optional"}
         return DepSpec(**{**base, **over})
 
-    def test_os_key_darwin_and_linux(self, monkeypatch):
+    def test_os_key_all_platforms(self, monkeypatch):
         monkeypatch.setattr(deps.sys, "platform", "darwin")
         assert deps.os_key() == "darwin"
         monkeypatch.setattr(deps.sys, "platform", "linux")
         assert deps.os_key() == "linux"
+        monkeypatch.setattr(deps.sys, "platform", "win32")
+        assert deps.os_key() == "windows"
 
     def test_check_cmd_map_flat_list_and_invalid(self):
         assert deps._check_cmd_map(["a", "b"]) == {"all": ("a", "b")}
@@ -451,6 +453,7 @@ class TestCoverageGaps:
     def test_registry_env_falsy_value_continues(self, monkeypatch):
         import types
 
+        monkeypatch.setattr(deps.sys, "platform", "win32")
         fake = types.ModuleType("winreg")
         fake.HKEY_CURRENT_USER = 1
         fake.HKEY_LOCAL_MACHINE = 2

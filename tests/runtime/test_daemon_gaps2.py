@@ -159,6 +159,23 @@ class TestSyncGlobalDevin:
         assert cfg["mcpServers"]["off"]["disabled"] is True
         assert "disabled" not in cfg["mcpServers"]["on"]
 
+    def test_nt_appdata_arm_any_host(self, tmp_path, monkeypatch):
+        """The nt branch reads %APPDATA%/devin - pinned via consumer-module os."""
+        import types
+
+        import runtime.daemon as daemon_mod
+
+        fake = types.SimpleNamespace(name="nt", environ=os.environ)
+        monkeypatch.setattr(daemon_mod, "os", fake)
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        gdir = tmp_path / "devin"
+        gdir.mkdir(parents=True)
+        p = gdir / "mcp_config.json"
+        p.write_text(json.dumps({"mcpServers": {"off": {"cmd": "x"}}}), encoding="utf-8")
+        n = _daemon(tmp_path)._sync_global_devin({"off": {"enabled": False}})
+        assert n == 1
+        assert json.loads(p.read_text())["mcpServers"]["off"]["disabled"] is True
+
     def test_missing_file(self, tmp_path, monkeypatch):
         if os.name == "nt":
             monkeypatch.setenv("APPDATA", str(tmp_path / "empty"))
@@ -176,6 +193,15 @@ class TestSignalsAndCli:
         assert signal.SIGINT in handlers
         handlers[signal.SIGINT](signal.SIGINT, None)
         assert d._stop_event.is_set()
+
+    def test_signal_setup_without_sighup(self, tmp_path, monkeypatch):
+        """Hosts without SIGHUP (Windows) register only SIGINT/SIGTERM."""
+        d = _daemon(tmp_path)
+        monkeypatch.delattr(signal, "SIGHUP", raising=False)
+        handlers = {}
+        with patch("signal.signal", side_effect=lambda sig, fn: handlers.__setitem__(sig, fn)):
+            d._setup_signal_handlers()
+        assert set(handlers) == {signal.SIGINT, signal.SIGTERM}
 
     def test_main_status(self, tmp_path, capsys):
         rc = main(["--root", str(tmp_path), "--status"])

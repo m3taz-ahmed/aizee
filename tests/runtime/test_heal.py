@@ -105,6 +105,32 @@ def _patch_appdata(monkeypatch, tmp_path: Path) -> Path:
     return home / ".config"
 
 
+def test_global_mcp_config_nt_arm_any_host(tmp_path: Path, monkeypatch) -> None:
+    """The nt branch resolves %APPDATA%/devin - pinned via a fake os module.
+
+    heal does `import os` inside the function, so the fake goes into
+    sys.modules; pathlib keeps its own already-bound reference to real os,
+    and the copy carries every attribute other consumers might touch.
+    """
+    import sys
+    import types
+
+    import runtime.heal as heal_mod
+
+    fake = types.ModuleType("os")
+    fake.__dict__.update(os.__dict__)
+    fake.name = "nt"
+    monkeypatch.setitem(sys.modules, "os", fake)
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert heal_mod._global_mcp_config_missing() is True
+    cfg_dir = tmp_path / "devin"
+    cfg_dir.mkdir(parents=True)
+    (cfg_dir / "mcp_config.json").write_text(
+        "{\"mcpServers\": {\"aizee\": {}}}", encoding="utf-8"
+    )
+    assert heal_mod._global_mcp_config_missing() is False
+
+
 def test_global_mcp_config_missing_finding_and_fix(tmp_path: Path, monkeypatch) -> None:
     os_root, project = _mk_roots(tmp_path)
     _patch_appdata(monkeypatch, tmp_path)  # no mcp_config.json -> finding fires

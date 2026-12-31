@@ -216,6 +216,11 @@ class TestApiSessionEdges:
 
 
 class TestHooksEdges:
+    def test_memory_note_success(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        import runtime.hooks as hooks_mod
+
+        assert hooks_mod._memory_note(tmp_path, "episodic", "hello memory") is True
+
     def test_memory_note_store_failure(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         import memory.store
         import runtime.hooks as hooks_mod

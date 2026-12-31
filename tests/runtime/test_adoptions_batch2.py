@@ -145,6 +145,24 @@ class TestDoctorGaps:
         checks = _mcp_config_check()
         assert checks and checks[0].ok
 
+    def test_mcp_config_present_nt_arm_any_host(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        import os as _os
+        import types
+
+        import runtime.doctor as doctor_mod
+        from runtime.doctor import _mcp_config_check
+
+        fake = types.SimpleNamespace(name="nt", environ=_os.environ)
+        monkeypatch.setattr(doctor_mod, "os", fake)
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        cfg_dir = tmp_path / "devin"
+        cfg_dir.mkdir(parents=True)
+        (cfg_dir / "mcp_config.json").write_text(
+            json.dumps({"mcpServers": {"aizee": {}}}), encoding="utf-8"
+        )
+        checks = _mcp_config_check()
+        assert checks and checks[0].ok
+
     def test_mcp_config_empty_servers(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         import os as _os
 

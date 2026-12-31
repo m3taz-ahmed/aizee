@@ -27,13 +27,22 @@ jobs:
         run: |
           python -m pip install "pip-audit==2.7.0" "setuptools>=84.1.0"
           python -m pip_audit --desc
+      - name: Install virtual display (xvfb)
+        # xvfb itself ships in the ubuntu-latest image, but xauth — which
+        # xvfb-run shells out to — does not. Both are tiny and install in
+        # seconds; installing explicitly removes image-content drift risk.
+        run: sudo apt-get install -y xvfb xauth
       - name: Test with coverage
         # pytest-cov only activates measurement when --cov is passed; a bare
         # --cov-fail-under silently runs the suite with coverage DISABLED,
         # making this gate a no-op. The path-form sources mirror
         # `aizee test --full` (dotted names import runtime/__init__ during
         # plugin init and break PyO3 extensions with double-initialization).
-        run: python -m pytest -q --cov=runtime/ --cov=memory/ --cov=aizee_mcp/ --cov-report=term-missing --cov-fail-under=100
+        # xvfb-run provides a virtual display: the runner is headless, and
+        # tkinter (present in the image) refuses to construct widgets without
+        # one — without it the uninstaller-GUI tests skip and their coverage
+        # is unmeasurable here.
+        run: xvfb-run -a python -m pytest -q --cov=runtime/ --cov=memory/ --cov=aizee_mcp/ --cov-report=term-missing --cov-fail-under=100
       - name: Validate globals
         run: python scripts/validate-globals.py
       - name: Validate workflow library structure

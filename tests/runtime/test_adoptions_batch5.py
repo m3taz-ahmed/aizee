@@ -246,6 +246,46 @@ def test_state_lock_posix_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     assert calls == [_FakeFcntl.LOCK_EX | _FakeFcntl.LOCK_NB, _FakeFcntl.LOCK_UN]
 
 
+def test_state_lock_win32_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[int, int, int]] = []
+
+    class _FakeMsvcrt:
+        LK_NBLCK = 1
+        LK_UNLCK = 2
+
+        @staticmethod
+        def locking(fd: int, mode: int, nbytes: int) -> None:
+            calls.append((fd, mode, nbytes))
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "msvcrt", _FakeMsvcrt)
+    state = tmp_path / "plugins.yaml"
+    lock_path = state.with_suffix(".lock")
+    with pt.plugin_state_lock(state):
+        pass
+    assert [c[1] for c in calls] == [_FakeMsvcrt.LK_NBLCK, _FakeMsvcrt.LK_UNLCK]
+    assert all(c[2] == 1 for c in calls)
+    # write-before-lock protocol: msvcrt requires a byte present at the locked range
+    assert lock_path.read_bytes().startswith(b"0")
+
+
+def test_win32_lock_contention_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class _DenyMsvcrt:
+        LK_NBLCK = 1
+        LK_UNLCK = 2
+
+        @staticmethod
+        def locking(_fd: int, mode: int, _nbytes: int) -> None:
+            if mode == 1:
+                raise OSError("locked")
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "msvcrt", _DenyMsvcrt)
+    with pytest.raises(pt.PluginStateError):
+        with pt.plugin_state_lock(tmp_path / "plugins.yaml"):
+            pass
+
+
 def test_posix_lock_contention_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     class _DenyFcntl:
         LOCK_EX = 1

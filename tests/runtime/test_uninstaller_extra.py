@@ -144,6 +144,45 @@ class TestRemoveCliShim:
         with patch("subprocess.run", side_effect=OSError):
             remove_cli_shim()  # no raise
 
+    @staticmethod
+    def _pin_nt(monkeypatch):
+        """Rebind the consumer module's os so the nt arm runs on any host.
+
+        Real os.name is left untouched: pathlib consults it dynamically when
+        instantiating concrete paths, so patching it globally corrupts Path.
+        """
+        import os as real_os
+        import types
+
+        import runtime.uninstaller as un
+
+        fake = types.SimpleNamespace(name="nt", environ=real_os.environ)
+        monkeypatch.setattr(un, "os", fake)
+
+    def test_nt_appdata_candidate_any_host(self, tmp_path, monkeypatch):
+        self._pin_nt(monkeypatch)
+        shim = tmp_path / "Python" / "Scripts" / "aizee.exe"
+        shim.parent.mkdir(parents=True)
+        shim.write_text("x")
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        with patch("subprocess.run",
+                   return_value=MagicMock(returncode=1, stdout="")):
+            assert remove_cli_shim() is True
+            assert not shim.exists()
+
+    def test_nt_user_base_candidates_any_host(self, tmp_path, monkeypatch):
+        self._pin_nt(monkeypatch)
+        monkeypatch.setenv("APPDATA", str(tmp_path / "empty-appdata"))
+        for name in ("aizee.exe", "aizee.cmd"):
+            shim = tmp_path / "Scripts" / name
+            shim.parent.mkdir(parents=True, exist_ok=True)
+            shim.write_text("x")
+        with patch("subprocess.run",
+                   return_value=MagicMock(returncode=0, stdout=str(tmp_path))):
+            assert remove_cli_shim() is True
+            assert not (tmp_path / "Scripts" / "aizee.exe").exists()
+            assert not (tmp_path / "Scripts" / "aizee.cmd").exists()
+
 
 class TestMcpConfigEntries:
     def test_removes_aizee_key(self, tmp_path):
