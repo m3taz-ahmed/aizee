@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+- **External-repo-scan adoption landing** — twelve runtime machines ported from the December-30 multi-repo engineering study (mcp-use, DeepTutor, microsandbox, openinference and peers), every one deterministic and at 100% branch coverage:
+  - **Memory provenance + interrupts** (`memory/provenance.py`, `memory/interrupts.py`) — provenance-tracked memory writes with history chains and interrupt-aware session state.
+  - **Crash-safe migrations + SQLite resilience** (`runtime/sqlite_util.py`, `memory/store.py`, `memory/checkpoint.py`) — centralized WAL + busy-timeout pragmas, write-intent `BEGIN IMMEDIATE`, deterministic connection closing (the stdlib `with connect()` trap: it commits but never closes), FTS self-healing.
+  - **pathnorm** (`runtime/pathnorm.py`) — Windows case-insensitive path normalization; closes the scan's P0 guardian/policy case-bypass.
+  - **safe_regex** (`runtime/safe_regex.py`) — ReDoS protection through the third-party `regex` package with hard timeouts, replacing Unix-only `signal.alarm` so guardian regex scanning is protected on every platform.
+  - **secrets_broker** (`runtime/secrets_broker.py`) — scoped secret resolution for MCP servers; `runtime/mcp_client.py` now sends the spec-mandated `notifications/initialized` after handshake (proven by new protocol-contract tests against a real fake server) and widens approvals monotonically (EXACT/TOOL/SERVER) in `runtime/approval_cache.py`.
+  - **durable_queue** (`runtime/durable_queue.py`) — durable retry queue; the rate-limit slot is now reserved atomically inside the lock (the sleep itself stays outside it), closing the proven thundering-herd race.
+  - **untrusted_exec** (`runtime/untrusted_exec.py`) — capability-detecting microsandbox adapter: uses the real SDK surface when installed, degrades honestly when not.
+  - **workflow_audit** (`runtime/workflow_audit.py`) — zizmor-class GitHub-Actions auditing; aiZee's own workflows now scan at zero findings.
+  - **oi_conventions** (`runtime/oi_conventions.py`) — OpenInference-aligned telemetry span conventions.
+  - **eval/memory_benchmark** (`eval/memory_benchmark.py`) — memory benchmark harness with bank-isolation and leak detection; caught and proved the fix for a real sqlite handle leak.
+  - Hypothesis stateful testing adopted for the memory store.
+- **Enforced CI coverage gate** — the validate workflow's `pytest --cov-fail-under=100` step was measurement-hollow (pytest-cov never activates without `--cov`); it now runs the canonical measured command matching `aizee test --full`, and the gate honestly failed its first run on ubuntu-latest. Closed in the same release: nine non-GUI modules gained host-independent tests for platform-masked branches (pinned `sys.platform`/`platform.system`, fake `winreg`/`msvcrt`/`fcntl` through `sys.modules`, consumer-module `os` rebinding — real `os.name` is unpatchable because pathlib reads it dynamically), and the tkinter uninstaller-GUI coverage is now measurable headless through `xvfb-run` (xauth installed explicitly — it is absent from the runner image).
+
 ## [6.26.1] - 2026-12-28 (browserless coverage floor — visual validation ordering)
 
 - **Visual-matrix input validation precedes the browser-availability check** (`runtime/webvisual/runner.py`) — a bogus matrix or viewport name is a programming error and must surface even when playwright is not installed; resource availability never gates input validation. Root-caused from the v6.25.0/v6.26.0 tag-release workflow failures: the fresh Windows runner installs without the `[visual]` extra, the validation tests were incorrectly skip-gated on playwright presence, and the two validation branches then sat uncovered at 99.99% against the 100% floor. Both tests are now browserless by design; coverage proven at exactly 100% with the playwright import blocked.
