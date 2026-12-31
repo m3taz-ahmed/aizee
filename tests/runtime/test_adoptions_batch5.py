@@ -263,7 +263,13 @@ def test_state_lock_win32_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     lock_path = state.with_suffix(".lock")
     with pt.plugin_state_lock(state):
         pass
-    assert [c[1] for c in calls] == [_FakeMsvcrt.LK_NBLCK, _FakeMsvcrt.LK_UNLCK]
+    # second acquisition finds the byte already present — the write is skipped
+    with pt.plugin_state_lock(state):
+        pass
+    assert [c[1] for c in calls] == [
+        _FakeMsvcrt.LK_NBLCK, _FakeMsvcrt.LK_UNLCK,
+        _FakeMsvcrt.LK_NBLCK, _FakeMsvcrt.LK_UNLCK,
+    ]
     assert all(c[2] == 1 for c in calls)
     # write-before-lock protocol: msvcrt requires a byte present at the locked range
     assert lock_path.read_bytes().startswith(b"0")
