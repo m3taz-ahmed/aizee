@@ -1,4 +1,4 @@
-# aiZee Validation Script (PowerShell) v6.26.1
+# aiZee Validation Script (PowerShell) v6.27.0
 # Thin wrapper - delegates all logic to validate-globals.py (source of truth).
 
 [CmdletBinding()]

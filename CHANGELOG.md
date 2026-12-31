@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [6.27.0] - 2026-12-31 (external-scan adoption — memory provenance — enforced coverage honesty)
 
 - **External-repo-scan adoption landing** — twelve runtime machines ported from the December-30 multi-repo engineering study (mcp-use, DeepTutor, microsandbox, openinference and peers), every one deterministic and at 100% branch coverage:
   - **Memory provenance + interrupts** (`memory/provenance.py`, `memory/interrupts.py`) — provenance-tracked memory writes with history chains and interrupt-aware session state.
