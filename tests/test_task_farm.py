@@ -81,7 +81,11 @@ def test_reap_expired_requeues(tmp_path: Path) -> None:
     task = farm.submit("a", {})
     claimed = farm.claim("w", lease_seconds=0.0)
     assert claimed is not None
-    # lease already expired (0s) -> reaper puts it back
+    # lease already expired (0s) -> reaper puts it back; expiry requires the
+    # reaping clock to read strictly later than the claim instant, so first
+    # cross one timer tick (Windows pre-3.13 granularity is ~15.6 ms — the
+    # v6.28.0 windows-runner failure had both calls land in the same tick).
+    time.sleep(0.02)
     reaped = farm.reap_expired()
     assert task.id in reaped
     assert farm._load_task(task.id).status == "pending"
