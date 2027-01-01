@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+- **Blood language ecosystem skills** — full absorption of anomalyco's Blood (self-hosting systems language, native + WASM, ownership without GC, compile-time service injection, pre-alpha v0.0.30) into aiZee's knowledge plane:
+  - **`skills/blood-lang/`** — the core skill: workflow, syntax essentials, the effect system (`needs`/`fails`/`provide`), security boundaries, the CLI surface, and aiZee integration notes; ships the upstream reference set verbatim (`language`, `errors`, `packages`, `traps` — ~94 KB), a mirror of all 18 offline `blood guide` cards, `.blood` examples, and a new `references/ecosystem.md` mapping the full org ecosystem (blood-web, bloodshot, blood-sound, bleed, thorn, bpack, crypt, switchblade…) and the 1,351-repo community landscape.
+  - **`skills/bloodshot/` + `skills/blood-sound/`** — condensed mirrors of the upstream agent skills shipped by the code-first film studio and sound studio, with enriched trigger frontmatter (Arabic + English) and upstream-relative links resolved to absolute GitHub URLs.
+  - **`tech-stack/blood-0.0.30.md`** — the version pin file: 18 rules covering syntax drift per snapshot, store/CLI behavior, Windows-experimental status, and the documented Arabic/RTL support matrix (web ready, native shaping per-platform, pure-Blood shaping gaps).
+  - **`scripts/validate-globals.py`** — twelve precise `IGNORED_FILE_REFS` entries for upstream-prose references (anomalyco repo paths and installed-toolchain files) cited verbatim inside the mirrored skills; caught by the gate itself, fixed forward.
+  - New files normalized to LF so committed skill-lock hashes match what every platform's checkout produces (Windows `autocrlf` had CRLF-ed the copied upstream bytes — a ubuntu-CI-only lock mismatch prevented before push).
+
 ## [6.27.0] - 2026-12-31 (external-scan adoption — memory provenance — enforced coverage honesty)
 
 - **External-repo-scan adoption landing** — twelve runtime machines ported from the December-30 multi-repo engineering study (mcp-use, DeepTutor, microsandbox, openinference and peers), every one deterministic and at 100% branch coverage:

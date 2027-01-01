@@ -13,9 +13,9 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Personas-29-EC4899?style=for-the-badge&logo=buffer&logoColor=white&labelColor=1a1a2e" alt="29 Personas">
-    <img src="https://img.shields.io/badge/Skills-381-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="381 Skills">
+    <img src="https://img.shields.io/badge/Skills-384-10B981?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="384 Skills">
     <img src="https://img.shields.io/badge/Workflows-77-0EA5E9?style=for-the-badge&logo=checkmarx&logoColor=white&labelColor=1a1a2e" alt="77 Workflows">
-    <img src="https://img.shields.io/badge/Tech--Stack-291-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="291 Tech-Stack refs">
+    <img src="https://img.shields.io/badge/Tech--Stack-292-F59E0B?style=for-the-badge&logo=sparkles&logoColor=white&labelColor=1a1a2e" alt="292 Tech-Stack refs">
   </p>
   <p>
     <a href="https://www.producthunt.com/products/aizee?embed=true&utm_source=badge-featured&utm_medium=badge&utm_source=badge-aizee" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1328676&theme=light" alt="aizee - The policy layer that governs what AI coding agents may do | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
@@ -531,7 +531,7 @@ one command that fixes it.
 ├── deps.yaml                # External dependency manifest (check/install)
 ├── workflows/               # 77 trigger-based execution protocols
 ├── rules/                   # Compressed behavioral rules
-├── tech-stack/              # 291 version-locked stack references
+├── tech-stack/              # 292 version-locked stack references
 ├── dashboard/               # Web dashboard (Python stdlib HTTP)
 ├── scripts/                 # Installers, validators, MCP wrappers
 ├── install.ps1 / install.sh # Idempotent OS installer

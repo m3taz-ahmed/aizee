@@ -1,0 +1,193 @@
+/// Celadon. A single moving camera studies the turned lip of a ceramic cup.
+/// Silent, 100 mm per scene unit. Try --params, then --set key_width=4.8 or --set glaze=0.4.
+namespace bloodshot.celadon
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn p(radius: f32, height: f32) -> bloodshot.Profile3D { bloodshot.profile3d(radius, height) }
+
+priv const RIM: bloodshot.Profile3D = bloodshot.Profile3D { radius: 1.051, height: 1.275 }
+
+priv fn cup() -> bloodshot.Mesh3D {
+    // Recessed base, bearing foot, exterior, round lip, interior and floor.
+    bloodshot.Mesh3D.lathe([
+        p(0.0, 0.064), p(0.48, 0.064), p(0.52, 0.048), p(0.54, 0.003)
+        p(0.55, 0.0), p(0.61, 0.0), p(0.62, 0.008), p(0.627, 0.077)
+        p(0.66, 0.114), p(0.733, 0.16), p(0.815, 0.26), p(0.90, 0.40)
+        p(0.97, 0.59), p(1.011, 0.82), p(1.036, 1.06), RIM
+        p(1.049, 1.287), p(1.042, 1.297), p(1.028, 1.304), p(1.013, 1.302)
+        p(1.002, 1.294), p(0.996, 1.28), p(0.979, 1.061), p(0.95, 0.83)
+        p(0.901, 0.61), p(0.839, 0.45), p(0.758, 0.33), p(0.672, 0.255)
+        p(0.56, 0.204), p(0.41, 0.179), p(0.27, 0.172), p(0.0, 0.172)
+    ], 144)
+}
+
+priv const LIFT_MS: u64 = 1480
+priv const LIFT_START_MS: u64 = 220
+priv const KEY_X: f64 = -2.85
+priv const KEY_WIDTH: f64 = 2.9
+priv const GLAZE_ROUGHNESS: f64 = 0.215
+
+@derive(Copy)
+priv struct Settings {
+    lift_ms: u64
+    key_x: f32
+    key_width: f32
+    glaze: f32
+}
+
+priv fn controls(mut params: bloodshot.FilmParams) -> Settings fails { bloodshot.Error } {
+    let lift = params.time_ms(bloodshot.TimeParam {
+        name: "lift", domain: .Camera, default_ms: LIFT_START_MS, min_ms: 0, max_ms: 500
+        duration_ms: .Some(LIFT_MS), help: "Start of the camera rise"
+    })?
+    let key_x = params.float(bloodshot.FloatParam {
+        name: "key_x", domain: .Look, initial: KEY_X, min: -5.0, max: 5.0
+        help: "Left or right position of the key in scene units"
+    })?
+    let width = params.float(bloodshot.FloatParam {
+        name: "key_width", domain: .Look, initial: KEY_WIDTH, min: 0.5, max: 6.0
+        help: "Width of the key in scene units, at fixed flux"
+    })?
+    let glaze = params.float(bloodshot.FloatParam {
+        name: "glaze", domain: .Look, initial: GLAZE_ROUGHNESS, min: 0.05, max: 0.8
+        help: "Coat roughness of the cup"
+    })?
+    Settings { lift_ms: lift, key_x: key_x.to_f32(), key_width: width.to_f32(), glaze: glaze.to_f32() }
+}
+
+@derive(Copy)
+pub struct Table {
+    priv settings: Settings
+    priv bowl: bloodshot.MeshId
+    priv metal: bloodshot.MeshId
+    priv sweep: bloodshot.MeshId
+    priv card: bloodshot.MeshId
+}
+
+priv fn camera(t: f32, start: f32) -> bloodshot.Camera3D {
+    let u = bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.38, y1: 0.0, x2: 0.21, y2: 1.0 },
+                           ui.clamp01((t - start) / bloodshot.secs(bloodshot.ms(LIFT_MS))))
+    let eye = v(-1.67 + 2.96*u, 1.91 + 1.16*u, 5.58 - 1.28*u)
+    // Aim through the silhouette but focus on the nearest rim.
+    let aim = v(0.0, 0.595 + 0.084*u, 0.0)
+    let forward = aim.sub(eye).unit()
+    let radial = v(eye.x, 0.0, eye.z).unit()
+    let lip = radial.mul(1.024).add(v(0.0, 1.30, 0.0))
+    let distance = lip.sub(eye).dot(forward)
+    bloodshot.Camera3D.photograph(eye, aim, distance, 0.24, 0.49, 5.6)
+}
+
+priv fn expose(table: Table, mut s: bloodshot.Scene3D, open: bloodshot.Camera3D, close: bloodshot.Camera3D) {
+    s.begin_shutter(open, close, bloodshot.Trace3D {
+        spp: 48u32, bounces: 5u32, sample_key: .Some(191u64)
+        denoise_passes: 3u32, coverage_filter: 0.62
+        environment: v(0.032, 0.038, 0.043), exposure: 1.15
+    })
+    let clay = bloodshot.Material3D {
+        albedo: v(0.219, 0.415, 0.36), roughness: 0.4, base_ior: 1.46
+        clearcoat: 0.36, coat_roughness: table.settings.glaze, coat_ior: 1.49
+    }
+    s.instance(table.bowl, bloodshot.Transform3D {}, clay)
+    let foot = bloodshot.Transform3D.at(v(0.0, 0.055, 0.0))
+    s.instance(table.metal, foot, bloodshot.Material3D {
+        albedo: v(0.76, 0.39, 0.122), metallic: 1.0, roughness: 0.23
+    })
+    s.instance(table.sweep, bloodshot.Transform3D {}, bloodshot.Material3D {
+        albedo: v(0.029, 0.038, 0.057), roughness: 0.69
+    })
+    let up = v(0.0, 1.0, 0.0)
+    let target = v(0.0, 0.78, 0.0)
+    s.area_light(table.card, v(table.settings.key_x, 4.12, 2.45), target, up, table.settings.key_width, 3.85, v(159.0, 146.0, 116.0))
+    s.area_light(table.card, v(2.89, 3.38, -1.09), target, up, 0.83, 3.43, v(91.0, 105.0, 128.0))
+}
+
+impl bloodshot.Painter for Table {
+    fn draw(r: Table, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("still life", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let t = bloodshot.secs(sample.t_ns)
+            let start = bloodshot.secs(bloodshot.ms(r.settings.lift_ms))
+            let open = camera(t, start)
+            let close = camera(t + stage.shutter_s, start)
+            expose(r, mut stage.scene3d, open, close)
+
+            // Project four points from the lathe profile only during a CPU scout.
+            if stage.scouting {
+                let finder = open.finder(stage.canvas.w / stage.canvas.h)
+                stage.subject("Rim", finder, [
+                    bloodshot.v3(-RIM.radius, RIM.height, 0.0), bloodshot.v3(RIM.radius, RIM.height, 0.0)
+                    bloodshot.v3(0.0, RIM.height, -RIM.radius), bloodshot.v3(0.0, RIM.height, RIM.radius)
+                ])
+            }
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.03, bloom_threshold: 1.45, bloom_intensity: 0.042
+                bloom_radius_px: 18.0, vignette: 0.16
+            })
+        }
+    }
+}
+
+priv fn film(settings: Settings) -> bloodshot.Scene<Table> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let table = Table {
+        settings,
+        bowl: g.add(cup()), metal: g.add(bloodshot.Mesh3D.ring(0.611, 0.644, 0.037, 0.006, 144))
+        sweep: g.add(bloodshot.Mesh3D.cyclorama(30.0, 10.0, -8.0, 3.6, 12.0))
+        card: g.add(bloodshot.Mesh3D.panel())
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Foot")
+    seq.seek(bloodshot.ms(settings.lift_ms + 730))
+    let _ = seq.beat("Rim")
+    seq.seek(bloodshot.ms(settings.lift_ms + LIFT_MS))
+    let _ = seq.beat("Interior")
+    seq.seek(bloodshot.ms(2000))
+    bloodshot.Scene<Table> {
+        title: "Celadon", duration_ns: bloodshot.ms(2000), rig: move table, geometry: move g
+        spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+priv fn default_settings() -> Settings {
+    Settings {
+        lift_ms: LIFT_START_MS
+        key_x: KEY_X.to_f32()
+        key_width: KEY_WIDTH.to_f32()
+        glaze: GLAZE_ROUGHNESS.to_f32()
+    }
+}
+
+priv fn is_default(s: Settings) -> bool {
+    let d = default_settings()
+    s.lift_ms == d.lift_ms && s.key_x == d.key_x && s.key_width == d.key_width && s.glaze == d.glaze
+}
+
+/// Build Celadon with its default parameter values (used by `bloodshot golden`).
+pub fn celadon_scene() -> bloodshot.Scene<Table> fails { bloodshot.Error } {
+    film(default_settings())?
+}
+
+priv fn bind_controls(mut p: bloodshot.FilmParams) -> Result<Settings, bloodshot.Error> {
+    try { .Ok(controls(mut p)?) } catch { e => .Err(e) }
+}
+
+priv fn build_film(s: Settings) -> Result<bloodshot.Scene<Table>, bloodshot.Error> {
+    try {
+        .Ok(if is_default(s) { celadon_scene()? } else { film(s)? })
+    } catch {
+        e => .Err(e)
+    }
+}
+
+/// Run Celadon with explicit film CLI arguments (used by `bloodshot demo`).
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    bloodshot.run_parametric_cli(args, bind_controls, build_film)
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

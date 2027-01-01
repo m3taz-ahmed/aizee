@@ -1,0 +1,129 @@
+/// Copper Relay. One contact drives the receiving light and the soundtrack.
+/// Stage coordinates: 960 x 540 points. All inputs ship with the base engine.
+namespace bloodshot.copper_relay
+
+priv const PORT: f32 = 36.0
+priv const PIN: f32 = 16.0
+priv const A: f32 = 158.0
+priv const B: f32 = 802.0
+priv const Y: f32 = 270.0
+priv const INK: ui.Color = ui.Color.srgb(16u8, 18u8, 21u8, 1.0)
+priv const DULL: ui.Color = ui.Color.srgb(71u8, 75u8, 80u8, 1.0)
+priv const WARM: ui.Color = ui.Color.srgb(255u8, 151u8, 76u8, 1.0)
+priv const PAPER: ui.Color = ui.Color.srgb(246u8, 240u8, 218u8, 1.0)
+
+priv fn clock() -> bloodshot.BeatGrid { bloodshot.BeatGrid.new(120.0) }
+
+priv fn position(t: u64) -> f32 {
+    let start = clock().beat_ns(1)
+    let u = bloodshot.ramp(t, start, clock().beat_ns(3) - start)
+    let from = A + PORT + PIN
+    let to = B - PORT - PIN
+    // Speed builds all the way into the stop. The surfaces meet at beat 3.
+    from + (to - from) * u * u
+}
+
+priv fn disc(mut view: ui.View<bloodshot.PreviewMsg>, key: str, x: f32, r: f32, ink: ui.Color) {
+    let rect = ui.Rect.new(x - r, Y - r, 2.0 * r, 2.0 * r)
+    let _ = bloodshot.draw_panel(mut view, key, rect, bloodshot.PanelSpec { radius: r, fill: ink })
+}
+
+@derive(Copy)
+pub struct Relay { pub send_w: f32, pub receive_w: f32 }
+
+impl bloodshot.Painter for Relay {
+    fn draw(r: Relay, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t = sample.t_ns
+        let hit = clock().beat_ns(3)
+        let on = bloodshot.ramp(t, hit, bloodshot.ms(64))
+        let spark = bloodshot.ramp(t, hit, bloodshot.ms(34)) * bloodshot.flash(t, hit, bloodshot.ms(450))
+        let metal = bloodshot.mix_color(DULL, WARM, on)
+        let root_st = v.style(ui.Style { bg: .Some(INK) })
+        v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.apple_dark())
+
+            let rail = ui.Rect.new(A, Y - 1.0, B - A, 2.0)
+            let _ = bloodshot.draw_panel(mut v, "rail", rail, bloodshot.PanelSpec { fill: DULL })
+            for i in 1..10 {
+                let x = A + (B - A) * i.to_f32() / 10.0
+                let h: f32 = if i == 5 { 15.0 } else { 7.0 }
+                let tick = ui.Rect.new(x - 0.5, Y - 28.0 - h, 1.0, h)
+                let _ = bloodshot.draw_panel(mut v, "tick$i", tick, bloodshot.PanelSpec { fill: DULL })
+            }
+            disc(mut v, "source", A, PORT, PAPER)
+            disc(mut v, "socket", A, PORT - 4.0, INK)
+            disc(mut v, "rim", B, PORT, bloodshot.mix_color(metal, PAPER, spark))
+            disc(mut v, "well", B, PORT - 4.0, INK)
+            disc(mut v, "lamp", B, 12.0, bloodshot.mix_color(DULL, PAPER, on))
+            disc(mut v, "pin", position(t), PIN, WARM)
+
+            let label = bloodshot.TextSpec { y: Y + 62.0, size_pt: 18.0, face: ui.FACE_MEDIUM, ink: PAPER }
+            bloodshot.draw_text(mut v, mut stage, "a", "Send", bloodshot.TextSpec { x: A - r.send_w * 0.5, ..label })
+            bloodshot.draw_text(mut v, mut stage, "b", "Receive", bloodshot.TextSpec { x: B - r.receive_w * 0.5, ..label })
+        }
+    }
+}
+
+priv fn build_scene(path: Option<str>) -> bloodshot.Scene<Relay> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let g = clock()
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Ready")
+    seq.seek(g.beat_ns(1))
+    let _ = seq.beat("Release")
+    seq.seek(g.beat_ns(3))
+    let _ = seq.beat("Contact")
+    seq.seek(g.beat_ns(5))
+    let clips: Vec<bloodshot.AudioClip> = match path {
+        .Some(wav) => {
+            let track = audio.sfx.Track.new(g.beat_ns(5), 48000u32)
+            track.add_harmonic_tick(g.beat_s(1), 440.0, -0.36, -18.0)
+            track.add_anticipation_riser(g.beat_s(3), 0.28, -24.0)
+            track.add_harmonic_tick(g.beat_s(3), 660.0, 0.36, -10.0)
+            bloodshot.write_wav_i16(wav, track.master_clean(-21.5, -2.5))?
+            [bloodshot.AudioClip.single(wav)]
+        }
+        .None => []
+    }
+    bloodshot.Scene<Relay> {
+        title: "Copper Relay", duration_ns: g.beat_ns(5), tl: seq.compile_timeline()?
+        spec: bloodshot.CanvasSpec { shutter_samples: bloodshot.SubSamples(8u8), ..bloodshot.CanvasSpec.hd1080p60() }
+        rig: Relay {
+            send_w: bloodshot.exact_advance("Send", 18.0, ui.FACE_MEDIUM)
+            receive_w: bloodshot.exact_advance("Receive", 18.0, ui.FACE_MEDIUM)
+        }
+        auto_glide: true, audio: clips
+    }
+}
+
+pub fn copper_relay_scene() -> bloodshot.Scene<Relay> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    build_scene(.Some("target/copper_relay.wav"))?
+}
+
+/// Run Copper Relay with explicit film CLI arguments, writing its synthesized WAV to a temp file
+/// only when the requested command uses audio.
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        if !opts.uses_audio() {
+            return bloodshot.run_scene_cli(build_scene(.None)?, opts)
+        }
+        let tmp_dir = std.sys.temp_dir()
+        let (pid, nonce) = std.sys.Fs.temp_seed("copper-relay")
+        let wav = std.path.join_in(std.path.host_flavor(), tmp_dir, "bloodshot-copper-relay-${pid}-${nonce}.wav")
+        defer { std.sys.Fs.remove(wav) ?? () }
+        bloodshot.run_scene_cli(build_scene(.Some(wav.clone()))?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("Copper Relay: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

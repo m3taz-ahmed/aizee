@@ -541,6 +541,21 @@ IGNORED_FILE_REFS.update({
     'readme.pt-br.md',
     'readme.tr.md',
     'readme.zh-cn.md',
+    # blood ecosystem mirrors (anomalyco org): refs into the upstream repos
+    # or the installed Blood toolchain tree — the mirrored skills copy the
+    # upstream prose verbatim, and those files never live inside aiZee.
+    'docs/windows-bootstrap.md',
+    'docs/compiler-workflow.md',
+    'docs/invariants.md',
+    'docs/blood-defaults.md',
+    'pkg/readme.md',
+    '../../pkg/readme.md',
+    'pkg/tui/readme.md',
+    'pkg/ui/readme.md',
+    'releasing.md',
+    'upgrade.md',
+    'third-party-notices.md',
+    'plugins/readme.md',
 })
 
 _IGNORED_FILE_REFS_NORM = {x.replace("\\", "/").lower() for x in IGNORED_FILE_REFS}

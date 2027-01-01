@@ -1,0 +1,73 @@
+/// Fixed 320×240 fur benchmark. Copy to src/examples/studies/ to run.
+/// Each frame holds the pose and advances the sample scramble. The 12,288 hairs
+/// start at a nominal diameter of 0.0053 scene units, about half a pixel at centre.
+namespace bloodshot.fur_detail
+
+@derive(Copy)
+priv struct Coat {
+    core: bloodshot.MeshId
+    fur: bloodshot.MeshId
+    panel: bloodshot.MeshId
+}
+
+priv fn grooming(mut bank: bloodshot.Geometry3D) -> bloodshot.MeshId fails { bloodshot.Error } {
+    let locks = bloodshot.Groom3D { breakup: 0.74, strand_dye: true }
+    for i in 0..1536 {
+        let y = (i.to_f32()+0.5)/768.0 - 1.0
+        let r = std.f32.sqrt(1.0-y*y)
+        let a = i.to_f32()*2.39996323
+        let n = bloodshot.v3(r*std.f32.cos(a), y, r*std.f32.sin(a))
+        let u = bloodshot.v3(-n.z, 0.0, n.x).unit()
+        let b = n.cross(u)
+        let s = std.f32.sin(35.3*a)
+        let bend = u.mul(0.093+0.046*s).sub(b.mul(0.084))
+        let root = bloodshot.HairKnot3D { center: n.mul(0.988), side_n: u.mul(0.050), side_b: b.mul(0.047), v: 0.0 }
+        let mid = bloodshot.HairKnot3D { center: n.mul(1.071).add(bend.mul(0.25)), v: 0.5, ..root }
+        let tip = bloodshot.HairKnot3D { center: n.mul(1.133+0.033*s).add(bend), v: 1.0, ..root }
+        let guide = bloodshot.HairGuide3D {
+            seed: 71u32+i.to_u32()*137u32, count: 8u32, radius: 0.00265, frizz: 0.11, clump: 0.36, taper: 0.32
+        }
+        locks.guide(guide, [root,mid,tip], [root,mid,tip])?
+    }
+    bank.groom(move locks)?
+}
+
+impl bloodshot.Painter for Coat {
+    fn draw(c: Coat, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("Fur", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
+        let o = bloodshot.v3(0.0,0.0,0.0)
+        let eye = bloodshot.v3(0.0,0.0,4.6)
+        let up = bloodshot.v3(0.0,1.0,0.0)
+        stage.scene3d.begin(bloodshot.Camera3D { eye, target: o, focus_distance: 4.6, fov_y_deg: 32.0 }, bloodshot.Trace3D {
+            spp: 32u32, bounces: 2u32, sample_key: .Some(29+sample.frame)
+            environment: bloodshot.v3(0.018,0.024,0.032)
+        })
+        stage.scene3d.instance(c.core,bloodshot.Transform3D {},bloodshot.Material3D {
+            albedo: bloodshot.v3(0.075,0.027,0.018), roughness: 0.85
+        })
+        stage.scene3d.instance(c.fur,bloodshot.Transform3D {},bloodshot.Material3D {
+            hair: .Some(bloodshot.HairPigment.preset(.Blonde)), roughness: 0.34
+        })
+        stage.scene3d.area_light(c.panel,bloodshot.v3(-2.8,3.4,3.4),o,up,2.4,2.4,bloodshot.v3(125.0,96.0,73.0))
+        stage.scene3d.area_light(c.panel,bloodshot.v3(2.1,1.25,-2.5),o,up,1.2,2.8,bloodshot.v3(104.0,127.0,155.0))
+    }
+}
+
+priv fn study() -> bloodshot.Scene<Coat> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let rig = Coat { core: g.add(bloodshot.Mesh3D.sphere(1.0,3)), fur: grooming(mut g)?, panel: g.add(bloodshot.Mesh3D.panel()) }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Coat")
+    seq.seek(bloodshot.ms(1000))
+    bloodshot.Scene<Coat> {
+        title: "Fur detail", duration_ns: bloodshot.ms(1000), rig, geometry: move g, audio: []
+        spec: bloodshot.CanvasSpec.hd1080p60().with_size_px(bloodshot.EvenPx(320u32),bloodshot.EvenPx(240u32)), tl: seq.compile_timeline()?
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        let scene = try { study()? } catch { e => { std.sys.Stdio.eprintln(e.detail); return 1u8 } }
+        bloodshot.run_cli(scene)
+    }
+}

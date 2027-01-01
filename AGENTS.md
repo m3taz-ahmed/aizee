@@ -307,10 +307,10 @@ aizee/                         # Sovereign root (AIZEE_ROOT)
 │   └── ...                    # 188 governance modules
 ├── aizee_mcp/                 # MCP server (59 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
-├── skills/                    # 381 persona + lord skills
+├── skills/                    # 384 persona + lord skills
 ├── workflows/                 # 77 trigger-based execution protocols
 ├── rules/                     # Compressed behavioral rules
-├── tech-stack/                # 291 version-locked stack references
+├── tech-stack/                # 292 version-locked stack references
 │   └── spec-driven-templates/ # SDD templates (spec/plan/tasks/constitution/checklist)
 └── eval/                      # Agent benchmark harness
 
