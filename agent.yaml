@@ -1,6 +1,6 @@
 spec_version: 0.1.0
 name: aizee
-version: 6.27.0
+version: 6.28.0
 description: Sovereign AI engineering control plane — governed CLI + MCP tools that enforce policy, budget,
   guardrails, and audit on agent actions.
 license: MIT
@@ -51,6 +51,9 @@ skills:
 - baoyu-infographic
 - baoyu-slide-deck
 - baoyu-xhs-images
+- blood-lang
+- blood-sound
+- bloodshot
 - bmad
 - bmad-advanced-elicitation
 - bmad-agent-analyst

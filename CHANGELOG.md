@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [6.28.0] - 2027-01-01 (blood language ecosystem)
 
 - **Blood language ecosystem skills** — full absorption of anomalyco's Blood (self-hosting systems language, native + WASM, ownership without GC, compile-time service injection, pre-alpha v0.0.30) into aiZee's knowledge plane:
   - **`skills/blood-lang/`** — the core skill: workflow, syntax essentials, the effect system (`needs`/`fails`/`provide`), security boundaries, the CLI surface, and aiZee integration notes; ships the upstream reference set verbatim (`language`, `errors`, `packages`, `traps` — ~94 KB), a mirror of all 18 offline `blood guide` cards, `.blood` examples, and a new `references/ecosystem.md` mapping the full org ecosystem (blood-web, bloodshot, blood-sound, bleed, thorn, bpack, crypt, switchblade…) and the 1,351-repo community landscape.
