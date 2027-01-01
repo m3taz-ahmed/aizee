@@ -107,6 +107,13 @@ def test_cli_backend_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.stdout == "partial"
 
 
+def test_cli_backend_missing_binary_fails_closed() -> None:
+    executor = MicrosandboxExecutor(SandboxCapabilities(cli_binary="/bin/msb"))
+    executor.caps.cli_binary = None
+    with pytest.raises(RuntimeError, match="without a CLI binary"):
+        executor._execute_cli(["true"], timeout=1, env={}, memory_mb=128)
+
+
 # -- SDK backend with a pyi-faithful fake module ------------------------------------
 
 

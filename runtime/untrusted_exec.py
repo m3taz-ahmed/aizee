@@ -133,7 +133,8 @@ class MicrosandboxExecutor:
         self, command: list[str], *, timeout: float, env: dict[str, str], memory_mb: int
     ) -> ExecResult:
         """CLI backend: msb run with an ephemeral sandbox."""
-        assert self.caps.cli_binary is not None  # guarded by execute()
+        if self.caps.cli_binary is None:  # guarded by execute()
+            raise RuntimeError("CLI backend selected without a CLI binary")
         cli_cmd = [self.caps.cli_binary, "run", "--rm", "--memory", str(memory_mb)]
         for key, value in env.items():
             cli_cmd.extend(["--env", f"{key}={value}"])
