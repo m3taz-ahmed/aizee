@@ -42,7 +42,16 @@ jobs:
         # tkinter (present in the image) refuses to construct widgets without
         # one — without it the uninstaller-GUI tests skip and their coverage
         # is unmeasurable here.
-        run: xvfb-run -a python -m pytest -q --cov=runtime/ --cov=memory/ --cov=aizee_mcp/ --cov-report=term-missing --cov-fail-under=100
+        run: xvfb-run -a python -m pytest -q --cov=runtime/ --cov=memory/ --cov=aizee_mcp/ --cov-report=term-missing --cov-report=xml --cov-fail-under=100
+      - name: Upload coverage to Codecov
+        # Tokenless uploads are rejected on protected branches; the token
+        # lives in the CODECOV_TOKEN repo secret. fail_ci_if_error keeps an
+        # honest pipeline: a broken upload is a visible failure, not a silent
+        # stale badge.
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: true
       - name: Validate globals
         run: python scripts/validate-globals.py
       - name: Validate workflow library structure
