@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from runtime.schemas import AizeeError, ErrorSeverity, ValidationError
+from runtime.strict_json import strict_json_loads
 
 _logger = logging.getLogger(__name__)
 
@@ -101,6 +102,7 @@ SECTIONS: tuple[str, ...] = (
     "mcp_servers", "budget", "guardian", "mcp_firewall", "policy",
     "loop_detector", "injection_defense", "plugins", "persona",
     "dashboard", "telemetry", "audit", "memory", "design",
+    "security_testing",
 )
 
 
@@ -113,10 +115,10 @@ def _default_mcp_servers(config_path: Path | None = None) -> dict[str, dict[str,
     if config_path is None or not config_path.exists():
         return {}
     try:
-        data = json.loads(config_path.read_text(encoding="utf-8"))
+        data = strict_json_loads(config_path.read_text(encoding="utf-8"))
         servers = data.get("mcpServers") or data.get("mcp_servers") or {}
         return {name: {"enabled": True} for name in servers}
-    except (json.JSONDecodeError, OSError) as exc:
+    except (ValueError, OSError) as exc:
         _logger.warning("settings: could not load MCP config defaults: %s", exc)
         return {}
 
@@ -227,6 +229,22 @@ def _default_design() -> dict[str, Any]:
     return {"slop_verifier": True, "library_autoload": True}
 
 
+def _default_security_testing() -> dict[str, Any]:
+    """Authorized security-testing tooling — everything defaults OFF.
+
+    These switches govern defensive testing capabilities (session vault,
+    authorization-matrix replay). They exist for testing the operator's own
+    applications or systems they are explicitly permitted to test. Enabling
+    them is an explicit operator act in the Dashboard, never a default.
+    """
+    return {
+        "session_vault": False,
+        "auth_matrix": False,
+        "authorized_hosts": [],
+        "allow_mutating": False,
+    }
+
+
 def default_settings(mcp_config_path: Path | None = None) -> dict[str, Any]:
     """Return the full default settings dict."""
     return {
@@ -245,6 +263,7 @@ def default_settings(mcp_config_path: Path | None = None) -> dict[str, Any]:
         "audit": _default_audit(),
         "memory": _default_memory(),
         "design": _default_design(),
+        "security_testing": _default_security_testing(),
     }
 
 
@@ -376,6 +395,20 @@ def _validate_section(section: str, data: dict[str, Any]) -> None:
             if val is not None and not isinstance(val, bool):
                 raise ValidationError(f"design.{key} must be boolean", context={"value": val})
 
+    elif section == "security_testing":
+        for key in ("session_vault", "auth_matrix", "allow_mutating"):
+            val = data.get(key)
+            if val is not None and not isinstance(val, bool):
+                raise ValidationError(f"security_testing.{key} must be boolean", context={"value": val})
+        hosts = data.get("authorized_hosts")
+        if hosts is not None and (
+            not isinstance(hosts, list) or not all(isinstance(h, str) and h.strip() for h in hosts)
+        ):
+            raise ValidationError(
+                "security_testing.authorized_hosts must be a list of non-empty hostnames",
+                context={"value": hosts},
+            )
+
     elif section == "plugins":
         for name, cfg in data.items():
             if not isinstance(cfg, dict):
@@ -415,7 +448,7 @@ class SettingsManager:
             self._data = defaults
             return
         try:
-            raw = json.loads(self._settings_file.read_text(encoding="utf-8"))
+            raw = strict_json_loads(self._settings_file.read_text(encoding="utf-8"))
             if not isinstance(raw, dict):
                 raise ValueError("settings file root is not an object")
             # Run migrations if needed (backs up old file + bumps version)

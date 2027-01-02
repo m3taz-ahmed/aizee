@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from runtime.schemas import AizeeError, ErrorSeverity
+from runtime.strict_json import strict_json_loads
 
 _logger = logging.getLogger(__name__)
 
@@ -198,9 +199,9 @@ class ManifestLock:
             if not path.exists():
                 return None
             try:
-                data = json.loads(path.read_text(encoding="utf-8"))
+                data = strict_json_loads(path.read_text(encoding="utf-8"))
                 return ManifestFingerprint.from_dict(data)
-            except (json.JSONDecodeError, KeyError, OSError) as exc:
+            except (ValueError, KeyError, OSError) as exc:
                 _logger.warning(
                     "Failed to read manifest lock",
                     extra={"server_name": server_name, "error": str(exc)},

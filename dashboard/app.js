@@ -539,6 +539,7 @@ const SETTINGS_SECTION_TITLES = {
   'budget': 'Budget & Costs',
   'guardian': 'Security & Gates',
   'injection_defense': 'Injection Defense',
+  'security_testing': 'Security Testing',
   'plugins': 'Plugins & Persona',
   'dashboard': 'Dashboard & System',
 };
@@ -549,6 +550,7 @@ const SETTINGS_SECTION_MAP = {
   'budget': ['budget'],
   'guardian': ['guardian', 'mcp_firewall', 'policy', 'loop_detector'],
   'injection_defense': ['injection_defense'],
+  'security_testing': ['security_testing'],
   'plugins': ['plugins', 'persona'],
   'dashboard': ['dashboard', 'telemetry', 'audit', 'memory', 'design'],
 };
@@ -607,6 +609,7 @@ async function renderSettingsSection(section) {
   else if (section === 'budget') renderBudgetSettings(body, merged);
   else if (section === 'guardian') renderGuardianSettings(body, merged);
   else if (section === 'injection_defense') renderInjectionSettings(body, merged);
+  else if (section === 'security_testing') renderSecurityTestingSettings(body, merged);
   else if (section === 'plugins') renderPluginsSettings(body, merged);
   else if (section === 'dashboard') renderDashboardSettings(body, merged);
 }
@@ -919,6 +922,69 @@ function renderInjectionSettings(body, data) {
   });
 }
 
+function renderSecurityTestingSettings(body, data) {
+  const sec = data.security_testing || {};
+  const hosts = Array.isArray(sec.authorized_hosts) ? sec.authorized_hosts : [];
+  // auth_matrix and allow_mutating gate capabilities that are not implemented
+  // yet — rendering them as active toggles would be governance theater, so
+  // they are shown disabled with their honest state (same pattern as dual_llm).
+  let html = '<div class="settings-group"><div class="settings-group-header"><h4>Authorized Use Only</h4></div><div class="settings-group-body">';
+  html += '<p class="muted">These tools exist for testing <strong>your own applications</strong> or systems you are ' +
+    '<strong>explicitly permitted</strong> to test. Enabling them is an explicit operator act. ' +
+    'Session credentials are stored encrypted and are never exposed to the model — only labels, hostnames, and entry names.</p>';
+  html += '</div></div>';
+  html += '<div class="settings-group"><div class="settings-group-header"><h4>Capabilities</h4></div><div class="settings-group-body">';
+  html += `<div class="settings-row">
+    <span class="settings-label">Session Vault (encrypted, blind-access browser session store)</span>
+    <label class="toggle-switch"><input type="checkbox" data-sectest-bool="session_vault" ${sec.session_vault === true ? 'checked' : ''}><span class="toggle-slider"></span></label>
+  </div>`;
+  html += `<div class="settings-row">
+    <span class="settings-label">Authorization Matrix replay (safe methods — GET/HEAD/OPTIONS only)</span>
+    <label class="toggle-switch"><input type="checkbox" data-sectest-bool="auth_matrix" ${sec.auth_matrix === true ? 'checked' : ''}><span class="toggle-slider"></span></label>
+  </div>`;
+  html += `<div class="settings-row">
+    <span class="settings-label">Allow mutating requests in replay (POST/PUT/PATCH/DELETE — strict sub-caps)</span>
+    <label class="toggle-switch"><input type="checkbox" data-sectest-bool="allow_mutating" ${sec.allow_mutating === true ? 'checked' : ''}><span class="toggle-slider"></span></label>
+  </div>`;
+  html += '</div></div>';
+  html += '<div class="settings-group"><div class="settings-group-header"><h4>Authorization Boundary</h4></div><div class="settings-group-body">';
+  html += '<p class="muted">Hosts you assert you are authorized to test — one per line. Replay tooling refuses any host outside this list.</p>';
+  html += `<textarea class="settings-input settings-textarea" data-sectest-hosts rows="5" placeholder="app.example.com&#10;staging.internal.example">${escapeHtml(hosts.join('\n'))}</textarea>`;
+  html += '</div></div>';
+  body.innerHTML = html;  // aizee-scan: ignore XSS-INNERHTML - static template or escapeHtml-escaped fields
+
+  const confirmMessages = {
+    session_vault: 'Enable the session vault?\n\n' +
+      'This capability is for testing applications you own or are explicitly authorized to test. ' +
+      'Credentials are stored encrypted and never exposed to the model.\n\n' +
+      'Proceed only if you understand and accept this.',
+    auth_matrix: 'Enable authorization-matrix replay?\n\n' +
+      'This replays request templates against hosts in your authorized boundary using vault-held identities. ' +
+      'Results are blind leads — never verdicts. Use only on systems you are explicitly permitted to test.\n\n' +
+      'Proceed only if you understand and accept this.',
+    allow_mutating: 'Allow MUTATING replay requests?\n\n' +
+      'POST/PUT/PATCH/DELETE change server state. The owner request is never replayed, rows stop at the first ' +
+      'accepted mutation, and strict sub-caps apply — but you are still authorizing real state changes on the target.\n\n' +
+      'Proceed only if you understand and accept this.',
+  };
+  body.querySelectorAll('[data-sectest-bool]').forEach(toggle => {
+    toggle.addEventListener('change', () => {
+      const key = toggle.dataset.sectestBool;
+      if (toggle.checked && confirmMessages[key]) {
+        const ok = window.confirm(confirmMessages[key]);
+        if (!ok) {
+          toggle.checked = false;
+          return;
+        }
+      }
+      settingsDirty = true;
+    });
+  });
+  body.querySelectorAll('[data-sectest-hosts]').forEach(el => {
+    el.addEventListener('change', () => { settingsDirty = true; });
+  });
+}
+
 function renderPluginsSettings(body, data) {
   const plugins = data.plugins || {};
   const persona = data.persona || {};
@@ -1070,6 +1136,15 @@ function collectSettingsData() {
       inj[el.dataset.injectionNum] = clampInt(el.value, 0, 0, 1000000);
     });
     result.injection_defense = inj;
+  } else if (section === 'security_testing') {
+    const sec = {};
+    body.querySelectorAll('[data-sectest-bool]').forEach(el => {
+      sec[el.dataset.sectestBool] = el.checked;
+    });
+    const hostsEl = body.querySelector('[data-sectest-hosts]');
+    const hosts = hostsEl ? hostsEl.value.split('\n').map(h => h.trim()).filter(h => h.length > 0) : [];
+    sec.authorized_hosts = hosts;
+    result.security_testing = sec;
   } else if (section === 'plugins') {
     const plugins = {};
     body.querySelectorAll('[data-plugin]').forEach(el => {

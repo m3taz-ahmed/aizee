@@ -196,10 +196,22 @@ class TestDownload:
             def __exit__(self, *a):
                 return False
 
-        monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout: FakeResponse())
+        class FakeGate:
+            def open(self, _req: object, timeout: float) -> FakeResponse:
+                assert timeout == 60
+                return FakeResponse()
+
+        monkeypatch.setattr("runtime.skill_media._media_gate", lambda: FakeGate())
         dest = tmp_path / "out.bin"
         _download("https://x/y", dest)
         assert dest.read_bytes() == b"payload"
+
+    def test_media_gate_is_https_only_public_web(self) -> None:
+        from runtime.skill_media import _media_gate
+
+        gate = _media_gate()
+        assert gate.policy.normalized_schemes == frozenset({"https"})
+        assert gate.policy.default_allow is True
 
     def test_sha256_file(self, tmp_path: Path) -> None:
         import hashlib

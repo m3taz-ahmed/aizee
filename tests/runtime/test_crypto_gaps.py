@@ -272,3 +272,61 @@ class TestRoundtrip:
         k = generate_key()
         assert isinstance(k, str)
         Fernet(k.encode())  # valid
+
+
+class TestRestrictPermissionsBestEffort:
+    """Branch coverage for _restrict_permissions_best_effort (vault key files)."""
+
+    def test_posix_chmod_path(self, tmp_path, monkeypatch):
+        import platform as _plat
+
+        from runtime.crypto import _restrict_permissions_best_effort
+
+        monkeypatch.setattr(_plat, "system", lambda: "Linux")
+        target = tmp_path / "key.pem"
+        target.write_text("k")
+        chmods = []
+        monkeypatch.setattr(Path, "chmod", lambda self, mode: chmods.append(mode))
+        _restrict_permissions_best_effort(target)
+        assert chmods == [0o600]
+
+    def test_windows_getlogin_fallback(self, tmp_path, monkeypatch):
+        import os as _os
+        import platform as _plat
+        import subprocess as _sp
+
+        from runtime.crypto import _restrict_permissions_best_effort
+
+        monkeypatch.setattr(_plat, "system", lambda: "Windows")
+        monkeypatch.setattr(
+            _os, "getlogin", lambda: (_ for _ in ()).throw(OSError("no session"))
+        )
+        calls = []
+        monkeypatch.setattr(_sp, "run", lambda *a, **k: calls.append(a[0]) or None)
+        _restrict_permissions_best_effort(tmp_path / "key.pem")
+        assert calls and "icacls" in calls[0][0]
+
+    def test_exception_falls_back_to_chmod(self, tmp_path, monkeypatch):
+        import platform as _plat
+        import subprocess as _sp
+
+        from runtime.crypto import _restrict_permissions_best_effort
+
+        monkeypatch.setattr(_plat, "system", lambda: "Windows")
+        monkeypatch.setattr(
+            _sp, "run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no icacls"))
+        )
+        target = tmp_path / "key.pem"
+        target.write_text("k")
+        # The inner chmod fallback is suppressed-best-effort; the call must not raise.
+        _restrict_permissions_best_effort(target)
+
+    def test_autogen_posix_chmod(self, tmp_path, monkeypatch):
+        """Line 117: the pre-existing autogen block's POSIX chmod branch."""
+        import platform as _plat
+
+        monkeypatch.setattr(_plat, "system", lambda: "Linux")
+        monkeypatch.delenv("AIOS_ENCRYPTION_KEY", raising=False)
+        monkeypatch.delenv("AIOS_ENCRYPTION_KEY_FILE", raising=False)
+        monkeypatch.setenv("AIZEE_ROOT", str(tmp_path))
+        assert isinstance(_get_fernet(), Fernet)

@@ -601,6 +601,26 @@ class TestCliTelemetry:
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_telemetry_context(self, capsys):
+        tmp = _tmp_root()
+        try:
+            rc = main(["--root", str(tmp), "telemetry", "context", "--days", "7"])
+            out = capsys.readouterr().out
+            assert rc == 0
+            assert json.loads(out)["rows"] == 0
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_telemetry_context_purge(self, capsys):
+        tmp = _tmp_root()
+        try:
+            rc = main(["--root", str(tmp), "telemetry", "context-purge", "--days", "30"])
+            out = capsys.readouterr().out
+            assert rc == 0
+            assert json.loads(out)["purged"] == 0
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 # ---------------------------------------------------------------------------
 # stack (lines 247-259)

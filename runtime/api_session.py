@@ -22,29 +22,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from runtime.egress_gate import (
+    EgressDeniedError,
+    EgressGate,
+    EgressPolicy,
+    scoped_allow_rule_for_url,
+)
 from runtime.sensitive import SensitiveVault
 
 _AUTH_HEADERS = frozenset({"authorization", "proxy-authorization", "cookie"})
 
-
-class _SameHostRedirect(urllib.request.HTTPRedirectHandler):
-    """Fail-closed redirect policy for captured auth bundles.
-
-    A captured session is scoped to ONE host — a same-host endpoint that
-    302s to an attacker domain would make urllib resend Authorization and
-    Cookie there. Same-host redirects keep the bundle (same trust domain);
-    cross-host redirects are refused entirely.
-    """
-
-    def __init__(self, allowed_host: str) -> None:
-        self._allowed_host = allowed_host.lower()
-        super().__init__()
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
-        new_host = urlparse(newurl).netloc.lower()
-        if new_host and new_host != self._allowed_host:
-            return None  # refuse: raises HTTPError, no cross-host replay
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 # Auth-bundle heuristics (mimic/extract.py): which headers are worth replaying.
 KEEP_EXACT = frozenset(
@@ -114,21 +101,43 @@ class GovernedApiSession:
     headers: dict[str, str] = field(default_factory=dict)
     kernel: Any = None
     vault: SensitiveVault = field(default_factory=SensitiveVault)
+    allow_non_global: bool = False
 
-    def _opener(self) -> urllib.request.OpenerDirector:
-        host = urlparse(self.base_url).netloc
-        return urllib.request.build_opener(_SameHostRedirect(host))
+    def _opener(self) -> EgressGate:
+        return EgressGate(
+            EgressPolicy(
+                schemes=("https", "http"),
+                default_allow=False,
+                rules=(
+                    scoped_allow_rule_for_url(
+                        self.base_url,
+                        allow_non_global=self.allow_non_global,
+                    ),
+                ),
+            )
+        )
 
     # --- constructors -------------------------------------------------------
     @classmethod
     def from_curl(
-        cls, text: str, kernel: Any = None, vault: SensitiveVault | None = None
+        cls,
+        text: str,
+        kernel: Any = None,
+        vault: SensitiveVault | None = None,
+        *,
+        allow_non_global: bool = False,
     ) -> GovernedApiSession:
         """Build a session from a copied ``curl`` command."""
         _method, url, headers, _body = _parse_curl(text)
         parsed = urlparse(url if "://" in url else f"https://{url}")
         base = f"{parsed.scheme}://{parsed.netloc}"
-        return cls(base, extract_bundle(headers), kernel, vault or SensitiveVault())
+        return cls(
+            base,
+            extract_bundle(headers),
+            kernel,
+            vault or SensitiveVault(),
+            allow_non_global=allow_non_global,
+        )
 
     @classmethod
     def from_headers(
@@ -137,9 +146,17 @@ class GovernedApiSession:
         headers: dict[str, str],
         kernel: Any = None,
         vault: SensitiveVault | None = None,
+        *,
+        allow_non_global: bool = False,
     ) -> GovernedApiSession:
         """Build a session from an explicit header dict (already filtered)."""
-        return cls(base_url.rstrip("/"), extract_bundle(headers), kernel, vault or SensitiveVault())
+        return cls(
+            base_url.rstrip("/"),
+            extract_bundle(headers),
+            kernel,
+            vault or SensitiveVault(),
+            allow_non_global=allow_non_global,
+        )
 
     @classmethod
     def from_har(
@@ -148,6 +165,8 @@ class GovernedApiSession:
         host: str | None = None,
         kernel: Any = None,
         vault: SensitiveVault | None = None,
+        *,
+        allow_non_global: bool = False,
     ) -> GovernedApiSession:
         """Build a session from a browser HAR export.
 
@@ -176,6 +195,7 @@ class GovernedApiSession:
                     extract_bundle(headers),
                     kernel,
                     vault or SensitiveVault(),
+                    allow_non_global=allow_non_global,
                 )
         raise ValueError(f"no request to {host} found in HAR")
 
@@ -225,5 +245,5 @@ class GovernedApiSession:
                 }
         except urllib.error.HTTPError as exc:
             return {"ok": False, "status": exc.code, "error": str(exc)}
-        except OSError as exc:
+        except (EgressDeniedError, OSError) as exc:
             return {"ok": False, "status": 0, "error": str(exc)}

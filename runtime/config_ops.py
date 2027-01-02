@@ -8,7 +8,6 @@ before it lands.
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from typing import Any
@@ -17,6 +16,7 @@ import yaml
 
 from runtime.schemas import ValidationError
 from runtime.settings import SettingsManager, _deep_merge, _validate_section, default_settings
+from runtime.strict_json import strict_json_loads
 
 _SECRET_RE = re.compile(r"key|secret|token|password|credential", re.IGNORECASE)
 MASK = "********"
@@ -85,7 +85,7 @@ def _load_file(path: Path) -> Any:
     text = path.read_text(encoding="utf-8")
     if path.suffix.lower() in (".yaml", ".yml"):
         return yaml.safe_load(text)
-    return json.loads(text)
+    return strict_json_loads(text)
 
 
 def _redact(data: Any) -> Any:

@@ -146,6 +146,14 @@ aizee plandag revoke open-port --reason "the scan was disproven"
   fact edges and objective edges — while the audit history is preserved.
   The invalidated objective is marked `invalidated` with the reason,
   never silently deleted.
+- **Scoped negative facts**: `plandag fact --polarity negative` records an
+  absence claim ("no injection found") and refuses without `--scope
+  surface=... method=...` — a negative claim holds only inside its
+  observation envelope (surface examined, method used, optionally
+  principal/mode/inputs). "Nothing found" is a fact about one bounded
+  observation, never about the world; consumers must match the envelope
+  before relying on it. Scope renders in `plandag status` so the bound
+  stays visible.
 
 ## 8. Guard rules (`aizee guard`)
 

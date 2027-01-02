@@ -1,4 +1,4 @@
-"""Second gap pass for aizee_mcp/tools/seo_tools.py — crawler + CWV + parser."""
+"""Second gap pass for aizee_mcp/tools/seo_tools.py â€” crawler + CWV + parser."""
 from __future__ import annotations
 
 import json
@@ -224,7 +224,7 @@ class TestCheckCwv:
 
     def test_api_failure(self):
         t = _tool("seo_check_cwv")
-        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("down")):
+        with patch.object(seo, "_google_api_open", side_effect=urllib.error.URLError("down")):
             out = json.loads(t("https://ex.com"))
         assert "failed" in out["error"].lower()
 
@@ -234,7 +234,7 @@ class TestCheckCwv:
         resp.read.return_value = b"{}"
         resp.__enter__ = lambda s: s
         resp.__exit__ = MagicMock(return_value=False)
-        with patch("urllib.request.urlopen", return_value=resp):
+        with patch.object(seo, "_google_api_open", return_value=resp):
             out = json.loads(t("https://ex.com"))
         assert "lighthouseResult" in out["error"]
 
@@ -255,7 +255,7 @@ class TestCheckCwv:
         resp.read.return_value = json.dumps(data).encode()
         resp.__enter__ = lambda s: s
         resp.__exit__ = MagicMock(return_value=False)
-        with patch("urllib.request.urlopen", return_value=resp):
+        with patch.object(seo, "_google_api_open", return_value=resp):
             out = json.loads(t("https://ex.com"))
         assert out["metrics"]["lcp"]["value"] == 2.5
         assert out["metrics"]["ttfb"]["value"] == 300

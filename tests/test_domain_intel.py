@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from runtime import domain_intel
+from runtime.egress_gate import EgressGate, public_policy
 from runtime.schemas import ValidationError
 
 
@@ -149,11 +150,27 @@ def test_default_http_json(monkeypatch: pytest.MonkeyPatch) -> None:
         def __exit__(self, *a: object) -> None:
             return None
 
-    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=0: _Resp())
+    class _Gate:
+        def open(self, _req: object, timeout: float = 0) -> _Resp:
+            return _Resp()
+
+    monkeypatch.setattr(domain_intel, "_intel_gate", lambda: _Gate())
     out = domain_intel._default_http_json("https://example.test/x", 1.0)
     assert out["Status"] == 0
     resp = domain_intel.doh_query("x.example", "A")  # real code path through patched urlopen
     assert resp.rcode_name == "NOERROR"
+
+
+def test_intel_gate_is_https_only_public_web() -> None:
+    gate = domain_intel._intel_gate()
+    assert gate.policy.normalized_schemes == frozenset({"https"})
+    assert gate.policy.default_allow is True
+
+
+def test_whois_gate_is_public_web_only() -> None:
+    gate = domain_intel._whois_gate()
+    assert gate.policy.normalized_schemes == frozenset({"whois"})
+    assert gate.policy.default_allow is True
 
 
 def test_doh_query_bad_qtype_and_non_dict() -> None:
@@ -299,6 +316,8 @@ def test_whois_socket_and_refer_error(monkeypatch: pytest.MonkeyPatch) -> None:
         def __exit__(self, *a: object) -> None: return None
 
     monkeypatch.setattr("socket.create_connection", lambda *a, **k: _Conn())
+    gate = EgressGate(public_policy(schemes=("whois",)), resolver=lambda h, p: ["9.9.9.9"])
+    monkeypatch.setattr(domain_intel, "_whois_gate", lambda: gate)
     out = domain_intel.whois_lookup("x.example")  # default transport via patched socket
     assert out["refer"] == "whois.tld"
 
@@ -317,6 +336,65 @@ def test_whois_socket_and_refer_error(monkeypatch: pytest.MonkeyPatch) -> None:
         raise OSError("iana down")
     with pytest.raises(ValidationError):
         domain_intel.whois_lookup("x.example", transport=iana_boom)
+
+
+def test_whois_refer_private_ip_denied(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A poisoned plaintext referral to a non-global address is fail-closed."""
+    monkeypatch.setattr("socket.create_connection", lambda *a, **k: pytest.fail("must not connect"))
+    gate = EgressGate(public_policy(schemes=("whois",)), resolver=lambda h, p: ["10.0.0.1"])
+    monkeypatch.setattr(domain_intel, "_whois_gate", lambda: gate)
+    with pytest.raises(ValidationError):
+        domain_intel.whois_lookup("x.example")
+
+
+def test_whois_tld_refer_denied_is_captured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """IANA resolves publicly but the TLD refer target does not: error captured."""
+    def resolver(host: str, port: float) -> list[str]:
+        return ["9.9.9.9"] if host == domain_intel.IANA_WHOIS else ["10.0.0.1"]
+    gate = EgressGate(public_policy(schemes=("whois",)), resolver=resolver)
+    monkeypatch.setattr(domain_intel, "_whois_gate", lambda: gate)
+
+    class _Conn:
+        def sendall(self, data: bytes) -> None: pass
+        def recv(self, n: int) -> bytes:
+            if getattr(self, "done", False):
+                return b""
+            self.done = True
+            return b"refer: whois.evil-tld\n"
+        def __enter__(self) -> _Conn: return self
+        def __exit__(self, *a: object) -> None: return None
+
+    monkeypatch.setattr("socket.create_connection", lambda *a, **k: _Conn())
+    out = domain_intel.whois_lookup("x.example")
+    assert out["refer"] == "whois.evil-tld"
+    assert "egress denied" in out["tld_error"]
+
+
+def test_whois_ipv6_literal_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    """IPv6-literal servers are bracketed before URL evaluation."""
+    seen: list[tuple[object, int]] = []
+
+    class _Conn:
+        def sendall(self, data: bytes) -> None: pass
+        def recv(self, n: int) -> bytes:
+            if getattr(self, "done", False):
+                return b""
+            self.done = True
+            return b"no refer here\n"
+        def __enter__(self) -> _Conn: return self
+        def __exit__(self, *a: object) -> None: return None
+
+    def fake_connect(addr: tuple[object, int], timeout: float = 0.0) -> _Conn:
+        seen.append(addr)
+        return _Conn()
+
+    monkeypatch.setattr("socket.create_connection", fake_connect)
+    gate = EgressGate(public_policy(schemes=("whois",)), resolver=lambda h, p: ["2001:4860:4860::8888"])
+    monkeypatch.setattr(domain_intel, "_whois_gate", lambda: gate)
+    monkeypatch.setattr(domain_intel, "IANA_WHOIS", "2001:4860:4860::8888")
+    out = domain_intel.whois_lookup("x.example")
+    assert seen and seen[0] == ("2001:4860:4860::8888", 43)
+    assert out["refer"] is None
 
 
 def test_cert_history_error_and_nonlist() -> None:

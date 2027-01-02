@@ -9,7 +9,9 @@ from runtime.plandag.engine import PlanDAG, validate_graph
 from runtime.plandag.models import (
     COMPLETED_OUTCOMES,
     FAILURE_OUTCOMES,
+    NEGATIVE_SCOPE_REQUIRED_KEYS,
     RESOLVED_STATUSES,
+    FactPolarity,
     Objective,
     ObjectiveOutcome,
     ObjectiveStatus,
@@ -21,7 +23,9 @@ from runtime.plandag.models import (
 __all__ = [
     "COMPLETED_OUTCOMES",
     "FAILURE_OUTCOMES",
+    "NEGATIVE_SCOPE_REQUIRED_KEYS",
     "RESOLVED_STATUSES",
+    "FactPolarity",
     "Objective",
     "ObjectiveOutcome",
     "ObjectiveStatus",

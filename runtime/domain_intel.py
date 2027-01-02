@@ -23,6 +23,7 @@ from enum import Enum
 from typing import Any, Final
 
 from runtime import dns_wire
+from runtime.egress_gate import EgressDeniedError, EgressGate, public_policy
 from runtime.schemas import ValidationError
 
 DEFAULT_TIMEOUT: Final = 5.0
@@ -94,11 +95,25 @@ WalkerTransport = Callable[[str, bytes, float], bytes]
 HttpJson = Callable[[str, float], Any]
 
 
+def _intel_gate() -> EgressGate:
+    """Fresh HTTPS-only public-Web gate for DoH and certificate transparency."""
+    return EgressGate(public_policy(schemes=("https",)))
+
+
+def _whois_gate() -> EgressGate:
+    """Fresh public-Web gate for the WHOIS referral chain (TCP/43).
+
+    WHOIS referrals travel in plaintext, so a poisoned ``refer:`` must never
+    become a connect() to a private or loopback target.
+    """
+    return EgressGate(public_policy(schemes=("whois",)))
+
+
 def _default_http_json(url: str, timeout: float) -> Any:
     req = urllib.request.Request(url, headers={
         "Accept": "application/dns-json",
         "User-Agent": "aiZee-domain-intel/1.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with _intel_gate().open(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -253,7 +268,9 @@ def whois_lookup(domain: str, timeout: float = DEFAULT_TIMEOUT,
     domain = validate_domain(domain)
 
     def _query(server: str, q: str, t: float) -> str:
-        with socket.create_connection((server, 43), timeout=t) as conn:
+        host = f"[{server}]" if ":" in server and not server.startswith("[") else server
+        decision = _whois_gate().evaluate(f"whois://{host}:43")
+        with socket.create_connection((decision.pinned_ip, 43), timeout=t) as conn:
             conn.sendall((q + "\r\n").encode("utf-8"))
             chunks: list[bytes] = []
             while True:
@@ -266,7 +283,7 @@ def whois_lookup(domain: str, timeout: float = DEFAULT_TIMEOUT,
     fetch = transport or _query
     try:
         iana = fetch(IANA_WHOIS, domain, timeout)
-    except OSError as exc:
+    except (EgressDeniedError, OSError) as exc:
         raise ValidationError(f"whois failed: {exc}", context={"server": IANA_WHOIS}) from exc
     refer = _WHOIS_REFER_RE.search(iana)
     out: dict[str, Any] = {"domain": domain, "iana_server": IANA_WHOIS,
@@ -274,7 +291,7 @@ def whois_lookup(domain: str, timeout: float = DEFAULT_TIMEOUT,
     if refer:
         try:
             out["tld_raw"] = fetch(refer.group(1), domain, timeout)[:16000]
-        except OSError as exc:
+        except (EgressDeniedError, OSError) as exc:
             out["tld_error"] = str(exc)
     return out
 

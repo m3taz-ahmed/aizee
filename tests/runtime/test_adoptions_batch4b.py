@@ -178,15 +178,18 @@ class TestApiSessionEdges:
         out = s.request("GET", "https://x.com/other")
         assert out["ok"] is True
 
-    def test_opener_builds_same_host_redirect(self) -> None:
-        import urllib.request
-
-        from runtime.api_session import GovernedApiSession, _SameHostRedirect
+    def test_opener_builds_exact_target_egress_gate(self) -> None:
+        from runtime.api_session import GovernedApiSession
+        from runtime.egress_gate import EgressAction, EgressGate
 
         s = GovernedApiSession.from_headers("https://x.com", {})
         opener = s._opener()
-        assert isinstance(opener, urllib.request.OpenerDirector)
-        assert any(isinstance(h, _SameHostRedirect) for h in opener.handlers)
+        assert isinstance(opener, EgressGate)
+        assert opener.policy.default_allow is False
+        assert len(opener.policy.rules) == 1
+        rule = opener.policy.rules[0]
+        assert rule.action is EgressAction.ALLOW
+        assert (rule.scheme, rule.host, rule.port) == ("https", "x.com", 443)
 
     def test_request_oserror_returns_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from runtime.api_session import GovernedApiSession
@@ -200,20 +203,30 @@ class TestApiSessionEdges:
         out = s.request("GET", "/v1")
         assert out["ok"] is False and out["status"] == 0
 
-    def test_redirect_handler_blocks_cross_host(self) -> None:
-        import urllib.request
+    def test_request_egress_denial_returns_fail_closed_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from runtime.api_session import GovernedApiSession
+        from runtime.egress_gate import EgressDeniedError
 
-        from runtime.api_session import _SameHostRedirect
+        class DenyOpener:
+            def open(self, req, timeout=0):
+                raise EgressDeniedError("denied")
 
-        h = _SameHostRedirect("a.com")
-        req = urllib.request.Request("https://a.com/x")
-        # cross-host → refused (None); same-host → delegated to super()
-        assert (
-            h.redirect_request(req, None, 302, "", {}, "https://evil.com/y") is None
+        monkeypatch.setattr(GovernedApiSession, "_opener", lambda self: DenyOpener())
+        s = GovernedApiSession.from_headers("https://x.com", {})
+        out = s.request("GET", "/v1")
+        assert out["ok"] is False and out["status"] == 0
+        assert "denied" in str(out["error"])
+
+    def test_allow_non_global_constructor_opt_in_is_stored(self) -> None:
+        from runtime.api_session import GovernedApiSession
+
+        session = GovernedApiSession.from_headers(
+            "http://compose-service",
+            {},
+            allow_non_global=True,
         )
-        new = h.redirect_request(req, None, 302, "", {}, "https://a.com/y")
-        assert new is not None and new.full_url == "https://a.com/y"
-
+        assert session.allow_non_global is True
+        assert session._opener().policy.rules[0].allow_non_global is True
 
 class TestHooksEdges:
     def test_memory_note_success(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

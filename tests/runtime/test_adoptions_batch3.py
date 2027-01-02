@@ -320,6 +320,13 @@ class TestGatewayGaps2:
         cfg.write_text("verify: on\nproviders: []\n", encoding="utf-8")
         assert gp.GatewayConfig.load(cfg).verify == "strict"
 
+    def test_verify_false_maps_off(self, tmp_path: Path) -> None:
+        import runtime.gateway_proxy as gp
+
+        cfg = tmp_path / "gateway.yaml"
+        cfg.write_text("verify: off\nproviders: []\n", encoding="utf-8")
+        assert gp.GatewayConfig.load(cfg).verify == "off"
+
     def test_estimate_and_extract_edges(self) -> None:
         import runtime.gateway_proxy as gp
 
@@ -339,8 +346,6 @@ class TestGatewayGaps2:
         assert gp.extract_prompt_text(odd) == "p"
 
     def test_forward_no_api_key_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import urllib.request
-
         import runtime.gateway_proxy as gp
 
         class Resp:
@@ -356,7 +361,11 @@ class TestGatewayGaps2:
             def __exit__(self, *a: Any) -> None:
                 return None
 
-        monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: Resp())
+        class Gate:
+            def open(self, *_args: Any, **_kwargs: Any) -> Resp:
+                return Resp()
+
+        monkeypatch.setattr(gp, "_provider_egress_gate", lambda _provider: Gate())
         monkeypatch.delenv("MISSING_KEY", raising=False)
         p = gp.Provider(
             name="a", base_url="http://x", kind="openai", api_key_env="MISSING_KEY"

@@ -24,6 +24,12 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from runtime.egress_gate import (
+    EgressDeniedError,
+    EgressGate,
+    EgressPolicy,
+    scoped_allow_rule_for_url,
+)
 from runtime.schemas import AizeeError, ErrorSeverity, ValidationError
 
 _log = logging.getLogger(__name__)
@@ -871,6 +877,17 @@ class OsvDevClient:
         self._cache: dict[str, tuple[float, list[VulnerabilityAdvisory]]] = {}
         self._cache_ttl = cache_ttl
 
+    @staticmethod
+    def _egress_gate() -> EgressGate:
+        """Exact pinned boundary for the fixed OSV API origin."""
+        return EgressGate(
+            EgressPolicy(
+                schemes=("https",),
+                default_allow=False,
+                rules=(scoped_allow_rule_for_url(OsvDevClient.API_URL),),
+            )
+        )
+
     def query(
         self, package: str, ecosystem: DependencyEcosystem, version: str | None = None,
     ) -> list[VulnerabilityAdvisory]:
@@ -912,9 +929,9 @@ class OsvDevClient:
             self.API_URL, data=body, headers={"Content-Type": "application/json"}
         )
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with self._egress_gate().open(req, timeout=10) as resp:
                 data = _json.loads(resp.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, _json.JSONDecodeError) as exc:
+        except (EgressDeniedError, urllib.error.URLError, TimeoutError, _json.JSONDecodeError) as exc:
             # Fail-closed: a network/parse failure must NOT be silently treated
             # as "no vulnerabilities". Returning [] would let vulnerable
             # packages pass checks when OSV.dev is unreachable. Raise so the

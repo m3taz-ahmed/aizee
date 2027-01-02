@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -356,91 +356,80 @@ class TestOutputFilterGaps:
         assert stats.filtered_lines < stats.original_lines
 
 
+class _FakeGatewayResponse:
+    def __init__(self, status: int = 200, body: bytes = b"{}", headers: dict[str, str] | None = None) -> None:
+        self.status = status
+        self._body = body
+        self.headers = headers or {}
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self) -> Any:
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        return None
+
+
+class _FakeProviderGate:
+    def __init__(self, response: _FakeGatewayResponse | None = None, error: Exception | None = None) -> None:
+        self.response = response or _FakeGatewayResponse()
+        self.error = error
+        self.request: Any = None
+
+    def open(self, req: Any, timeout: float | None = None) -> Any:
+        del timeout
+        self.request = req
+        if self.error is not None:
+            raise self.error
+        return self.response
+
+
 class TestGatewayGaps:
     def test_forward_success(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import urllib.request
-
         import runtime.gateway_proxy as gp
 
-        class Resp:
-            status = 200
-            headers: ClassVar[dict[str, str]] = {"Content-Type": "application/json"}
-
-            def read(self) -> bytes:
-                return b"{}"
-
-            def __enter__(self) -> Any:
-                return self
-
-            def __exit__(self, *a: Any) -> None:
-                return None
-
-        captured: dict[str, Any] = {}
-
-        def fake_urlopen(req: Any, timeout: float = 0) -> Any:
-            captured["headers"] = dict(req.headers)
-            return Resp()
-
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        response = _FakeGatewayResponse(headers={"Content-Type": "application/json"})
+        gate = _FakeProviderGate(response=response)
+        monkeypatch.setattr(gp, "_provider_egress_gate", lambda _provider: gate)
         monkeypatch.setenv("TEST_KEY", "k123")
         p = gp.Provider(name="a", base_url="http://x", kind="anthropic", api_key_env="TEST_KEY")
         status, _body, _ = gp.forward(p, "/v1/messages", b"{}", {})
         assert status == 200
         # urllib normalizes header case — compare case-insensitively.
         assert any(k.lower() == "x-api-key" and v == "k123"
-                   for k, v in captured["headers"].items())
+                   for k, v in dict(gate.request.headers).items())
 
     def test_forward_openai_auth(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import urllib.request
-
         import runtime.gateway_proxy as gp
 
-        captured: dict[str, Any] = {}
-
-        class Resp:
-            status = 200
-            headers: ClassVar[dict[str, str]] = {}
-
-            def read(self) -> bytes:
-                return b""
-
-            def __enter__(self) -> Any:
-                return self
-
-            def __exit__(self, *a: Any) -> None:
-                return None
-
-        monkeypatch.setattr(urllib.request, "urlopen",
-                            lambda req, timeout=0: (captured.update(dict(req.headers)), Resp())[1])
+        gate = _FakeProviderGate(response=_FakeGatewayResponse(body=b""))
+        monkeypatch.setattr(gp, "_provider_egress_gate", lambda _provider: gate)
         monkeypatch.setenv("K2", "tok")
         p = gp.Provider(name="b", base_url="http://y", kind="openai", api_key_env="K2")
         gp.forward(p, "/v1/chat/completions", b"{}", {})
-        assert captured.get("Authorization") == "Bearer tok"
+        assert dict(gate.request.headers).get("Authorization") == "Bearer tok"
 
     def test_forward_http_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import urllib.error
-        import urllib.request
 
         import runtime.gateway_proxy as gp
 
-        def fake_urlopen(req: Any, timeout: float = 0) -> Any:
-            raise urllib.error.HTTPError("u", 500, "err", {}, None)  # type: ignore[arg-type]
-
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        error = urllib.error.HTTPError("u", 500, "err", {}, None)  # type: ignore[arg-type]
+        gate = _FakeProviderGate(error=error)
+        monkeypatch.setattr(gp, "_provider_egress_gate", lambda _provider: gate)
         p = gp.Provider(name="a", base_url="http://x")
         status, _, _ = gp.forward(p, "/v1/messages", b"{}", {})
         assert status == 500
 
     def test_forward_url_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import urllib.error
-        import urllib.request
 
         import runtime.gateway_proxy as gp
 
-        def fake_urlopen(req: Any, timeout: float = 0) -> Any:
-            raise urllib.error.URLError("down")
-
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        gate = _FakeProviderGate(error=urllib.error.URLError("down"))
+        monkeypatch.setattr(gp, "_provider_egress_gate", lambda _provider: gate)
         p = gp.Provider(name="a", base_url="http://x")
         status, body, _ = gp.forward(p, "/v1/messages", b"{}", {})
         assert status == 0 and body == b""

@@ -594,7 +594,7 @@ class TestSeoAuditSite:
 
 
 class TestSeoCheckCwv:
-    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    @patch("aizee_mcp.tools.seo_tools._google_api_open")
     def test_cwv_success(self, mock_urlopen):
         # Mock PageSpeed API response
         mock_resp = MagicMock()
@@ -802,7 +802,7 @@ class TestSsrfEdgeCases:
 
 
 class TestSeoCheckCwvEmptyLighthouse:
-    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    @patch("aizee_mcp.tools.seo_tools._google_api_open")
     def test_cwv_missing_lighthouse_result(self, mock_urlopen):
         """PSI API returning error JSON (no lighthouseResult) should return error."""
         mock_resp = MagicMock()
@@ -1155,7 +1155,7 @@ class TestGoogleAuthAndTransport:
         resp.read.return_value = json.dumps(payload).encode("utf-8")
         return resp
 
-    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    @patch("aizee_mcp.tools.seo_tools._google_api_open")
     def test_gsc_service_account_token_success(self, mock_urlopen, tmp_path, monkeypatch):
         monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", self._write_service_account(tmp_path, self._rsa_key_pem()))
         mock_urlopen.return_value = self._response({"access_token": "google-token"})
@@ -1177,7 +1177,7 @@ class TestGoogleAuthAndTransport:
         assert token is None
         assert error is not None and "Could not sign" in error["error"]
 
-    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    @patch("aizee_mcp.tools.seo_tools._google_api_open")
     def test_gsc_token_exchange_failure(self, mock_urlopen, tmp_path, monkeypatch):
         monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", self._write_service_account(tmp_path, self._rsa_key_pem()))
         mock_urlopen.side_effect = urllib.error.URLError("network down")
@@ -1185,7 +1185,7 @@ class TestGoogleAuthAndTransport:
         assert token is None
         assert error is not None and "token exchange failed" in error["error"]
 
-    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    @patch("aizee_mcp.tools.seo_tools._google_api_open")
     def test_google_api_success_with_bearer(self, mock_urlopen):
         mock_urlopen.return_value = self._response({"rows": []})
         data, error = _google_api_json("POST", "https://example.test/api", "token", {"x": 1})
@@ -1194,7 +1194,7 @@ class TestGoogleAuthAndTransport:
         request = mock_urlopen.call_args.args[0]
         assert request.headers["Authorization"] == "Bearer token"
 
-    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    @patch("aizee_mcp.tools.seo_tools._google_api_open")
     def test_google_api_http_error_includes_body(self, mock_urlopen):
         mock_urlopen.side_effect = urllib.error.HTTPError(
             "https://example.test/api", 403, "Forbidden", {}, io.BytesIO(b'{"error":"denied"}')
@@ -1203,7 +1203,7 @@ class TestGoogleAuthAndTransport:
         assert data is None
         assert error is not None and "HTTP 403" in error and "denied" in error
 
-    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    @patch("aizee_mcp.tools.seo_tools._google_api_open")
     def test_google_api_network_error(self, mock_urlopen):
         mock_urlopen.side_effect = TimeoutError("timed out")
         data, error = _google_api_json("GET", "https://example.test/api", "")
@@ -1221,7 +1221,7 @@ class TestGoogleAuthAndTransport:
         assert token is None
         assert error is not None and "Could not sign" in error["error"]
 
-    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    @patch("aizee_mcp.tools.seo_tools._google_api_open")
     def test_gsc_token_response_without_access_token(self, mock_urlopen, tmp_path, monkeypatch):
         monkeypatch.setenv("AIZEE_GSC_CREDENTIALS", self._write_service_account(tmp_path, self._rsa_key_pem()))
         mock_urlopen.return_value = self._response({"expires_in": 3600})
@@ -1229,7 +1229,7 @@ class TestGoogleAuthAndTransport:
         assert token is None
         assert error is not None and "token exchange failed" in error["error"]
 
-    @patch("aizee_mcp.tools.seo_tools.urllib.request.urlopen")
+    @patch("aizee_mcp.tools.seo_tools._google_api_open")
     def test_google_api_http_error_body_read_failure(self, mock_urlopen):
         err = urllib.error.HTTPError("https://example.test/api", 500, "Server", {}, io.BytesIO(b"x"))
         err.read = MagicMock(side_effect=OSError("broken error body"))

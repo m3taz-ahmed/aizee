@@ -211,13 +211,23 @@ class TestOsvFailClosed:
             SupplyChainGuardError,
         )
 
-        def boom(*args, **kwargs):
-            raise urllib.error.URLError("connection refused")
+        class BrokenGate:
+            def open(self, *_args: object, **_kwargs: object) -> object:
+                raise urllib.error.URLError("connection refused")
 
-        monkeypatch.setattr("urllib.request.urlopen", boom)
+        monkeypatch.setattr(OsvDevClient, "_egress_gate", staticmethod(lambda: BrokenGate()))
         client = OsvDevClient(cache_ttl=0)
         with pytest.raises(SupplyChainGuardError, match="OSV.dev query failed"):
             client.query("some-pkg", DependencyEcosystem.PYTHON)
+
+    def test_osv_gate_is_exact_https_target(self) -> None:
+        from runtime.supply_chain_guard import OsvDevClient
+
+        gate = OsvDevClient._egress_gate()
+        assert gate.policy.default_allow is False
+        assert len(gate.policy.rules) == 1
+        rule = gate.policy.rules[0]
+        assert (rule.scheme, rule.host, rule.port) == ("https", "api.osv.dev", 443)
 
 
 # ---------------------------------------------------------------------------

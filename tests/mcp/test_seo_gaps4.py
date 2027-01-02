@@ -304,12 +304,12 @@ class TestSeoCheckCwv:
         assert out["ok"] is False
 
     def test_urlopen_failure(self):
-        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("x")):
+        with patch.object(seo, "_google_api_open", side_effect=urllib.error.URLError("x")):
             out = json.loads(_call("seo_check_cwv", "https://example.com"))
         assert out["ok"] is False
 
     def test_no_lighthouse_result(self):
-        with patch("urllib.request.urlopen", return_value=_urlopen_json({})):
+        with patch.object(seo, "_google_api_open", return_value=_urlopen_json({})):
             out = json.loads(_call("seo_check_cwv", "https://example.com"))
         assert out["ok"] is False
         assert "lighthouseResult" in out["error"]
@@ -328,7 +328,7 @@ class TestSeoCheckCwv:
                 "metrics": {"INTERACTION_TO_NEXT_PAINT": {"percentile": 150}}
             },
         }
-        with patch("urllib.request.urlopen", return_value=_urlopen_json(payload)):
+        with patch.object(seo, "_google_api_open", return_value=_urlopen_json(payload)):
             out = json.loads(_call("seo_check_cwv", "https://example.com"))
         assert out["ok"] is True
         assert out["metrics"]["lcp"]["value"] == 2.0
@@ -338,7 +338,7 @@ class TestSeoCheckCwv:
 
     def test_missing_audits_and_no_inp(self):
         payload = {"lighthouseResult": {"audits": {}}}
-        with patch("urllib.request.urlopen", return_value=_urlopen_json(payload)):
+        with patch.object(seo, "_google_api_open", return_value=_urlopen_json(payload)):
             out = json.loads(_call("seo_check_cwv", "https://example.com"))
         assert out["metrics"]["lcp"]["value"] is None
         assert out["metrics"]["inp"]["value"] is None

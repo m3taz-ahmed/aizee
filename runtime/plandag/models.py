@@ -149,6 +149,16 @@ class Objective:
         )
 
 
+class FactPolarity(str, Enum):
+    """Positive claims assert presence; negative ones assert absence."""
+
+    POSITIVE = "positive"
+    NEGATIVE = "negative"
+
+
+NEGATIVE_SCOPE_REQUIRED_KEYS = frozenset({"surface", "method"})
+
+
 @dataclass
 class PlanFact:
     """A recorded fact other objectives may depend on.
@@ -156,6 +166,14 @@ class PlanFact:
     ``verified`` and ``evidence_refs`` are both required for the fact to
     satisfy a prerequisite — a claim without evidence is not a fact.
     ``revoked`` marks invalidated facts; the reason stays on the record.
+
+    ``polarity`` distinguishes positive claims ("X holds") from negative ones
+    ("no X found"). A negative claim is only as strong as its observation
+    envelope, so negative facts must carry a ``scope`` naming at least the
+    ``surface`` examined and the ``method`` used — "no injection found" means
+    "on this route, with these inputs, under this principal, at this time",
+    never "nowhere, ever". Scope is descriptive honesty, not logic: consumers
+    must match the envelope themselves before relying on a negative fact.
     """
 
     id: str
@@ -165,6 +183,9 @@ class PlanFact:
     evidence_refs: list[str] = field(default_factory=list)
     revoked: bool = False
     revoke_reason: str = ""
+    polarity: FactPolarity = FactPolarity.POSITIVE
+    scope: dict[str, str] = field(default_factory=dict)
+    recorded_at: str = ""
 
     @property
     def satisfies(self) -> bool:
@@ -180,10 +201,15 @@ class PlanFact:
             "evidence_refs": list(self.evidence_refs),
             "revoked": self.revoked,
             "revoke_reason": self.revoke_reason,
+            "polarity": self.polarity.value,
+            "scope": dict(self.scope),
+            "recorded_at": self.recorded_at,
         }
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> PlanFact:
+        raw_scope = payload.get("scope", {})
+        scope = {str(k): str(v) for k, v in raw_scope.items()} if isinstance(raw_scope, dict) else {}
         return cls(
             id=str(payload["id"]),
             producer_id=str(payload.get("producer_id", "")),
@@ -192,4 +218,7 @@ class PlanFact:
             evidence_refs=list(payload.get("evidence_refs", [])),
             revoked=bool(payload.get("revoked", False)),
             revoke_reason=str(payload.get("revoke_reason", "")),
+            polarity=FactPolarity(payload.get("polarity", FactPolarity.POSITIVE.value)),
+            scope=scope,
+            recorded_at=str(payload.get("recorded_at", "")),
         )

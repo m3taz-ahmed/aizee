@@ -18,6 +18,12 @@ from runtime.evidence_pack import (
 from runtime.schemas import ValidationError
 
 
+@pytest.fixture(autouse=True)
+def _isolated_signing_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Keys generated during evidence signing stay inside the test tmp dir."""
+    monkeypatch.setenv("AIZEE_ROOT", str(tmp_path))
+
+
 def _write(root: Path, rel: str, text: str = "evidence") -> Path:
     path = root / rel
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -313,3 +319,255 @@ def test_atomic_write_failure_cleans_temp_file(tmp_path: Path, monkeypatch: pyte
     with pytest.raises(OSError, match="replace failed"):
         _build(tmp_path, [EvidenceInput("source", src)])
     assert not list((tmp_path / "pack").glob("*.tmp"))
+
+
+# ---------------------------------------------------------------------------
+# signed manifests: ed25519 detached signatures + tri-state verdicts
+# ---------------------------------------------------------------------------
+
+
+def _signer(key_dir: Path):
+    from runtime.audit_signing import AuditSigner
+
+    return AuditSigner(key_path=key_dir / "sign.pem")
+
+
+class TestSignedManifests:
+    def test_signed_pack_carries_valid_signature_file(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        sig_file = pack.root / "manifest.sig.json"
+        assert sig_file.is_file()
+        doc = json.loads(sig_file.read_text(encoding="utf-8"))
+        assert doc["schema"] == "aizee.evidence-signature.v1"
+        assert doc["scheme"] == "ed25519"
+        assert doc["public_key"]
+        manifest_bytes = pack.manifest.read_bytes()
+        assert doc["payload_sha256"] == hashlib.sha256(manifest_bytes).hexdigest()
+
+    def test_no_sign_skips_signature(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)], sign=False)
+        assert not (pack.root / "manifest.sig.json").exists()
+
+    def test_fresh_signed_pack_verifies(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        report = verify_pack(pack.root)
+        assert report.ok
+        assert report.verdict == "verified"
+        assert report.signed is True
+        assert report.signature_valid is True
+
+    def test_tampered_manifest_is_positive_evidence(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        manifest = json.loads(pack.manifest.read_text(encoding="utf-8"))
+        manifest["files"][0]["sha256"] = "0" * 64
+        pack.manifest.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        report = verify_pack(pack.root)
+        assert report.verdict == "tampered"
+        assert report.signature_valid is False
+        assert not report.ok
+
+    def test_tampered_evidence_file_is_tampered_even_with_valid_signature(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        (pack.root / "evidence/source/01-a.txt").write_text("replaced", encoding="utf-8")
+        report = verify_pack(pack.root)
+        assert report.verdict == "tampered"
+        assert report.signature_valid is True
+
+    def test_unsigned_pack_still_verifies_hashwise(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)], sign=False)
+        report = verify_pack(pack.root)
+        assert report.ok
+        assert report.signed is False
+        assert report.signature_valid is None
+
+    def test_require_signed_makes_unsigned_inconclusive(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)], sign=False)
+        report = verify_pack(pack.root, require_signed=True)
+        assert report.verdict == "inconclusive"
+        assert not report.ok
+
+    def test_malformed_signature_file_is_inconclusive(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        (pack.root / "manifest.sig.json").write_text("{not json", encoding="utf-8")
+        report = verify_pack(pack.root)
+        assert report.verdict == "inconclusive"
+        assert report.signature_valid is None
+
+    def test_bad_schema_signature_file_is_inconclusive(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        (pack.root / "manifest.sig.json").write_text(json.dumps({"schema": "other"}), encoding="utf-8")
+        report = verify_pack(pack.root)
+        assert report.verdict == "inconclusive"
+
+    def test_non_hex_signature_is_inconclusive(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        sig_file = pack.root / "manifest.sig.json"
+        doc = json.loads(sig_file.read_text(encoding="utf-8"))
+        doc["signature"] = "zzzz-not-hex"
+        sig_file.write_text(json.dumps(doc), encoding="utf-8")
+        report = verify_pack(pack.root)
+        assert report.verdict == "inconclusive"
+
+    def test_foreign_key_signature_is_inconclusive_without_override(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        key_a = tmp_path / "keys-a"
+        key_a.mkdir()
+        signer_a = _signer(key_a)
+        pack = _build(tmp_path, [EvidenceInput("source", src)], signer=signer_a)
+        key_b = tmp_path / "keys-b"
+        key_b.mkdir()
+        signer_b = _signer(key_b)
+        report = verify_pack(pack.root, signer=signer_b)
+        assert report.verdict == "inconclusive"
+        assert report.signature_valid is None
+        assert "foreign key" in report.signature_detail
+
+    def test_foreign_key_verifies_with_pubkey_override(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        key_a = tmp_path / "keys-a"
+        key_a.mkdir()
+        signer_a = _signer(key_a)
+        pack = _build(tmp_path, [EvidenceInput("source", src)], signer=signer_a)
+        key_b = tmp_path / "keys-b"
+        key_b.mkdir()
+        signer_b = _signer(key_b)
+        pubkey = signer_a.export_public_key()
+        assert pubkey is not None
+        report = verify_pack(pack.root, signer=signer_b, public_key_hex=pubkey.hex())
+        assert report.verdict == "verified"
+        assert report.ok
+
+    def test_wrong_pubkey_override_is_tampered(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        key_a = tmp_path / "keys-a"
+        key_a.mkdir()
+        signer_a = _signer(key_a)
+        pack = _build(tmp_path, [EvidenceInput("source", src)], signer=signer_a)
+        key_b = tmp_path / "keys-b"
+        key_b.mkdir()
+        wrong = _signer(key_b).export_public_key()
+        assert wrong is not None
+        report = verify_pack(pack.root, public_key_hex=wrong.hex())
+        assert report.verdict == "tampered"
+        assert report.signature_valid is False
+
+    def test_invalid_pubkey_hex_is_inconclusive(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        report = verify_pack(pack.root, public_key_hex="not-hex!")
+        assert report.verdict == "inconclusive"
+
+    def test_missing_embedded_pubkey_without_override(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        sig_file = pack.root / "manifest.sig.json"
+        doc = json.loads(sig_file.read_text(encoding="utf-8"))
+        doc["public_key"] = None
+        sig_file.write_text(json.dumps(doc), encoding="utf-8")
+        report = verify_pack(pack.root)
+        assert report.verdict == "inconclusive"
+        assert "carries no public key" in report.signature_detail
+
+    def test_verification_to_dict_carries_signature_fields(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        out = verify_pack(pack.root).to_dict()
+        assert out["verdict"] == "verified"
+        assert out["signed"] is True
+        assert out["signature_valid"] is True
+        assert isinstance(out["signature_detail"], str)
+
+
+class TestSignatureCoverageGaps:
+    def test_no_scheme_refuses_to_sign(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        import time
+
+        from runtime.audit_signing import SignatureResult, SignatureScheme
+
+        src = _write(tmp_path, "a.txt", "alpha")
+        monkeypatch.setattr(
+            "runtime.evidence_pack.AuditSigner.sign",
+            lambda self, payload: SignatureResult(SignatureScheme.NONE, b"", None, time.time()),
+        )
+        with pytest.raises(ValidationError, match="no usable signature scheme"):
+            _build(tmp_path, [EvidenceInput("source", src)])
+
+    def test_sig_missing_required_fields(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        sig_file = pack.root / "manifest.sig.json"
+        sig_file.write_text(
+            json.dumps({"schema": "aizee.evidence-signature.v1", "scheme": "ed25519"}),
+            encoding="utf-8",
+        )
+        report = verify_pack(pack.root)
+        assert report.verdict == "inconclusive"
+        assert "cannot be evaluated" in report.signature_detail
+
+    def test_embedded_pubkey_not_hex(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        sig_file = pack.root / "manifest.sig.json"
+        doc = json.loads(sig_file.read_text(encoding="utf-8"))
+        doc["public_key"] = "zz-not-hex-zz"
+        sig_file.write_text(json.dumps(doc), encoding="utf-8")
+        report = verify_pack(pack.root)
+        assert report.verdict == "inconclusive"
+        assert "embedded public key is not valid hex" in report.signature_detail
+
+    def test_hmac_scheme_mismatch_is_tampered(self, tmp_path: Path) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = _build(tmp_path, [EvidenceInput("source", src)])
+        sig_file = pack.root / "manifest.sig.json"
+        doc = json.loads(sig_file.read_text(encoding="utf-8"))
+        doc["scheme"] = "hmac_sha512"
+        sig_file.write_text(json.dumps(doc), encoding="utf-8")
+        report = verify_pack(pack.root)
+        assert report.verdict == "tampered"
+        assert "hmac" in report.signature_detail
+
+    def test_hmac_scheme_valid_verifies(self, tmp_path: Path) -> None:
+        import hashlib as hl
+        import hmac as hmac_mod
+
+        key = b"x" * 64
+        src = _write(tmp_path, "a.txt", "alpha")
+        key_dir = tmp_path / "hmac-keys"
+        key_dir.mkdir()
+        signer = _signer(key_dir)
+        signer._hmac_key = key
+        pack = _build(tmp_path, [EvidenceInput("source", src)], signer=signer)
+        manifest_bytes = pack.manifest.read_bytes()
+        ts = "1700000000.0"
+        signed_data = manifest_bytes + b"|" + ts.encode("utf-8")
+        sig = hmac_mod.new(key, signed_data, hl.sha512).hexdigest()
+        doc = {
+            "schema": "aizee.evidence-signature.v1",
+            "scheme": "hmac_sha512",
+            "signature": sig,
+            "public_key": None,
+            "payload_sha256": hl.sha256(manifest_bytes).hexdigest(),
+            "signed_ts": ts,
+        }
+        (pack.root / "manifest.sig.json").write_text(json.dumps(doc), encoding="utf-8")
+        report = verify_pack(pack.root, signer=signer)
+        assert report.verdict == "verified"
+        assert report.signature_detail == "hmac signature verified"
+
+    def test_relative_output_dir_resolves_against_root(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        src = _write(tmp_path, "a.txt", "alpha")
+        pack = build_pack(
+            tmp_path, "review", [EvidenceInput("source", src)], Path("rel-out"),
+        )
+        assert pack.root == (tmp_path / "rel-out").resolve()
+        assert (pack.root / "manifest.json").is_file()

@@ -128,6 +128,39 @@ def _get_fernet() -> Fernet | None:
     return Fernet(generated)
 
 
+def _restrict_permissions_best_effort(path: Path) -> None:
+    """Restrict a file to owner-only access (0o600 / icacls), best-effort.
+
+    Used for files holding key material or encrypted credentials. Never
+    raises: a permission failure must not crash a write that already
+    succeeded, but callers relying on the restriction should note it is
+    best-effort on filesystems that cannot express it.
+    """
+    import getpass
+    import logging
+    import platform
+    import subprocess
+
+    try:
+        if platform.system() == "Windows":
+            try:
+                user = os.getlogin()
+            except OSError:
+                user = getpass.getuser()
+            subprocess.run(
+                ["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:(R,W)"],
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+        else:
+            path.chmod(0o600)
+    except Exception as exc:
+        logging.getLogger(__name__).debug("could not restrict permissions on %s: %s", path, exc)
+        with contextlib.suppress(OSError):
+            path.chmod(0o600)
+
+
 def is_encrypted(path: Path) -> bool:
     """Check if a file starts with the encryption magic prefix."""
     try:

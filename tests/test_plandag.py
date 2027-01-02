@@ -497,3 +497,140 @@ def test_unrecorded_fact_reports_unmet():
     dag = committed_dag(obj("a", required_fact_ids=["never-recorded"]))
     unmet = dag.unmet_prerequisites(dag.objectives["a"])
     assert any("not recorded" in item for item in unmet)
+
+
+# -- scoped negative facts -----------------------------------------------------
+
+
+def _dag_with_completed_producer() -> PlanDAG:
+    dag = committed_dag(obj("probe"))
+    dag.update_objective("probe", ObjectiveStatus.IN_PROGRESS)
+    dag.update_objective(
+        "probe", ObjectiveStatus.COMPLETED,
+        outcome=ObjectiveOutcome.NO_FINDING, evidence_refs=["/w/scan.log"],
+    )
+    return dag
+
+
+def test_negative_fact_requires_scope():
+    from runtime.plandag import FactPolarity
+
+    dag = _dag_with_completed_producer()
+    with pytest.raises(PlanError, match="observation scope"):
+        dag.record_fact(fact(
+            "f1", "probe", verified=True, evidence_refs=["/w/scan.log"],
+            polarity=FactPolarity.NEGATIVE,
+        ))
+
+
+def test_negative_fact_requires_surface_and_method_keys():
+    from runtime.plandag import FactPolarity
+
+    dag = _dag_with_completed_producer()
+    with pytest.raises(PlanError, match="observation scope"):
+        dag.record_fact(fact(
+            "f1", "probe", verified=True, evidence_refs=["/w/scan.log"],
+            polarity=FactPolarity.NEGATIVE, scope={"surface": "/api/users"},
+        ))
+    with pytest.raises(PlanError, match="observation scope"):
+        dag.record_fact(fact(
+            "f2", "probe", verified=True, evidence_refs=["/w/scan.log"],
+            polarity=FactPolarity.NEGATIVE, scope={"method": "fuzz", "surface": "  "},
+        ))
+
+
+def test_negative_fact_with_full_scope_records():
+    from runtime.plandag import FactPolarity
+
+    dag = _dag_with_completed_producer()
+    recorded = dag.record_fact(fact(
+        "f1", "probe", verified=True, evidence_refs=["/w/scan.log"],
+        polarity=FactPolarity.NEGATIVE,
+        scope={"surface": "/api/users", "method": "sqlmap-scan", "principal": "user-role"},
+    ))
+    assert recorded.polarity is FactPolarity.NEGATIVE
+    assert recorded.scope["principal"] == "user-role"
+    assert recorded.satisfies
+
+
+def test_scope_empty_values_rejected_for_either_polarity():
+    from runtime.plandag import FactPolarity
+
+    dag = _dag_with_completed_producer()
+    with pytest.raises(PlanError, match="non-empty"):
+        dag.record_fact(fact(
+            "f1", "probe", verified=True, evidence_refs=["/w/e.md"],
+            polarity=FactPolarity.NEGATIVE,
+            scope={"surface": "/x", "method": "scan", "principal": ""},
+        ))
+    with pytest.raises(PlanError, match="non-empty"):
+        dag.record_fact(fact(
+            "f2", "probe", verified=True, evidence_refs=["/w/e.md"],
+            scope={"note": "  "},
+        ))
+
+
+def test_positive_fact_needs_no_scope():
+    dag = _dag_with_completed_producer()
+    recorded = dag.record_fact(fact("f1", "probe", verified=True, evidence_refs=["/w/e.md"]))
+    assert recorded.polarity.value == "positive"
+    assert recorded.scope == {}
+
+
+def test_recorded_at_stamped_when_empty():
+    dag = _dag_with_completed_producer()
+    recorded = dag.record_fact(fact("f1", "probe", verified=True, evidence_refs=["/w/e.md"]))
+    assert recorded.recorded_at
+    again = dag.record_fact(fact("f2", "probe", verified=True, evidence_refs=["/w/e.md"], recorded_at="2020-01-01T00:00:00+00:00"))
+    assert again.recorded_at == "2020-01-01T00:00:00+00:00"
+
+
+def test_fact_scope_serialization_roundtrip():
+    from runtime.plandag import FactPolarity
+
+    original = PlanFact(
+        id="f1", producer_id="p", verified=True, evidence_refs=["/w/e.md"],
+        polarity=FactPolarity.NEGATIVE,
+        scope={"surface": "/api", "method": "review"}, recorded_at="2026-01-01T00:00:00+00:00",
+    )
+    restored = PlanFact.from_dict(original.to_dict())
+    assert restored.polarity is FactPolarity.NEGATIVE
+    assert restored.scope == {"surface": "/api", "method": "review"}
+    assert restored.recorded_at == "2026-01-01T00:00:00+00:00"
+
+
+def test_legacy_fact_rows_default_positive_scopeless():
+    legacy = {"id": "f1", "producer_id": "p", "statement": "x", "verified": True}
+    restored = PlanFact.from_dict(legacy)
+    assert restored.polarity.value == "positive"
+    assert restored.scope == {}
+    assert restored.recorded_at == ""
+
+
+def test_fact_from_dict_non_dict_scope_becomes_empty():
+    restored = PlanFact.from_dict({"id": "f", "producer_id": "p", "scope": "bogus"})
+    assert restored.scope == {}
+
+
+def test_negative_fact_revocation_still_cascades():
+    from runtime.plandag import FactPolarity
+
+    dag = committed_dag(obj("probe"), obj("consumer", required_fact_ids=["f1"]))
+    dag.update_objective("probe", ObjectiveStatus.IN_PROGRESS)
+    dag.update_objective(
+        "probe", ObjectiveStatus.COMPLETED,
+        outcome=ObjectiveOutcome.NO_FINDING, evidence_refs=["/w/scan.log"],
+    )
+    dag.record_fact(fact(
+        "f1", "probe", verified=True, evidence_refs=["/w/scan.log"],
+        polarity=FactPolarity.NEGATIVE,
+        scope={"surface": "/api/users", "method": "scan"},
+    ))
+    dag.update_objective("consumer", ObjectiveStatus.IN_PROGRESS)
+    dag.update_objective(
+        "consumer", ObjectiveStatus.COMPLETED,
+        outcome=ObjectiveOutcome.OBJECTIVE_MET, evidence_refs=["/w/c.md"],
+    )
+    invalidated = dag.revoke_fact("f1", "scope was wrong — scan never covered POST bodies")
+    assert "consumer" in invalidated
+    assert dag.facts["f1"].revoked

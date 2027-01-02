@@ -37,6 +37,9 @@ def _code(text: str) -> str:
 
 
 def _outcome(entry: ProofTry) -> str:
+    if entry.inconclusive:
+        reason = _cut(entry.inconclusive_reason, 60) if entry.inconclusive_reason else "no reason given"
+        return f"inconclusive ({reason})"
     if entry.shot:
         return "seen"
     if entry.timed_out:

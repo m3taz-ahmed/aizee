@@ -100,6 +100,23 @@ class TestFallback:
 
 
 class TestRbacWrap:
+    @pytest.fixture(autouse=True)
+    def _framing_toggles_on(self, monkeypatch: pytest.MonkeyPatch):
+        """Nonce framing is operator-toggleable; the integration path under
+        test must not depend on machine-local settings state."""
+        kernel = srv.kernel()
+        inj = dict(getattr(kernel, "_settings_injection", None) or {})
+        inj.update({
+            "injection_detector": True,
+            "defensive_injector": True,
+            "tool_output_sanitizer": True,
+            "untrusted_boundary": True,
+        })
+        monkeypatch.setattr(kernel, "_settings_injection", inj)
+        sanitizer = getattr(kernel, "tool_output_sanitizer", None)
+        if sanitizer is not None:
+            monkeypatch.setattr(sanitizer, "boundary_enabled", True)
+
     def _fake_tool(self, name="t", is_async=False):
         tool = SimpleNamespace(name=name, is_async=is_async)
         tool.fn = lambda *a, **k: "ran"

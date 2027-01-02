@@ -23,7 +23,10 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, NoReturn
 
+from runtime.audit_signing import AuditSigner, SignatureScheme
+from runtime.evidence_offline_verifier import OFFLINE_VERIFIER_FILENAME, OFFLINE_VERIFIER_SOURCE
 from runtime.schemas import ValidationError
+from runtime.strict_json import strict_json_loads
 
 EVIDENCE_ROLES = frozenset(
     {"source", "reference", "trajectory", "deliverable", "decision", "library"}
@@ -31,6 +34,11 @@ EVIDENCE_ROLES = frozenset(
 DEFAULT_MAX_FILES = 64
 DEFAULT_MAX_BYTES = 1_000_000
 SCHEMA_VERSION = 1
+SIG_SCHEMA = "aizee.evidence-signature.v1"
+SIG_FILENAME = "manifest.sig.json"
+VERDICT_VERIFIED = "verified"
+VERDICT_TAMPERED = "tampered"
+VERDICT_INCONCLUSIVE = "inconclusive"
 
 _SENSITIVE_PATH = re.compile(
     r"(?i)(^|[/\\])\.env(\.|$)|(^|[/\\])(secrets?|credentials?|private-keys?)([/\\]|$)"
@@ -93,7 +101,14 @@ class EvidencePack:
 
 @dataclass(frozen=True)
 class EvidenceVerification:
-    """Verification result for an existing evidence pack."""
+    """Verification result for an existing evidence pack.
+
+    ``verdict`` is one of ``verified`` (no evidence of tampering), ``tampered``
+    (positive evidence: missing/changed/extra files or an invalid signature),
+    or ``inconclusive`` (integrity can be neither established nor refuted —
+    e.g. a signature made by a foreign key that cannot be verified locally).
+    ``ok`` is true only for ``verified``: inconclusive is not clean.
+    """
 
     ok: bool
     root: Path
@@ -101,15 +116,23 @@ class EvidenceVerification:
     missing: tuple[str, ...]
     changed: tuple[str, ...]
     extra: tuple[str, ...]
+    verdict: str = VERDICT_VERIFIED
+    signed: bool = False
+    signature_valid: bool | None = None
+    signature_detail: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "ok": self.ok,
+            "verdict": self.verdict,
             "root": str(self.root),
             "files": self.files,
             "missing": list(self.missing),
             "changed": list(self.changed),
             "extra": list(self.extra),
+            "signed": self.signed,
+            "signature_valid": self.signature_valid,
+            "signature_detail": self.signature_detail,
         }
 
 
@@ -225,8 +248,8 @@ def _manifest_rows(pack_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]
     if not manifest.is_file():
         _fail("evidence pack manifest is missing", pack=str(pack_dir))
     try:
-        doc = json.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        doc = strict_json_loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         _fail("evidence pack manifest is unreadable", pack=str(pack_dir))
     if not isinstance(doc, dict) or doc.get("schema") != "aizee.evidence-pack.v1":
         _fail("unsupported evidence pack manifest schema", pack=str(pack_dir))
@@ -256,8 +279,126 @@ def _safe_manifest_path(raw: object) -> str:
     return rel
 
 
-def verify_pack(pack_dir: Path) -> EvidenceVerification:
-    """Recompute sizes/hashes for a pack and report tampering or missing files."""
+def signature_document(manifest_bytes: bytes, signer: AuditSigner) -> str:
+    """Build the detached-signature document for exact manifest bytes.
+
+    The signer's replay-protection timestamp is recorded verbatim so the
+    verifier can reconstruct the exact signed byte stream. The embedded
+    public key is a fingerprint convenience only — authenticity comes from
+    verifying against a key obtained through a trusted channel, never from
+    the pack itself.
+    """
+    result = signer.sign(manifest_bytes)
+    if result.scheme is SignatureScheme.NONE or not result.signature:
+        _fail("no usable signature scheme — cannot sign the evidence manifest")
+    doc = {
+        "schema": SIG_SCHEMA,
+        "scheme": result.scheme.value,
+        "signature": result.signature.hex(),
+        "public_key": result.public_key.hex() if result.public_key else None,
+        "payload_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        "signed_ts": str(result.timestamp),
+    }
+    return json.dumps(doc, indent=2, sort_keys=True) + "\n"
+
+
+def _sig_fields(doc: object) -> dict[str, Any]:
+    if not isinstance(doc, dict) or doc.get("schema") != SIG_SCHEMA:
+        _fail_sig("signature file has an unsupported schema")
+    scheme = doc.get("scheme")
+    signature = doc.get("signature")
+    signed_ts = doc.get("signed_ts")
+    if (
+        scheme not in {SignatureScheme.ED25519.value, SignatureScheme.HMAC_SHA512.value}
+        or not isinstance(signature, str)
+        or not isinstance(signed_ts, str)
+    ):
+        _fail_sig("signature file is missing scheme, signature, or signed_ts")
+    return {"scheme": scheme, "signature": signature, "signed_ts": signed_ts, "public_key": doc.get("public_key")}
+
+
+def _fail_sig(detail: str) -> NoReturn:
+    raise _SigMalformedError(detail)
+
+
+class _SigMalformedError(Exception):
+    """The signature file exists but cannot even be evaluated."""
+
+
+def _evaluate_signature(
+    root: Path,
+    manifest_bytes: bytes,
+    public_key_hex: str,
+    signer: AuditSigner | None,
+) -> tuple[bool, bool | None, str]:
+    """Evaluate the detached signature. Returns (signed, valid, detail).
+
+    ``valid`` is tri-state: True/False when cryptography could decide, None
+    when evaluation was impossible (foreign key, malformed file, unreadable
+    parts) — the honest inconclusive middle.
+    """
+    sig_path = root / SIG_FILENAME
+    if not sig_path.is_file():
+        return False, None, "pack is unsigned"
+    try:
+        doc = strict_json_loads(sig_path.read_text(encoding="utf-8"))
+        fields = _sig_fields(doc)
+    except (OSError, ValueError, _SigMalformedError) as exc:
+        return True, None, f"signature file cannot be evaluated: {exc}"
+    try:
+        sig_bytes = bytes.fromhex(str(fields["signature"]))
+    except ValueError:
+        return True, None, "signature is not valid hex"
+    signed_data = manifest_bytes + b"|" + str(fields["signed_ts"]).encode("utf-8")
+    active = signer if signer is not None else AuditSigner()
+    if fields["scheme"] == SignatureScheme.ED25519.value:
+        embedded = fields.get("public_key")
+        embedded_bytes = b""
+        if isinstance(embedded, str) and embedded:
+            try:
+                embedded_bytes = bytes.fromhex(embedded)
+            except ValueError:
+                return True, None, "embedded public key is not valid hex"
+        if public_key_hex:
+            try:
+                key = bytes.fromhex(public_key_hex)
+            except ValueError:
+                return True, None, "the supplied public key is not valid hex"
+        elif embedded_bytes and active.export_public_key() == embedded_bytes:
+            key = embedded_bytes
+        elif embedded_bytes:
+            return True, None, (
+                "signed by a foreign key — pass the signer's public key hex "
+                "to verify provenance; hash integrity is still checked"
+            )
+        else:
+            return True, None, "signature carries no public key and none was supplied"
+        valid = active.verify(signed_data, sig_bytes, key, scheme=SignatureScheme.ED25519)
+        return True, valid, "ed25519 signature verified" if valid else "ed25519 signature does not match the manifest"
+    valid = active.verify(signed_data, sig_bytes, None, scheme=SignatureScheme.HMAC_SHA512)
+    detail = (
+        "hmac signature verified"
+        if valid
+        else "hmac signature does not match — tampering, or a pack signed on another machine"
+    )
+    return True, valid, detail
+
+
+def verify_pack(
+    pack_dir: Path,
+    *,
+    require_signed: bool = False,
+    public_key_hex: str = "",
+    signer: AuditSigner | None = None,
+) -> EvidenceVerification:
+    """Recompute sizes/hashes for a pack and report tampering or missing files.
+
+    When a detached signature is present it is evaluated too: an invalid
+    signature is positive evidence of tampering; a signature that cannot be
+    evaluated (foreign key, malformed file) makes the verdict inconclusive —
+    never silently clean. ``require_signed`` makes an unsigned pack
+    inconclusive as well, since provenance cannot be established.
+    """
     root = pack_dir.expanduser().resolve()
     rows, mission_row = _manifest_rows(root)
     expected: set[str] = set()
@@ -297,13 +438,26 @@ def verify_pack(pack_dir: Path) -> EvidenceVerification:
         for path in (root / "evidence").rglob("*")
         if path.is_file() and str(path.relative_to(root)).replace("\\", "/") not in expected
     ) if (root / "evidence").is_dir() else []
+    integrity_ok = not missing and not changed and not extra
+    manifest_bytes = (root / "manifest.json").read_bytes()
+    signed, sig_valid, sig_detail = _evaluate_signature(root, manifest_bytes, public_key_hex, signer)
+    if not integrity_ok or sig_valid is False:
+        verdict = VERDICT_TAMPERED
+    elif (signed and sig_valid is None) or (require_signed and not signed):
+        verdict = VERDICT_INCONCLUSIVE
+    else:
+        verdict = VERDICT_VERIFIED
     return EvidenceVerification(
-        ok=not missing and not changed and not extra,
+        ok=verdict == VERDICT_VERIFIED,
         root=root,
         files=len(rows),
         missing=tuple(sorted(missing)),
         changed=tuple(sorted(changed)),
         extra=tuple(extra),
+        verdict=verdict,
+        signed=signed,
+        signature_valid=sig_valid,
+        signature_detail=sig_detail,
     )
 
 
@@ -317,12 +471,19 @@ def build_pack(
     max_files: int = DEFAULT_MAX_FILES,
     max_bytes: int = DEFAULT_MAX_BYTES,
     allow_outside: bool = False,
+    sign: bool = True,
+    signer: AuditSigner | None = None,
 ) -> EvidencePack:
     """Build a deterministic, hash-manifested evidence pack.
 
     Validation is all-or-nothing: every input is read and checked before any
     output file is written. Text-only evidence is intentional — binary blobs
     bypass content inspection and are rejected rather than trusted blindly.
+
+    Unless ``sign`` is false, the manifest is signed with the machine's
+    audit-signing identity (Ed25519) into ``manifest.sig.json`` — a detached
+    signature that lets verifiers distinguish corruption from tampering and
+    honest provenance from foreign keys.
     """
     governed_root = root.expanduser().resolve()
     output_input = out_dir.expanduser()
@@ -370,5 +531,11 @@ def build_pack(
         "total_bytes": total,
         "untrusted_evidence": True,
     }
-    _atomic_write(manifest, json.dumps(manifest_doc, indent=2, sort_keys=True) + "\n")
+    manifest_text = json.dumps(manifest_doc, indent=2, sort_keys=True) + "\n"
+    _atomic_write(manifest, manifest_text)
+    if sign:
+        active = signer if signer is not None else AuditSigner()
+        sig_text = signature_document(manifest_text.encode("utf-8"), active)
+        _atomic_write(output / SIG_FILENAME, sig_text)
+    _atomic_write(output / OFFLINE_VERIFIER_FILENAME, OFFLINE_VERIFIER_SOURCE)
     return EvidencePack(output, manifest, mission, rows, total)

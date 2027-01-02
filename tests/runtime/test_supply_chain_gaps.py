@@ -164,6 +164,27 @@ class TestTyposquat:
         assert not TyposquatDetector._has_homoglyph_match("aa", "aaa")
 
 
+class _OsvGateStub:
+    """Test seam for the egress-gated OSV transport."""
+
+    def __init__(self, response=None, error=None):
+        self._response = response
+        self._error = error
+
+    def open(self, *_args, **_kwargs):
+        if self._error is not None:
+            raise self._error
+        return self._response
+
+
+def _osv_gate_patch(**kwargs):
+    """Patch OsvDevClient._egress_gate the way urlopen used to be patched."""
+    response = kwargs.get("return_value")
+    error = kwargs.get("side_effect")
+    stub = _OsvGateStub(response=response, error=error)
+    return patch.object(OsvDevClient, "_egress_gate", staticmethod(lambda: stub))
+
+
 class TestOsvClient:
     def _resp(self, vulns):
         m = MagicMock()
@@ -176,20 +197,20 @@ class TestOsvClient:
         c = OsvDevClient()
         vulns = [{"id": "GHSA-x", "summary": "bad",
                   "severity": [{"type": "CVSS_V3", "score": "CVSS:3.1/x"}]}]
-        with patch("urllib.request.urlopen", return_value=self._resp(vulns)):
+        with _osv_gate_patch(return_value=self._resp(vulns)):
             out = c.query("pkg", DependencyEcosystem.PYTHON, "1.0")
         assert out[0].advisory_id == "GHSA-x" and out[0].severity == "HIGH"
 
     def test_mal_critical(self):
         c = OsvDevClient()
         vulns = [{"id": "MAL-2024-1", "summary": "malware"}]
-        with patch("urllib.request.urlopen", return_value=self._resp(vulns)):
+        with _osv_gate_patch(return_value=self._resp(vulns)):
             out = c.query("pkg", DependencyEcosystem.NODE)
         assert out[0].severity == "CRITICAL"
 
     def test_default_medium(self):
         c = OsvDevClient()
-        with patch("urllib.request.urlopen", return_value=self._resp([{"id": "X"}])):
+        with _osv_gate_patch(return_value=self._resp([{"id": "X"}])):
             out = c.query("pkg", DependencyEcosystem.PHP)
         assert out[0].severity == "MEDIUM"
 
@@ -202,8 +223,7 @@ class TestOsvClient:
         import urllib.error
 
         c = OsvDevClient()
-        with patch("urllib.request.urlopen",
-                   side_effect=urllib.error.URLError("down")):
+        with _osv_gate_patch(side_effect=urllib.error.URLError("down")):
             with pytest.raises(SupplyChainGuardError):
                 c.query("pkg", DependencyEcosystem.PYTHON)
 
@@ -213,7 +233,7 @@ class TestOsvClient:
         m.read.return_value = b"{bad"
         m.__enter__ = lambda s: s
         m.__exit__ = MagicMock(return_value=False)
-        with patch("urllib.request.urlopen", return_value=m):
+        with _osv_gate_patch(return_value=m):
             with pytest.raises(SupplyChainGuardError):
                 c.query("pkg", DependencyEcosystem.PYTHON)
 

@@ -33,6 +33,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from runtime.egress_gate import EgressGate, public_policy
+
 GITHUB_REPO = "m3taz-ahmed/aizee"
 MANIFEST_PATH = "skills/media-packs.json"
 STATE_PATH = "state/skill-media.json"
@@ -220,9 +222,14 @@ def upstream_advice(root: Path, skill: str) -> str:
     return f"media can also be re-fetched manually from upstream: {match.group(1)}"
 
 
+def _media_gate() -> EgressGate:
+    """Fresh public-Web gate so release/CDN redirects are re-resolved per fetch."""
+    return EgressGate(public_policy(schemes=("https",)))
+
+
 def _download(url: str, dest: Path) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "aizee-media-fetch"})
-    with urllib.request.urlopen(request, timeout=_TIMEOUT) as response, dest.open("wb") as fh:
+    with _media_gate().open(request, timeout=_TIMEOUT) as response, dest.open("wb") as fh:
         shutil.copyfileobj(response, fh, _CHUNK)
 
 

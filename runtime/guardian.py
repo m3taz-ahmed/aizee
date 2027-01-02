@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import functools
 import inspect
-import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -26,6 +25,7 @@ import yaml
 from runtime.policy import GuardrailRegistry, default_guardrail_registry
 from runtime.safe_regex import safe_search as _bounded_regex_search
 from runtime.schemas import AizeeError, ErrorSeverity, PolicyDeniedError
+from runtime.strict_json import strict_json_loads
 
 _logger = logging.getLogger(__name__)
 
@@ -323,7 +323,7 @@ class Guardian:
     @classmethod
     def from_json(cls, path: str | Path, config: GuardConfig | None = None) -> Guardian:
         try:
-            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            data = strict_json_loads(Path(path).read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise ValueError(f"Guardian JSON unreadable: {path}: {exc}") from exc
         rules = data.get("rules", []) if isinstance(data, dict) else []

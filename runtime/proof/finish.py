@@ -31,6 +31,9 @@ def _one_line(text: str) -> str:
 
 def outcome(entry: ProofTry) -> str:
     """One plain-words outcome for error messages and the receipt."""
+    if entry.inconclusive:
+        reason = entry.inconclusive_reason[:60] if entry.inconclusive_reason else "no reason given"
+        return f"inconclusive ({reason})"
     if entry.shot:
         return "seen"
     if entry.timed_out:
@@ -130,14 +133,19 @@ class FinishMixin:
         errors: list[str] = []
         tree = self._snapshot()
         before, after = proof.latest(before=True), proof.latest(before=False)
-        used = [entry for entry in after.values() if not entry.check]
+        used = [entry for entry in after.values() if not entry.check and not entry.inconclusive]
         if not used:
             errors.append(
                 "nothing shows it works yet — use the result the way the owner would "
                 "and record it with `aizee proof try`; the project's own checks (--check) do not count"
             )
         for entry in after.values():
-            if not entry.passed:
+            if entry.inconclusive:
+                errors.append(
+                    f'"{entry.what}" is inconclusive ({outcome(entry)}) — the try produced no verdict; '
+                    "run it again when the environment can decide"
+                )
+            elif not entry.passed:
                 errors.append(f'"{entry.what}" still fails ({outcome(entry)})')
         errors.extend(self._staleness_errors(tree, after))
         if proof.kind is ProofKind.FIX:
@@ -163,7 +171,7 @@ class FinishMixin:
         after = proof.latest(before=False)
         return [
             entry for entry in after.values()
-            if entry.wired and not entry.check and entry.passed
+            if entry.wired and not entry.check and entry.passed and not entry.inconclusive
         ]
 
     def _wired_error(self, proof: Proof, no_wire: str) -> str | None:
@@ -226,7 +234,7 @@ class FinishMixin:
             if red.shot:
                 if not self._same_picture(proof, red, entry):
                     return []
-            elif not red.passed:
+            elif not red.passed and not red.inconclusive:
                 return []
         return [
             "nothing shows the bug and then shows it gone — record the same steps twice: "

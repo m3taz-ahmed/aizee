@@ -1,4 +1,4 @@
-﻿"""Tests for the Unified Enforcement Path (runtime/enforcement.py).
+"""Tests for the Unified Enforcement Path (runtime/enforcement.py).
 
 Covers the firewall + agent-gateway integration on outbound MCP calls and
 the kernel-level entry points (check_tool_call / check_tool_result), plus
@@ -359,7 +359,8 @@ def test_status_reports_gateway(tmp_path):
     assert k.status()["agent_gateway_guardrails"] >= 3
 
 
-def test_root_helpers_degrade_when_kernel_unavailable(tmp_path):
+def test_root_helpers_degrade_when_kernel_unavailable(tmp_path, monkeypatch):
+    monkeypatch.delenv("AIZEE_ENFORCE_STRICT", raising=False)  # the repo .env may set it
     bad = tmp_path / "notadir"
     bad.write_text("x")  # a file, not a dir -> Kernel() construction fails
     enforcement.reset_shared_kernels()

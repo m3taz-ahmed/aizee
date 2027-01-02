@@ -25,8 +25,23 @@ from typing import Any
 
 import yaml
 
+from runtime.budget_advanced import ModelCostOptimizer
 from runtime.context_composition import CompositionReport
 from runtime.context_composition import measure as cc_measure
+from runtime.context_telemetry import (
+    ContextTelemetryStore,
+    Usage,
+    extract_usage,
+    measure_payload_sizes,
+)
+from runtime.cost_accounting import compute_cost, pricing_for
+from runtime.egress_gate import (
+    EgressDeniedError,
+    EgressGate,
+    EgressPolicy,
+    scoped_allow_rule_for_url,
+)
+from runtime.strict_json import strict_json_loads
 
 DEFAULT_PORT = 8787
 DEFAULT_TIMEOUT = 30.0
@@ -56,6 +71,7 @@ class Provider:
     headers: dict[str, str] = field(default_factory=dict)
     tiers: tuple[str, ...] = ()
     context_window: int = 0  # model window in tokens; 0 = unknown
+    allow_non_global: bool = False  # explicit opt-in for private/compose-network provider hostnames
 
 
 @dataclass(frozen=True)
@@ -85,6 +101,7 @@ class GatewayConfig:
                 headers={str(k): str(v) for k, v in (p.get("headers") or {}).items()},
                 tiers=tuple(str(t) for t in (p.get("tiers") or ())),
                 context_window=int(p.get("context_window", 0) or 0),
+                allow_non_global=bool(p.get("allow_non_global", False)),
             )
             for p in data.get("providers", [])
         )
@@ -174,6 +191,22 @@ def measure_request(payload: dict[str, Any], *, window_tokens: int) -> Compositi
     return cc_measure(payload_segments(payload), window_tokens=window_tokens)
 
 
+def _provider_egress_gate(provider: Provider) -> EgressGate:
+    """Exact, pinned egress boundary for one configured provider."""
+    return EgressGate(
+        EgressPolicy(
+            schemes=("https", "http"),
+            default_allow=False,
+            rules=(
+                scoped_allow_rule_for_url(
+                    provider.base_url,
+                    allow_non_global=provider.allow_non_global,
+                ),
+            ),
+        )
+    )
+
+
 def forward(
     provider: Provider,
     path: str,
@@ -197,11 +230,12 @@ def forward(
                 headers["Authorization"] = f"Bearer {key}"
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=provider.timeout) as resp:
+        gate = _provider_egress_gate(provider)
+        with gate.open(req, timeout=provider.timeout) as resp:
             return resp.status, resp.read(), dict(resp.headers)
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read(), dict(exc.headers or {})
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except (EgressDeniedError, urllib.error.URLError, TimeoutError, OSError):
         return 0, b"", {}
 
 
@@ -257,8 +291,59 @@ def forward_with_failover(
     return status, resp_body, resp_headers, ""
 
 
-def make_handler(config: GatewayConfig, kernel: Any) -> type[BaseHTTPRequestHandler]:
+def _actual_cost(
+    config: GatewayConfig,
+    provider_name: str,
+    payload: dict[str, Any],
+    usage: Usage,
+) -> tuple[float, bool]:
+    """Cache-aware metered cost for one served call; (cost_usd, priced).
+
+    Unpriced models (absent from the pricing table — including free local
+    endpoints) cost 0 and are flagged unpriced rather than assigned invented
+    numbers. Anthropic and OpenAI usage semantics differ; the serving
+    provider's kind selects the correct split.
+    """
+    pricing = pricing_for(str(payload.get("model", "")), ModelCostOptimizer.PRICING)
+    if pricing is None:
+        return 0.0, False
+    provider = next((p for p in config.providers if p.name == provider_name), None)
+    kind = provider.kind if provider is not None else ""
+    breakdown = compute_cost(
+        pricing[0],
+        pricing[1],
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cache_read_tokens=usage.cache_read_tokens,
+        cache_write_tokens=usage.cache_write_tokens,
+        kind=kind,
+    )
+    return breakdown.total, True
+
+
+def _telemetry_store(kernel: Any, explicit: ContextTelemetryStore | None) -> ContextTelemetryStore | None:
+    """Resolve the size-only telemetry store for one gateway handler.
+
+    Explicit injection wins (tests); otherwise the governed kernel root
+    provides the state directory. A kernel-less or mock kernel has no real
+    root Path, so telemetry stays off rather than writing anywhere
+    uncontrolled.
+    """
+    if explicit is not None:
+        return explicit
+    root = getattr(kernel, "root", None)
+    if not isinstance(root, Path):
+        return None
+    return ContextTelemetryStore(root / "state" / "context_telemetry.db")
+
+
+def make_handler(
+    config: GatewayConfig,
+    kernel: Any,
+    telemetry: ContextTelemetryStore | None = None,
+) -> type[BaseHTTPRequestHandler]:
     """Build a request handler bound to config + kernel enforcement."""
+    store = _telemetry_store(kernel, telemetry)
 
     class GatewayHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -270,7 +355,7 @@ def make_handler(config: GatewayConfig, kernel: Any) -> type[BaseHTTPRequestHand
                 return
             try:
                 body = self._read_body()
-                payload = json.loads(body) if body else {}
+                payload = strict_json_loads(body) if body else {}
             except (ValueError, OSError):
                 self._respond(400, _envelope_err("BAD_INPUT", "invalid JSON body"))
                 return
@@ -286,6 +371,31 @@ def make_handler(config: GatewayConfig, kernel: Any) -> type[BaseHTTPRequestHand
             status, resp_body, _resp_headers, provider_name = forward_with_failover(
                 config, path, body, headers, tier=tier,
             )
+            if store is not None:
+                # Size-only per-call telemetry: byte sizes + usage metadata,
+                # never content. Recorded per client request and attributed
+                # to the serving provider ("unknown" when every failover
+                # attempt failed). Never raises; never affects the response.
+                usage = extract_usage(resp_body, path)
+                cost, priced = _actual_cost(config, provider_name, payload, usage)
+                # Post-call settlement: the pre-call gate charged estimated
+                # tokens only, so the metered cost lands here exactly once —
+                # reactive by one call, but real numbers instead of estimates.
+                recorder = getattr(getattr(kernel, "budget", None), "record_usage", None)
+                if cost > 0 and callable(recorder):
+                    recorder("session", tokens=0, cost=cost, calls=0)
+                store.record(
+                    provider=provider_name or "unknown",
+                    model=str(payload.get("model", "")),
+                    tier=tier,
+                    path=path,
+                    outcome="transport_error" if status == 0 else ("ok" if 200 <= status < 300 else "http_error"),
+                    status=status,
+                    sizes=measure_payload_sizes(payload),
+                    usage=usage,
+                    cost_usd=cost,
+                    cost_priced=priced,
+                )
             if status == 0:
                 self._respond(502, _envelope_err("UPSTREAM_BROKEN", "all providers failed"))
                 return

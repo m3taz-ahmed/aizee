@@ -16,7 +16,6 @@ from aizee_mcp.adapters import (
     RemoteA2AAdapter,
     Session,
     _a2a_open,
-    _A2ARedirectBlocker,
     _is_loopback_ip,
     _is_private_or_reserved_ip,
     _positive_float,
@@ -52,53 +51,29 @@ class TestIpHelpers:
         assert _is_private_or_reserved_ip("8.8.8.8") is False
 
 
-class TestRedirectBlocker:
-    def _req(self, url="http://localhost:9000/a"):
-        r = MagicMock()
-        r.full_url = url
-        return r
-
-    def test_cross_origin_blocked(self):
-        b = _A2ARedirectBlocker()
-        with pytest.raises(urllib.error.HTTPError):
-            b.redirect_request(self._req(), MagicMock(), 301, "m", {},
-                               "http://evil.com/x")
-
-    def test_bad_scheme_blocked(self):
-        b = _A2ARedirectBlocker()
-        with pytest.raises(urllib.error.HTTPError):
-            b.redirect_request(self._req(), MagicMock(), 301, "m", {},
-                               "file:///etc/passwd")
-
-    def test_private_ip_redirect_blocked(self):
-        b = _A2ARedirectBlocker()
-        with pytest.raises(urllib.error.HTTPError):
-            b.redirect_request(self._req(), MagicMock(), 301, "m", {},
-                               "http://localhost:9000/redir-to-10.0.0.1")
-
-    def test_same_origin_allowed(self):
-        b = _A2ARedirectBlocker()
-        with patch.object(urllib.request.HTTPRedirectHandler, "redirect_request",
-                          return_value="newreq"):
-            out = b.redirect_request(self._req(), MagicMock(), 301, "m", {},
-                                     "/same-origin")
-        assert out == "newreq"
-
-
 class TestA2aOpen:
     def test_str_url(self):
-        with patch("urllib.request.build_opener") as bo:
-            opener = MagicMock()
-            bo.return_value = opener
+        with patch.object(ad, "_a2a_egress_gate") as gate_factory:
+            opener = gate_factory.return_value
             _a2a_open("http://localhost:1/x", MagicMock(), 5)
         assert opener.open.called
+        gate_factory.assert_called_once_with("http://localhost:1/x")
 
     def test_request_obj(self):
-        with patch("urllib.request.build_opener") as bo:
-            opener = MagicMock()
-            bo.return_value = opener
-            _a2a_open(urllib.request.Request("http://localhost:1/x"), MagicMock(), 5)
+        request = urllib.request.Request("http://localhost:1/x")
+        with patch.object(ad, "_a2a_egress_gate") as gate_factory:
+            opener = gate_factory.return_value
+            _a2a_open(request, MagicMock(), 5)
         assert opener.open.called
+        gate_factory.assert_called_once_with("http://localhost:1/x")
+
+    def test_exact_gate_trusts_scoped_loopback(self):
+        gate = ad._a2a_egress_gate("http://localhost:9000/tasks")
+        assert gate.policy.default_allow is False
+        assert len(gate.policy.rules) == 1
+        rule = gate.policy.rules[0]
+        assert (rule.scheme, rule.host, rule.port) == ("http", "localhost", 9000)
+        assert rule.allow_non_global is True
 
 
 class TestPositiveFloat:

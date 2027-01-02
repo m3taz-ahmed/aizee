@@ -26,6 +26,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from aizee_mcp._compat import FastMCP  # pyright: ignore[reportMissingImports]
+from runtime.egress_gate import EgressDeniedError, EgressGate, public_policy
 
 from .common import _MAX_INPUT_LENGTH, truncate, validate_query
 
@@ -170,26 +171,6 @@ def _resolves_to_private_ip(host: str) -> bool:
     return False
 
 
-class _SsrfSafeRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Redirect handler that validates each redirect target against SSRF rules."""
-
-    def redirect_request(  # type: ignore[no-untyped-def]
-        self, req, fp, code, msg, hdrs, newurl, method=None,
-    ):
-        # Resolve relative redirect URLs against the original request URL
-        absolute_url = urllib.parse.urljoin(req.full_url, newurl)
-        # Validate redirect target - block redirects to private/internal IPs.
-        # Must RAISE (not return None): urllib only aborts the redirect on
-        # exception; a None return is version-dependent and unreliable.
-        if _validate_url(absolute_url) is not None:
-            raise urllib.error.HTTPError(
-                req.full_url, code,
-                f"Redirect to {absolute_url!r} blocked by SSRF guard",
-                hdrs, fp,
-            )
-        return super().redirect_request(req, fp, code, msg, hdrs, absolute_url)
-
-
 def _validate_url(url: str) -> str | None:
     """Return error JSON if URL is invalid, None if valid. Blocks SSRF targets."""
     if not isinstance(url, str) or not url or len(url) > _MAX_INPUT_LENGTH:
@@ -208,6 +189,16 @@ def _validate_url(url: str) -> str | None:
     if _is_private_ip(parsed.hostname or ""):
         return json.dumps({"ok": False, "error": "Private/internal IP addresses are not allowed"})
     return None
+
+
+def _google_egress_gate() -> EgressGate:
+    """Fresh HTTPS-only public-Web gate for Google API traffic."""
+    return EgressGate(public_policy(schemes=("https",)))
+
+
+def _google_api_open(req: urllib.request.Request, timeout: float, context: ssl.SSLContext) -> Any:
+    """Open one Google API request through the egress gate."""
+    return _google_egress_gate().open(req, timeout=timeout, context=context)
 
 
 _GSC_READONLY_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
@@ -283,12 +274,12 @@ def _gsc_access_token() -> tuple[str | None, dict[str, Any] | None]:
     }).encode("utf-8")
     req = urllib.request.Request(token_uri, data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=20, context=ssl.create_default_context()) as resp:
+        with _google_api_open(req, timeout=20, context=ssl.create_default_context()) as resp:
             token_data = json.loads(resp.read().decode("utf-8"))
         token = token_data.get("access_token")
         if isinstance(token, str) and token:
             return token, None
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, json.JSONDecodeError):
+    except (EgressDeniedError, urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, json.JSONDecodeError):
         pass
     return None, {"ok": False, "error": "Google OAuth token exchange failed"}
 
@@ -301,7 +292,7 @@ def _google_api_json(method: str, url: str, token: str, payload: dict[str, Any] 
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=30, context=ssl.create_default_context()) as resp:
+        with _google_api_open(req, timeout=30, context=ssl.create_default_context()) as resp:
             parsed = json.loads(resp.read().decode("utf-8"))
             return (parsed if isinstance(parsed, dict) else {}), None
     except urllib.error.HTTPError as exc:
@@ -311,7 +302,7 @@ def _google_api_json(method: str, url: str, token: str, payload: dict[str, Any] 
         except OSError:
             detail = ""
         return None, f"Google API HTTP {exc.code}: {detail}"
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+    except (EgressDeniedError, urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
         return None, f"Google API request failed: {exc!s}"
 
 
@@ -343,16 +334,15 @@ def _normalize_url(url: str) -> str:
     return urllib.parse.urlunparse(parsed._replace(fragment=""))
 
 
-# Cached SSRF-safe opener (built once, reused across fetches)
-_SEO_OPENER: urllib.request.OpenerDirector | None = None
+# Cached public-Web egress gate (stateless; safe to reuse across fetches)
+_SEO_OPENER: EgressGate | None = None
 
 
-def _get_opener() -> urllib.request.OpenerDirector:
-    """Return cached SSRF-safe opener (built once for performance)."""
+def _get_opener() -> EgressGate:
+    """Return the cached unified egress gate for page fetching."""
     global _SEO_OPENER
     if _SEO_OPENER is None:
-        ctx = ssl.create_default_context()
-        _SEO_OPENER = urllib.request.build_opener(_SsrfSafeRedirectHandler, urllib.request.HTTPSHandler(context=ctx))
+        _SEO_OPENER = EgressGate(public_policy())
     return _SEO_OPENER
 
 
@@ -374,7 +364,7 @@ def _fetch(url: str) -> tuple[int | None, str, dict[str, str]]:
                 charset = ct_match.group(1)
             body = resp.read(_MAX_CONTENT_LENGTH).decode(charset, errors="replace")
             return resp.status, body, dict(resp.headers)
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, LookupError):
+    except (EgressDeniedError, urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, LookupError):
         # LookupError covers unknown charset encoding; HTTPError for blocked redirects
         return None, "", {}
     except http.client.HTTPException:
@@ -858,9 +848,9 @@ def register_seo_tools(mcp: FastMCP) -> None:
         ctx = ssl.create_default_context()
         req = urllib.request.Request(api_url, headers={"User-Agent": _USER_AGENT})
         try:
-            with urllib.request.urlopen(req, timeout=30, context=ctx) as resp:
+            with _google_api_open(req, timeout=30, context=ctx) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        except (EgressDeniedError, urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, json.JSONDecodeError) as exc:
             return json.dumps({"ok": False, "error": f"PageSpeed API request failed: {exc!s}"}, indent=2)
 
         if not data.get("lighthouseResult"):

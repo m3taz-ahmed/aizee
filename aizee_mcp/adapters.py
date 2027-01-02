@@ -22,6 +22,13 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from runtime.egress_gate import (
+    EgressDeniedError,
+    EgressGate,
+    EgressPolicy,
+    scoped_allow_rule_for_url,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -94,36 +101,24 @@ class AdapterError(Exception):
     """Raised when an adapter fails to execute or is misconfigured."""
 
 
-class _A2ARedirectBlocker(urllib.request.HTTPRedirectHandler):
-    """Block cross-origin redirects on A2A polling (SSRF guard)."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
-        target = urllib.parse.urljoin(req.full_url, newurl)
-        base = urllib.parse.urlparse(req.full_url)
-        dest = urllib.parse.urlparse(target)
-        if dest.scheme not in ("http", "https") or dest.netloc.lower() != base.netloc.lower():
-            raise urllib.error.HTTPError(
-                req.full_url, code, f"A2A redirect to {target!r} blocked", headers, fp,
-            )
-        # SSRF re-validation: redirect target must not resolve to private IP.
-        dest_host = (dest.hostname or "").lower()
-        if _is_private_or_reserved_ip(dest_host):
-            raise urllib.error.HTTPError(
-                req.full_url, code,
-                f"A2A redirect to private/reserved IP {dest_host!r} blocked (SSRF)",
-                headers, fp,
-            )
-        return super().redirect_request(req, fp, code, msg, headers, target)
-
-
-def _a2a_open(url: str | urllib.request.Request, context: ssl.SSLContext, timeout: float):  # type: ignore[no-untyped-def]
-    """Open an A2A URL/Request with redirect confinement (same-origin only)."""
-    opener = urllib.request.build_opener(
-        _A2ARedirectBlocker(), urllib.request.HTTPSHandler(context=context),
+def _a2a_egress_gate(target_url: str) -> EgressGate:
+    """Exact pinned gate for one configured A2A origin."""
+    return EgressGate(
+        EgressPolicy(
+            schemes=("http", "https"),
+            default_allow=False,
+            rules=(scoped_allow_rule_for_url(target_url),),
+        )
     )
+
+
+def _a2a_open(url: str | urllib.request.Request, context: ssl.SSLContext, timeout: float) -> Any:
+    """Open an A2A URL/Request through exact-target egress pinning."""
+    target_url = url.full_url if isinstance(url, urllib.request.Request) else url
+    gate = _a2a_egress_gate(target_url)
     if isinstance(url, urllib.request.Request):
-        return opener.open(url, timeout=timeout)
-    return opener.open(urllib.request.Request(url), timeout=timeout)
+        return gate.open(url, timeout=timeout, context=context)
+    return gate.open(urllib.request.Request(url), timeout=timeout, context=context)
 
 
 def _positive_float(value: Any, default: float, maximum: float = 3600.0) -> float:
@@ -358,7 +353,7 @@ def _validate_endpoint(endpoint: str) -> None:
             f"localhost/loopback. Got host: {host!r}"
         )
     # SSRF guard: block private/reserved IPs for BOTH http and https.
-    # Loopback IPs (127.0.0.1, ::1) are exempt — they are already validated
+    # Loopback IPs (127.0.0.1, ::1) are exempt â€” they are already validated
     # by the HTTP scheme check above and are safe for local development.
     if _is_private_or_reserved_ip(host) and not _is_loopback_ip(host):
         raise AdapterError(
@@ -380,7 +375,7 @@ def _validate_endpoint(endpoint: str) -> None:
                         f"RemoteA2AAdapter endpoint {host!r} resolves to "
                         f"private/reserved IP {ip!r} (DNS SSRF blocked)."
                     )
-        except _socket.gaierror:  # aizee-scan: ignore A10-SWALLOW — non-IP hostname raises gaierror; falls through to allow
+        except _socket.gaierror:  # aizee-scan: ignore A10-SWALLOW â€” non-IP hostname raises gaierror; falls through to allow
             pass
 
 
@@ -451,7 +446,7 @@ class RemoteA2AAdapter(AgentAdapter):
                 raise AdapterError(f"A2A launch returned malformed JSON: {exc}") from exc
             if not isinstance(body, dict):
                 raise AdapterError("A2A launch returned a non-object response")
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (EgressDeniedError, urllib.error.URLError, TimeoutError, OSError) as exc:
             raise AdapterError(f"A2A launch failed: {exc}") from exc
         remote_id = body.get("session_id")
         if not isinstance(remote_id, str) or not remote_id or len(remote_id) > 256:
@@ -497,7 +492,7 @@ class RemoteA2AAdapter(AgentAdapter):
                     session.status = "failed"
                     self._store_artifact(session, "error", "A2A poll returned a non-object response")
                     return session
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            except (EgressDeniedError, urllib.error.URLError, TimeoutError, OSError) as exc:
                 session.status = "failed"
                 self._store_artifact(session, "error", str(exc))
                 return session

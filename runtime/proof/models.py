@@ -67,6 +67,8 @@ class ProofTry:
     timed_out: bool = False
     missing: bool = False
     passed: bool = False
+    inconclusive: bool = False
+    inconclusive_reason: str = ""
     said: str = ""
     output: str = ""
 
@@ -94,6 +96,8 @@ class ProofTry:
             "timed_out": self.timed_out,
             "missing": self.missing,
             "passed": self.passed,
+            "inconclusive": self.inconclusive,
+            "inconclusive_reason": self.inconclusive_reason,
             "said": self.said,
             "output": self.output,
         }
@@ -116,6 +120,8 @@ class ProofTry:
             timed_out=bool(data.get("timed_out", False)),
             missing=bool(data.get("missing", False)),
             passed=bool(data.get("passed", False)),
+            inconclusive=bool(data.get("inconclusive", False)),
+            inconclusive_reason=str(data.get("inconclusive_reason", "")),
             said=str(data.get("said", "")),
             output=str(data.get("output", "")),
         )

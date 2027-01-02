@@ -43,6 +43,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, ClassVar
 
+from runtime.cost_accounting import compute_cost
 from runtime.schemas import AizeeError, ErrorSeverity
 
 _logger = logging.getLogger(__name__)
@@ -596,8 +597,16 @@ class ModelCostOptimizer:
         model: str,
         input_tokens: int = 1000,
         output_tokens: int = 500,
+        cache_read_tokens: int = 0,
+        cache_write_tokens: int = 0,
+        kind: str = "anthropic",
     ) -> float:
-        """Compute cost for a single call to *model*."""
+        """Compute cost for a single call to *model*, cache-aware.
+
+        ``cache_read_tokens``/``cache_write_tokens`` price the prompt-cache
+        classes at their provider rates instead of full input price; ``kind``
+        selects the usage-reporting semantics (see ``runtime/cost_accounting``).
+        """
         pricing = self.PRICING.get(model)
         if pricing is None:
             raise AizeeError(
@@ -606,7 +615,15 @@ class ModelCostOptimizer:
                 ErrorSeverity.MEDIUM,
             )
         in_price, out_price = pricing
-        return (input_tokens / 1_000_000) * in_price + (output_tokens / 1_000_000) * out_price
+        return compute_cost(
+            in_price,
+            out_price,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cache_read_tokens=cache_read_tokens,
+            cache_write_tokens=cache_write_tokens,
+            kind=kind,
+        ).total
 
     def compare(
         self,

@@ -145,31 +145,32 @@ class TestFetch:
         seo._SEO_OPENER = None
         o1 = seo._get_opener()
         assert seo._get_opener() is o1
+        assert o1.policy.default_allow is True
+        assert o1.policy.normalized_schemes == frozenset({"http", "https"})
         seo._SEO_OPENER = None
 
+    def test_google_egress_gate_is_https_only(self):
+        gate = seo._google_egress_gate()
+        assert gate.policy.default_allow is True
+        assert gate.policy.normalized_schemes == frozenset({"https"})
 
-class TestRedirectHandler:
-    def test_blocked_redirect_raises(self):
-        h = seo._SsrfSafeRedirectHandler()
-        req = MagicMock()
-        req.full_url = "http://example.com/a"
-        with patch.object(seo, "_validate_url", return_value='{"ok": false}'):
-            with pytest.raises(urllib.error.HTTPError):
-                h.redirect_request(req, MagicMock(), 301, "m", {}, "http://10.0.0.1/")
+    def test_google_api_open_delegates_through_gate(self):
+        import ssl
 
-    def test_allowed_redirect(self):
-        h = seo._SsrfSafeRedirectHandler()
-        req = MagicMock()
-        req.full_url = "http://example.com/a"
-        req.headers = {}
-        req.unverifiable = False
-        req.type = "http"
-        req.origin_req_host = "example.com"
-        with patch.object(seo, "_validate_url", return_value=None), \
-             patch.object(urllib.request.HTTPRedirectHandler, "redirect_request",
-                          return_value="newreq"):
-            out = h.redirect_request(req, MagicMock(), 301, "m", {}, "/b")
-        assert out == "newreq"
+        captured = {}
+
+        class Gate:
+            def open(self, req, timeout, context):
+                captured["req"] = req
+                captured["timeout"] = timeout
+                captured["context"] = context
+                return "response"
+
+        ctx = ssl.create_default_context()
+        req = urllib.request.Request("https://www.googleapis.com/x")
+        with patch.object(seo, "_google_egress_gate", return_value=Gate()):
+            assert seo._google_api_open(req, 3, ctx) == "response"
+        assert captured == {"req": req, "timeout": 3, "context": ctx}
 
 
 class TestFlesch:
@@ -211,7 +212,7 @@ class TestAuditSite:
 
 class TestCheckCwv:
     def test_api_failure(self):
-        with patch("urllib.request.urlopen",
+        with patch.object(seo, "_google_api_open",
                    side_effect=urllib.error.URLError("down")):
             out = json.loads(_call("seo_check_cwv", "http://example.com"))
         assert out["ok"] is False and "PageSpeed" in out["error"]
@@ -221,7 +222,7 @@ class TestCheckCwv:
         resp.read.return_value = b"{}"
         resp.__enter__ = lambda s: s
         resp.__exit__ = MagicMock(return_value=False)
-        with patch("urllib.request.urlopen", return_value=resp):
+        with patch.object(seo, "_google_api_open", return_value=resp):
             out = json.loads(_call("seo_check_cwv", "http://example.com"))
         assert out["ok"] is False and "lighthouseResult" in out["error"]
 
@@ -236,7 +237,7 @@ class TestCheckCwv:
         resp.read.return_value = json.dumps(data).encode()
         resp.__enter__ = lambda s: s
         resp.__exit__ = MagicMock(return_value=False)
-        with patch("urllib.request.urlopen", return_value=resp):
+        with patch.object(seo, "_google_api_open", return_value=resp):
             out = json.loads(_call("seo_check_cwv", "http://example.com"))
         assert out["ok"] is True and out["metrics"]["lcp"]["value"] == 2.0
 

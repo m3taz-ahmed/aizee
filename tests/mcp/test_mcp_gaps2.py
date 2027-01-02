@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import urllib.error
-import urllib.request
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -18,7 +16,6 @@ from aizee_mcp.adapters import (
     LocalAdapter,
     RemoteA2AAdapter,
     Session,
-    _A2ARedirectBlocker,
     _validate_endpoint,
 )
 from aizee_mcp.tools.common import reset_state
@@ -42,13 +39,6 @@ def _call(mcp: FastMCP, name: str, arguments: dict) -> str:
 
 
 class TestAdaptersGaps:
-    def test_redirect_same_origin_private_ip(self):
-        b = _A2ARedirectBlocker()
-        req = MagicMock()
-        req.full_url = "http://169.254.169.254/latest"
-        with pytest.raises(urllib.error.HTTPError):
-            b.redirect_request(req, MagicMock(), 301, "m", {}, "/meta-data")
-
     def test_local_public_session_strips_private(self):
         a = LocalAdapter()
         s = Session(session_id="x", backend=a.backend, profile="p")

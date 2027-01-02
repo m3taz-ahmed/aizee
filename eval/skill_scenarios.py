@@ -30,6 +30,7 @@ import importlib
 import json
 import os
 import re
+import sys
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -37,6 +38,15 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from runtime.egress_gate import (
+    EgressDeniedError,
+    EgressGate,
+    EgressPolicy,
+    scoped_allow_rule_for_url,
+)
 
 _LIVE_ENV_ENDPOINT = "AIZEE_EVAL_ENDPOINT"
 _LIVE_ENV_MODEL = "AIZEE_EVAL_MODEL"
@@ -143,6 +153,22 @@ def run_static(scenario: Scenario, root: Path) -> CheckResult:
     return CheckResult(scenario.scenario_id, "static", not failures, failures)
 
 
+def _eval_egress_gate(endpoint: str) -> EgressGate:
+    """Exact pinned gate scoped to the operator-configured eval endpoint."""
+    return EgressGate(
+        EgressPolicy(
+            schemes=("http", "https"),
+            default_allow=False,
+            rules=(scoped_allow_rule_for_url(endpoint),),
+        )
+    )
+
+
+def _eval_open(req: urllib.request.Request, endpoint: str, timeout: float) -> Any:
+    """Open an eval-endpoint request through exact-target egress pinning."""
+    return _eval_egress_gate(endpoint).open(req, timeout=timeout)
+
+
 def _live_request(endpoint: str, model: str, skill_text: str, user_input: str, timeout: float = 60.0) -> str:
     payload = json.dumps({
         "model": model,
@@ -155,7 +181,7 @@ def _live_request(endpoint: str, model: str, skill_text: str, user_input: str, t
     req = urllib.request.Request(
         endpoint.rstrip("/") + "/chat/completions", data=payload,
         headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with _eval_open(req, endpoint, timeout) as resp:
         body = json.loads(resp.read().decode("utf-8"))
     choices = body.get("choices") or []
     return str(choices[0].get("message", {}).get("content", "")) if choices else ""
@@ -172,7 +198,7 @@ def run_live(scenario: Scenario, root: Path, endpoint: str, model: str,
     for turn in scenario.turns:
         try:
             reply = _live_request(endpoint, model, skill_text, turn.user_input, timeout)
-        except (urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
+        except (EgressDeniedError, urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
             return CheckResult(scenario.scenario_id, "live", False,
                                skipped=True, reason=f"endpoint unreachable: {exc}")
         failures.extend(_apply_assertions(reply, turn.assertions))

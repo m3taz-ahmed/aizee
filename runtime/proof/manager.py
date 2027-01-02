@@ -190,6 +190,7 @@ class ProofManager(FinishMixin):
         wired: bool = False,
         cwd: str = ".",
         timeout_s: int = TRY_TIMEOUT_S,
+        inconclusive: str = "",
     ) -> ProofTry:
         """Run *run* as the owner would and record exactly what happened.
 
@@ -197,6 +198,13 @@ class ProofManager(FinishMixin):
         the command a user actually types, the endpoint a client actually
         hits — as opposed to an isolated unit-level probe. Compiling is not
         works; tests passing is not wired.
+
+        ``inconclusive`` declares that whatever the exit code says, this run
+        cannot produce a verdict — the environment flaked, a dependency was
+        down, the harness itself broke. An inconclusive try is evidence of
+        neither success nor failure: it never counts as passing proof and is
+        never read as a failure reproduction. The finish gate refuses to
+        close while a latest try is inconclusive.
         """
         proof = self._must_be_open(self.pick(proof_id))
         if not _one_line(what):
@@ -211,12 +219,13 @@ class ProofManager(FinishMixin):
                 f"'{run}' did not start (exit {result['exit']}), so nothing was recorded — "
                 + (last_line(result["output"]) or "check the command"),
             )
-        entry = self._record_command(proof, what, run, expect, before, check, wired, cwd, result)
+        entry = self._record_command(proof, what, run, expect, before, check, wired, cwd, result, inconclusive)
         return entry
 
     def _record_command(
         self, proof: Proof, what: str, run: str, expect: str,
         before: bool, check: bool, wired: bool, cwd: str, result: dict[str, Any],
+        inconclusive: str = "",
     ) -> ProofTry:
         number = len(proof.tries) + 1
         out_name = f"try-{number}.txt"
@@ -229,7 +238,10 @@ class ProofManager(FinishMixin):
             run=run, expect=expect, cwd=cwd,
             n=number, at=_now(), tree=self._snapshot(), exit=result["exit"],
             timed_out=result["timed_out"], missing=missing,
-            passed=result["exit"] == 0 and not missing, said=last_line(result["output"]),
+            passed=result["exit"] == 0 and not missing,
+            inconclusive=bool(_one_line(inconclusive)),
+            inconclusive_reason=_one_line(inconclusive),
+            said=last_line(result["output"]),
             output=out_name,
         )
         proof.tries.append(entry)

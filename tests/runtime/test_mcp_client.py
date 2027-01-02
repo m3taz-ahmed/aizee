@@ -433,6 +433,14 @@ def test_send_empty_result_raises(tmp_path: Path) -> None:
         client._send(proc, {"method": "test"})
 
 
+def test_send_duplicate_keys_fail_closed(tmp_path: Path) -> None:
+    _make_config_dir(tmp_path)
+    client = McpClient("test", tmp_path, enforce=False)
+    proc = _mock_proc_with_io('{"jsonrpc":"2.0","result":{},"result":{}}\n')
+    with pytest.raises(RuntimeError, match="ambiguous JSON keys"):
+        client._send(proc, {"method": "test"})
+
+
 # ---------------------------------------------------------------------------
 # _ensure_process / _release_locked
 # ---------------------------------------------------------------------------
@@ -676,6 +684,31 @@ def test_async_call_tool_init_error(tmp_path: Path) -> None:
                 result = asyncio.run(client.async_call_tool("tool", {}))
     assert result["ok"] is False
     assert result["error"] == "bad init"
+
+
+def test_async_init_duplicate_keys_return_error(tmp_path: Path) -> None:
+    _make_config_dir(tmp_path)
+    client = McpClient("test", tmp_path, enforce=False)
+    proc = _make_async_proc(
+        b'{"jsonrpc":"2.0","result":{},"result":{}}',
+        b'{"jsonrpc":"2.0","result":{}}',
+    )
+    result = asyncio.run(client._async_init(proc))
+    assert result is not None
+    assert result["ok"] is False
+    assert "invalid initialize JSON" in result["error"]
+
+
+def test_async_call_duplicate_keys_return_error(tmp_path: Path) -> None:
+    _make_config_dir(tmp_path)
+    client = McpClient("test", tmp_path, enforce=False)
+    proc = _make_async_proc(
+        b'{"jsonrpc":"2.0","result":{},"result":{}}',
+        b'{"jsonrpc":"2.0","result":{}}',
+    )
+    result = asyncio.run(client._async_call(proc, "tool", {}))
+    assert result["ok"] is False
+    assert "invalid response JSON" in result["error"]
 
 
 def test_async_call_tool_call_closed_stdout(tmp_path: Path) -> None:

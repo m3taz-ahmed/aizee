@@ -1353,6 +1353,11 @@ tr:hover td { background: var(--c-surface-2); }
   border-color: var(--c-primary);
   box-shadow: 0 0 0 2px var(--c-primary-glow);
 }
+.settings-textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.5;
+}
 .settings-input:disabled {
   opacity: 0.55;
   cursor: not-allowed;

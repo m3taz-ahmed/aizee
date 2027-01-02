@@ -13,7 +13,6 @@ from runtime.approval_service import (
     ConsoleChannel,
     NotificationChannel,
     WebhookChannel,
-    _SsrfSafeRedirectHandler,
     _validate_webhook_url,
 )
 
@@ -52,33 +51,11 @@ class TestSsrfGuard:
         with patch("socket.getaddrinfo", side_effect=socket.gaierror("nx")):
             assert _validate_webhook_url("https://nonexistent.invalid/") is False
 
-    def test_dns_unparseable_ip_skipped(self):
+    def test_dns_unparseable_ip_fails_closed(self):
         infos = [(2, 1, 6, "", ("not-an-ip", 0)),
                  (2, 1, 6, "", ("8.8.8.8", 0))]
         with patch("socket.getaddrinfo", return_value=infos):
-            assert _validate_webhook_url("https://x.example/") is True
-
-
-class TestRedirectHandler:
-    def test_blocked_redirect(self):
-        handler = _SsrfSafeRedirectHandler()
-        req = MagicMock()
-        req.full_url = "https://good.example/x"
-        import urllib.error
-        with patch("socket.getaddrinfo",
-                   return_value=[(2, 1, 6, "", ("10.0.0.1", 0))]):
-            with pytest.raises(urllib.error.HTTPError):
-                handler.redirect_request(req, None, 302, "m", {}, "http://internal/")
-
-    def test_allowed_redirect(self):
-        handler = _SsrfSafeRedirectHandler()
-        req = MagicMock()
-        req.full_url = "https://good.example/x"
-        with patch("socket.getaddrinfo",
-                   return_value=[(2, 1, 6, "", ("8.8.8.8", 0))]), \
-             patch("urllib.request.HTTPRedirectHandler.redirect_request",
-                   return_value="NEWREQ"):
-            assert handler.redirect_request(req, None, 302, "m", {}, "/y") == "NEWREQ"
+            assert _validate_webhook_url("https://x.example/") is False
 
 
 class TestWebhookChannel:
@@ -89,15 +66,15 @@ class TestWebhookChannel:
     def test_send_success(self):
         ch = WebhookChannel("https://8.8.8.8/hook")
         req = ApprovalRequest(id="x" * 8, action="a", args={})
-        with patch("urllib.request.build_opener") as bo:
-            bo.return_value.open = MagicMock()
+        with patch("runtime.approval_service._webhook_gate") as gate_factory:
+            gate_factory.return_value.open = MagicMock()
             assert ch.send(req) is True
 
     def test_send_failure(self):
         ch = WebhookChannel("https://8.8.8.8/hook")
         req = ApprovalRequest(id="x" * 8, action="a", args={})
-        with patch("urllib.request.build_opener") as bo:
-            bo.return_value.open = MagicMock(side_effect=OSError("net"))
+        with patch("runtime.approval_service._webhook_gate") as gate_factory:
+            gate_factory.return_value.open = MagicMock(side_effect=OSError("net"))
             assert ch.send(req) is False
 
 

@@ -965,3 +965,115 @@ def test_open_proof_receipt_omits_wired_sections(repo_mgr: ProofManager) -> None
     receipt = build_receipt(proof, repo_mgr.proofs_dir)
     assert "Wired end-to-end" not in receipt
     assert "Failure path" not in receipt
+
+
+# ---------------------------------------------------------------------------
+# inconclusive: first-class verdictless tries
+# ---------------------------------------------------------------------------
+
+
+class TestInconclusive:
+    def test_record_marks_flags(self, mgr: ProofManager) -> None:
+        mgr.start("feature", "add thing")
+        entry = mgr.try_command(None, "probe staging", cmd_pass(), inconclusive="staging api flaked mid-run")
+        assert entry.inconclusive is True
+        assert entry.inconclusive_reason == "staging api flaked mid-run"
+
+    def test_default_is_conclusive(self, mgr: ProofManager) -> None:
+        mgr.start("feature", "add thing")
+        entry = mgr.try_command(None, "run it", cmd_pass())
+        assert entry.inconclusive is False
+        assert entry.inconclusive_reason == ""
+
+    def test_serialization_roundtrip(self, mgr: ProofManager) -> None:
+        from runtime.proof.models import ProofTry
+
+        mgr.start("feature", "add thing")
+        entry = mgr.try_command(None, "probe", cmd_fail(), inconclusive="harness crashed, not the product")
+        restored = ProofTry.from_dict(entry.to_dict())
+        assert restored.inconclusive is True
+        assert restored.inconclusive_reason == "harness crashed, not the product"
+
+    def test_legacy_rows_default_conclusive(self) -> None:
+        from runtime.proof.models import ProofTry
+
+        legacy = {"what": "x", "passed": True}
+        restored = ProofTry.from_dict(legacy)
+        assert restored.inconclusive is False
+        assert restored.inconclusive_reason == ""
+
+    def test_outcome_wording(self) -> None:
+        from runtime.proof.finish import outcome
+        from runtime.proof.models import ProofTry
+        from runtime.proof.receipt import _outcome
+
+        entry = ProofTry(what="x", passed=True, inconclusive=True, inconclusive_reason="network flaked")
+        assert outcome(entry) == "inconclusive (network flaked)"
+        assert _outcome(entry) == "inconclusive (network flaked)"
+        bare = ProofTry(what="x", inconclusive=True)
+        assert outcome(bare) == "inconclusive (no reason given)"
+
+    def test_inconclusive_passing_try_blocks_finish(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        repo_mgr.start("feature", "add thing")
+        repo_mgr.try_command(None, "run it", cmd_pass(), inconclusive="hit a mocked fallback by accident")
+        (tmp_path / "app.py").write_text("print('v2')\n", encoding="utf-8")
+        with pytest.raises(ProofError) as exc:
+            repo_mgr.finish(not_checked=["nothing"], no_wire="probe", no_failure_path="none")
+        message = str(exc.value)
+        assert "inconclusive" in message
+        assert "still fails" not in message
+
+    def test_inconclusive_failing_try_is_not_read_as_failure(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        repo_mgr.start("feature", "add thing")
+        repo_mgr.try_command(None, "run it", cmd_pass(), wired=True)
+        repo_mgr.try_command(None, "probe the edge", cmd_fail(), inconclusive="dependency down, verdict impossible")
+        (tmp_path / "app.py").write_text("print('v2')\n", encoding="utf-8")
+        with pytest.raises(ProofError) as exc:
+            repo_mgr.finish(not_checked=["nothing"], no_failure_path="none applies")
+        message = str(exc.value)
+        assert '"probe the edge" is inconclusive' in message
+        assert "still fails" not in message
+
+    def test_inconclusive_alone_counts_as_nothing_tried(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        repo_mgr.start("feature", "add thing")
+        repo_mgr.try_command(None, "run it", cmd_pass(), inconclusive="environment broken")
+        (tmp_path / "app.py").write_text("print('v2')\n", encoding="utf-8")
+        with pytest.raises(ProofError) as exc:
+            repo_mgr.finish(not_checked=["nothing"], no_wire="x", no_failure_path="y")
+        assert "nothing shows it works yet" in str(exc.value)
+
+    def test_inconclusive_wired_try_does_not_satisfy_wire(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        repo_mgr.start("feature", "add thing")
+        repo_mgr.try_command(None, "run it wired", cmd_pass(), wired=True, inconclusive="harness flake")
+        repo_mgr.try_command(None, "run it plain", cmd_pass())
+        (tmp_path / "app.py").write_text("print('v2')\n", encoding="utf-8")
+        with pytest.raises(ProofError) as exc:
+            repo_mgr.finish(not_checked=["nothing"], no_failure_path="none")
+        assert "wired end-to-end" in str(exc.value)
+
+    def test_inconclusive_before_try_is_not_bug_reproduction(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        repo_mgr.start("fix", "the bug")
+        repo_mgr.try_command(None, "the steps", cmd_fail(), before=True, inconclusive="unrelated outage — not the bug")
+        (tmp_path / "app.py").write_text("print('fixed')\n", encoding="utf-8")
+        repo_mgr.try_command(None, "the steps", cmd_pass(), wired=True)
+        with pytest.raises(ProofError) as exc:
+            repo_mgr.finish(not_checked=["nothing"], no_failure_path="none")
+        assert "nothing shows the bug" in str(exc.value)
+
+    def test_again_produces_fresh_conclusive_verdict(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        repo_mgr.start("feature", "add thing")
+        repo_mgr.try_command(None, "run it", cmd_pass(), inconclusive="flake")
+        (tmp_path / "app.py").write_text("print('v2')\n", encoding="utf-8")
+        repo_mgr.again(None)
+        latest = repo_mgr.pick(None).latest(before=False)
+        entry = next(iter(latest.values()))
+        assert entry.inconclusive is False
+
+    def test_receipt_renders_inconclusive_honestly(self, repo_mgr: ProofManager, tmp_path: Path) -> None:
+        from runtime.proof.receipt import build_receipt
+
+        repo_mgr.start("feature", "add thing")
+        repo_mgr.try_command(None, "run it", cmd_pass(), inconclusive="staging flake")
+        proof = repo_mgr.pick(None)
+        receipt = build_receipt(proof, repo_mgr.proofs_dir)
+        assert "inconclusive (staging flake)" in receipt

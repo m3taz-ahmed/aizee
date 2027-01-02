@@ -717,6 +717,35 @@ class BudgetManager:
                 result["pr"] = pr_result
             return result
 
+    def record_usage(
+        self,
+        scope: str,
+        tokens: int = 0,
+        cost: float = 0.0,
+        calls: int = 0,
+        session_id: str | None = None,
+    ) -> None:
+        """Pure accounting write: add actual usage with no enforcement.
+
+        Post-hoc settlement path — a completed call's real metered cost must
+        land in the ledger even when the budget is already exceeded (where
+        ``check()`` would correctly refuse to project further spend). Never
+        raises for unknown scopes: an unconfigured scope has no budget to
+        account against and records nothing.
+        """
+        with self._lock:
+            budget = self.budgets.get(scope)
+            if not budget:
+                return
+            self._reset_if_needed(scope, budget, session_id)
+            u = self.usage[scope]
+            u.update({
+                "tokens": u["tokens"] + max(0, tokens),
+                "cost": u["cost"] + max(0.0, cost),
+                "calls": u["calls"] + max(0, calls),
+            })
+            self._dirty = True
+
     def check_pr(
         self,
         pr_id: str,

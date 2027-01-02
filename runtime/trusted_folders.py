@@ -26,6 +26,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from runtime.strict_json import strict_json_loads
+
 
 class TrustedFolders:
     """Path-prefix trust registry persisted under ``state/``."""
@@ -39,8 +41,8 @@ class TrustedFolders:
         if not self.path.exists():
             return {"enforce": False, "folders": []}
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
+            data = strict_json_loads(self.path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
             return {"enforce": False, "folders": []}
         return {
             "enforce": bool(data.get("enforce", False)),

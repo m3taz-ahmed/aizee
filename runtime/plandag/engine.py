@@ -24,13 +24,16 @@ Ported from the bittersecurity/decepticon study (``red-team/opplan-dag.md``):
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from runtime.plandag.models import (
     COMPLETED_OUTCOMES,
     FAILURE_OUTCOMES,
+    NEGATIVE_SCOPE_REQUIRED_KEYS,
     PREREQUISITE_BOUND_STATUSES,
     RESOLVED_STATUSES,
+    FactPolarity,
     Objective,
     ObjectiveOutcome,
     ObjectiveStatus,
@@ -333,8 +336,44 @@ class PlanDAG:
                 f"verified fact {fact.id} requires evidence paths",
                 context={"fact": fact.id},
             )
+        self._require_honest_scope(fact)
+        if not fact.recorded_at:
+            fact.recorded_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         self.facts[fact.id] = fact
         return fact
+
+    @staticmethod
+    def _require_honest_scope(fact: PlanFact) -> None:
+        """Negative claims must name their observation envelope.
+
+        "Nothing found" is not a fact about the world — it is a fact about
+        one bounded observation. The scope records that bound; without it the
+        claim silently overgeneralizes.
+        """
+        if fact.polarity is not FactPolarity.NEGATIVE:
+            if any(not str(k).strip() or not str(v).strip() for k, v in fact.scope.items()):
+                raise PlanError(
+                    "PLAN_FACT_SCOPE_EMPTY_VALUES",
+                    f"fact {fact.id} scope keys and values must be non-empty",
+                    context={"fact": fact.id},
+                )
+            return
+        missing = sorted(NEGATIVE_SCOPE_REQUIRED_KEYS - {k for k, v in fact.scope.items() if v.strip()})
+        if missing or not fact.scope:
+            raise PlanError(
+                "PLAN_FACT_NEGATIVE_NEEDS_SCOPE",
+                f"negative fact {fact.id} requires an observation scope — "
+                f"missing: {', '.join(missing) or 'surface/method'}. "
+                "A negative claim holds only inside its envelope: name the "
+                "surface examined and the method used, at minimum",
+                context={"fact": fact.id, "missing": missing},
+            )
+        if any(not str(k).strip() or not str(v).strip() for k, v in fact.scope.items()):
+            raise PlanError(
+                "PLAN_FACT_SCOPE_EMPTY_VALUES",
+                f"fact {fact.id} scope keys and values must be non-empty",
+                context={"fact": fact.id},
+            )
 
     def revoke_fact(self, fact_id: str, reason: str) -> list[str]:
         """Invalidate a fact and transitively block everything relying on it.

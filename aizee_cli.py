@@ -23,6 +23,7 @@ from runtime.schemas import AizeeError
 
 if TYPE_CHECKING:
     from runtime.kernel import Kernel
+    from runtime.session_vault import SessionVault
 
 console = Console()
 
@@ -604,6 +605,15 @@ def cmd_telemetry(args: argparse.Namespace) -> int:
         from runtime.telemetry import system_metrics
 
         print(json.dumps(system_metrics(), indent=2))
+    elif args.subcommand in ("context", "context-purge"):
+        from runtime.context_telemetry import ContextTelemetryStore
+
+        store = ContextTelemetryStore(k.root / "state" / "context_telemetry.db")
+        if args.subcommand == "context":
+            print(json.dumps(store.summary(days=args.days, top=args.top), indent=2))
+        else:
+            removed = store.purge(older_than_days=args.days)
+            print(json.dumps({"purged": removed, "older_than_days": args.days}))
     return 0
 
 
@@ -991,13 +1001,16 @@ def cmd_proof(args: argparse.Namespace) -> int:
             entry = mgr.try_command(
                 args.id, args.what, args.run, expect=args.expect,
                 before=args.before, check=args.check, wired=args.wired,
-                cwd=args.cwd, timeout_s=args.timeout,
+                cwd=args.cwd, timeout_s=args.timeout, inconclusive=args.inconclusive,
             )
         else:
             entry = mgr.try_shot(args.id, args.what, Path(args.shot), before=args.before, wired=args.wired)
-        state = "works" if entry.passed else "recorded — still failing"
+        if entry.inconclusive:
+            state = f"inconclusive — {entry.inconclusive_reason or 'no reason given'}"
+        else:
+            state = "works" if entry.passed else "recorded — still failing"
         console.print(f"[green]Try {entry.n}:[/green] {state}")
-        return 0 if entry.passed else 1
+        return 0 if entry.passed and not entry.inconclusive else 1
 
     if action == "again":
         result = mgr.again(args.id)
@@ -1404,7 +1417,14 @@ def cmd_plandag(args: argparse.Namespace) -> int:
     """Versioned plan DAG: typed outcomes, prerequisites, fact revocation."""
     import json as _json
 
-    from runtime.plandag import Objective, ObjectiveOutcome, ObjectiveStatus, PlanDAG, PlanFact
+    from runtime.plandag import (
+        FactPolarity,
+        Objective,
+        ObjectiveOutcome,
+        ObjectiveStatus,
+        PlanDAG,
+        PlanFact,
+    )
 
     state_file = _project_root(args) / ".task" / "plandag" / "plan.json"
 
@@ -1453,12 +1473,23 @@ def cmd_plandag(args: argparse.Namespace) -> int:
     if action == "fact":
         dag = load()
         evidence = [item.strip() for item in args.evidence.split(",") if item.strip()]
+        scope: dict[str, str] = {}
+        for pair in args.scope:
+            if "=" not in pair:
+                raise CLIInputError("--scope must use key=value")
+            key, value = pair.split("=", 1)
+            scope[key.strip()] = value.strip()
         recorded = dag.record_fact(PlanFact(
             id=args.fact_id, producer_id=args.producer,
             statement=args.claim, verified=args.verified, evidence_refs=evidence,
+            polarity=FactPolarity(args.polarity), scope=scope,
         ))
         save(dag)
-        console.print(f"[green]Fact recorded:[/green] {recorded.id}")
+        scope_note = ""
+        if recorded.scope:
+            rendered = ", ".join(f"{k}={v}" for k, v in sorted(recorded.scope.items()))
+            scope_note = f" — scope: {rendered}"
+        console.print(f"[green]Fact recorded:[/green] {recorded.id} [{recorded.polarity.value}]{scope_note}")
         return 0
 
     if action == "revoke":
@@ -1474,6 +1505,13 @@ def cmd_plandag(args: argparse.Namespace) -> int:
         for obj in dag.objectives.values():
             outcome_text = f" [{obj.outcome.value}]" if obj.outcome else ""
             console.print(f"  {obj.id}: {obj.status.value}{outcome_text}")
+        for fact in dag.facts.values():
+            scope_text = ""
+            if fact.scope:
+                rendered = ", ".join(f"{k}={v}" for k, v in sorted(fact.scope.items()))
+                scope_text = f" — scope: {rendered}"
+            state = "revoked" if fact.revoked else ("satisfied" if fact.satisfies else "unsatisfied")
+            console.print(f"  fact {fact.id}: {fact.polarity.value}, {state}{scope_text}")
         return 0
 
     return 0
@@ -2824,6 +2862,150 @@ def cmd_shield(args: argparse.Namespace) -> int:
     return 0
 
 
+def _vault_for_args(args: argparse.Namespace) -> tuple[SessionVault, dict[str, Any]]:
+    """Build the settings-gated vault for this invocation."""
+    from runtime.session_vault import SessionVault
+    from runtime.settings import get_settings_manager
+
+    mgr = get_settings_manager(_root(args))
+    section = mgr.get_section("security_testing")
+    return SessionVault(_root(args), enabled=bool(section.get("session_vault", False))), section
+
+
+def cmd_authmatrix(args: argparse.Namespace) -> int:
+    """aizee authmatrix — authorization-matrix replay for authorized access-control testing.
+
+    Output is blind by design: labels, fingerprints, statuses, sizes, and
+    changed field names — never credential values or response bodies. Classes
+    are leads for manual investigation, never vulnerability verdicts.
+    """
+    from runtime.auth_matrix import AuthMatrixRunner, parse_plan
+
+    vault, section = _vault_for_args(args)
+
+    if args.authmatrix_action == "status":
+        payload = {
+            "auth_matrix": bool(section.get("auth_matrix", False)),
+            "allow_mutating": bool(section.get("allow_mutating", False)),
+            "session_vault": bool(section.get("session_vault", False)),
+            "authorized_hosts": section.get("authorized_hosts", []),
+        }
+        if args.json:
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+            return 0
+        state = "[green]enabled[/green]" if payload["auth_matrix"] else "[dim]disabled[/dim]"
+        console.print(f"authorization matrix: {state}")
+        mut = "[yellow]on[/yellow]" if payload["allow_mutating"] else "[dim]off[/dim]"
+        console.print(f"mutating replay: {mut}")
+        hosts = payload["authorized_hosts"]
+        console.print(f"authorized hosts: {', '.join(hosts) if hosts else '(none declared)'}")
+        return 0
+
+    # run
+    document = Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
+    plan = parse_plan(document)
+    ledger = _root(args) / "state" / "authmatrix-runs.jsonl"
+    runner = AuthMatrixRunner(vault, section, ledger_path=ledger)
+    result = runner.run(plan)
+    data = result.to_dict()
+    if args.json:
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+    else:
+        for cell in data["cells"]:
+            cls = cell["class"]
+            color = {"access_gap": "red", "denied": "green", "public_identical": "yellow", "inconclusive": "dim"}[cls]
+            console.print(escape(f"  {cell['endpoint']} [{cell['role']} {cell['fingerprint']}] ") + f"[{color}]{cls}[/{color}]" + escape(f" status={cell['status']} size={cell['size']}"))
+            for reason in cell["reasons"]:
+                console.print(escape(f"    — {reason}"))
+            if cell["changed_fields"]:
+                console.print(escape(f"    changed fields: {', '.join(cell['changed_fields'])}"))
+        counts = data["class_counts"]
+        console.print(escape(f"run complete: {result.requests_made} requests — ") + ", ".join(f"{k}: {v}" for k, v in sorted(counts.items())))
+        if data["stopped_early"]:
+            console.print(escape(f"stopped early: {data['stopped_early']}"))
+        console.print("[dim]classes are leads for manual investigation, never vulnerability verdicts[/dim]")
+    return 0
+
+
+def cmd_vault(args: argparse.Namespace) -> int:
+    """aizee vault — encrypted, blind-access browser session vault for authorized testing.
+
+    Credential values are never printed: output is labels, hostnames, entry
+    names, and counts only. Secrets enter the vault from files, never from
+    command-line arguments (argv is visible in process lists and shell logs).
+    """
+    vault, section = _vault_for_args(args)
+    action = args.vault_action
+
+    if action == "status":
+        enabled = bool(section.get("session_vault", False))
+        payload: dict[str, Any] = {"enabled": enabled}
+        if enabled:
+            sessions = vault.list_sessions()
+            payload["sessions"] = len(sessions)
+            payload["hosts"] = len(vault.hosts())
+        if args.json:
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+            return 0
+        state = "[green]enabled[/green]" if enabled else "[dim]disabled[/dim]"
+        console.print(f"session vault: {state}")
+        if not enabled:
+            console.print("[dim]Enable in Dashboard → Settings → Security Testing after reading the authorization notice.[/dim]")
+        else:
+            console.print(f"{payload['sessions']} session(s), {payload['hosts']} host(s)")
+        return 0
+
+    if action == "list":
+        sessions = vault.list_sessions()
+        if args.json:
+            print(json.dumps({"sessions": sessions}, indent=2, ensure_ascii=False))
+            return 0
+        if not sessions:
+            console.print("[dim]The vault is empty.[/dim]")
+            return 0
+        for entry in sessions:
+            console.print(escape(f"  {entry['label']} — {entry['cookie_count']} cookie(s), headers: {', '.join(entry['header_names']) or 'none'}"))
+            for host in entry["hosts"]:
+                console.print(escape(f"    {host['host']}: cookies [{', '.join(host['cookie_names'])}] updated {host['updated']}"))
+        return 0
+
+    if action == "put":
+        document = Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
+        try:
+            payload = json.loads(document)
+        except json.JSONDecodeError as exc:
+            raise CLIInputError(f"session document is not valid JSON: {exc}") from exc
+        if not isinstance(payload, dict):
+            raise CLIInputError("session document must be a JSON object with cookies/headers")
+        cookies = payload.get("cookies", {})
+        headers = payload.get("headers", {})
+        if not isinstance(cookies, dict) or not isinstance(headers, dict):
+            raise CLIInputError("cookies and headers must be JSON objects")
+        vault.put_session(
+            args.label, args.host,
+            cookies={str(k): str(v) for k, v in cookies.items()},
+            headers={str(k): str(v) for k, v in headers.items()},
+            note=str(payload.get("note", "")),
+        )
+        console.print(f"[green]stored[/green] session material for {args.label} at {args.host}")
+        return 0
+
+    if action == "import":
+        document = Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
+        counts = vault.import_cookie_json(args.label, document, note=args.note)
+        rendered = ", ".join(f"{host}: {count}" for host, count in sorted(counts.items()))
+        console.print(f"[green]imported[/green] {rendered}")
+        return 0
+
+    # delete — argparse guarantees one of the five actions, so this is the fallthrough.
+    removed = vault.delete_session(args.label, host=args.host or None)
+    if removed:
+        console.print(f"[yellow]deleted[/yellow] {args.label}" + (f" host {args.host}" if args.host else ""))
+        return 0
+    console.print("[dim]nothing matched[/dim]")
+    return 1
+
+
 def cmd_trust(args: argparse.Namespace) -> int:
     """aizee trust — trusted-folder registry for project-local instruction files."""
     from runtime.trusted_folders import TrustedFolders
@@ -2928,6 +3110,7 @@ def cmd_evidence(args: argparse.Namespace) -> int:
             max_files=args.max_files,
             max_bytes=args.max_bytes,
             allow_outside=args.allow_outside,
+            sign=not args.no_sign,
         )
         if args.json:
             print(json.dumps(pack.to_dict(), indent=2, ensure_ascii=False))
@@ -2937,16 +3120,24 @@ def cmd_evidence(args: argparse.Namespace) -> int:
                 f"{pack.total_bytes} bytes"
             )
         return 0
-    report = verify_pack(_project_file(args, args.pack))
+    report = verify_pack(
+        _project_file(args, args.pack),
+        require_signed=args.require_signed,
+        public_key_hex=args.pubkey,
+    )
     if args.json:
         print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
     else:
-        color = "green" if report.ok else "red"
-        console.print(f"[{color}]{'ok' if report.ok else 'failed'}[/{color}] {report.root}")
+        color = {"verified": "green", "tampered": "red", "inconclusive": "yellow"}[report.verdict]
+        console.print(f"[{color}]{report.verdict}[/{color}] {report.root}")
         for label, rows in (("missing", report.missing), ("changed", report.changed), ("extra", report.extra)):
             for row in rows:
                 console.print(f"  [red]{label}[/red] {row}")
-    return 0 if report.ok else 1
+        if report.signature_detail:
+            console.print(f"  [dim]signature: {report.signature_detail}[/dim]")
+    if report.verdict == "verified":
+        return 0
+    return 1 if report.verdict == "tampered" else 2
 
 
 def cmd_experience(args: argparse.Namespace) -> int:
@@ -4585,9 +4776,11 @@ def main(argv: list[str] | None = None) -> int:
     p_saga.add_argument("--context", default="", help="JSON saga context")
 
     p_telemetry = sub.add_parser("telemetry", help="Telemetry and observability")
-    p_telemetry.add_argument("subcommand", choices=["summary", "events", "system"])
+    p_telemetry.add_argument("subcommand", choices=["summary", "events", "system", "context", "context-purge"])
     p_telemetry.add_argument("--type", default=None, help="Filter events by type")
     p_telemetry.add_argument("--limit", type=int, default=20)
+    p_telemetry.add_argument("--days", type=int, default=30, help="Aggregation/retention window in days")
+    p_telemetry.add_argument("--top", type=int, default=20, help="Max provider/model groups in context summary")
 
     p_stack = sub.add_parser("stack", help="Tech-stack detection")
     p_stack.add_argument("subcommand", choices=["detect", "show"])
@@ -4697,6 +4890,7 @@ def main(argv: list[str] | None = None) -> int:
     p_proof_try.add_argument("--wired", action="store_true", help="End-to-end through the real runtime surface — compiling is not wired")
     p_proof_try.add_argument("--cwd", default=".", help="Working directory inside the project")
     p_proof_try.add_argument("--timeout", type=int, default=600, help="Seconds before the process tree is stopped")
+    p_proof_try.add_argument("--inconclusive", default="", help="Declare the run verdictless, with the reason — neither pass nor fail evidence")
     p_proof_try.add_argument("--id", default="", help="Proof id (needed when more than one is open)")
 
     p_proof_again = sp_proof.add_parser("again", help="Re-run every command on the code as it is now")
@@ -4867,6 +5061,8 @@ def main(argv: list[str] | None = None) -> int:
     p_pd_fact.add_argument("--claim", default="", help="The fact statement")
     p_pd_fact.add_argument("--verified", action="store_true")
     p_pd_fact.add_argument("--evidence", default="", help="Comma-separated evidence paths")
+    p_pd_fact.add_argument("--polarity", default="positive", choices=["positive", "negative"], help="Negative claims assert absence and require --scope")
+    p_pd_fact.add_argument("--scope", action="append", default=[], help="Observation envelope as key=value — surface/method required for negative facts; repeatable")
     p_pd_revoke = sp_plandag.add_parser("revoke", help="Revoke a fact — dependent work reopens transitively")
     p_pd_revoke.add_argument("fact_id")
     p_pd_revoke.add_argument("--reason", required=True)
@@ -5001,9 +5197,12 @@ def main(argv: list[str] | None = None) -> int:
     p_ev_build.add_argument("--max-files", type=int, default=64)
     p_ev_build.add_argument("--max-bytes", type=int, default=1_000_000)
     p_ev_build.add_argument("--allow-outside", action="store_true", help="Allow input files outside the governed root")
+    p_ev_build.add_argument("--no-sign", action="store_true", help="Skip the detached Ed25519 manifest signature")
     p_ev_build.add_argument("--json", action="store_true")
-    p_ev_verify = sp_evidence.add_parser("verify", help="Verify manifest paths, sizes, hashes, and extras")
+    p_ev_verify = sp_evidence.add_parser("verify", help="Verify manifest paths, sizes, hashes, extras, and the detached signature")
     p_ev_verify.add_argument("pack", help="Evidence pack directory")
+    p_ev_verify.add_argument("--require-signed", action="store_true", help="Unsigned packs are inconclusive, never verified")
+    p_ev_verify.add_argument("--pubkey", default="", help="Signer Ed25519 public key hex — verifies foreign-key signatures")
     p_ev_verify.add_argument("--json", action="store_true")
 
     p_experience = sub.add_parser("experience", help="Evidence-bound harness-improvement lessons and NO_ENTRY tombstones")
@@ -5060,6 +5259,32 @@ def main(argv: list[str] | None = None) -> int:
     p_shield_scan = sp_shield.add_parser("scan", help="Scan text through the injection detector")
     p_shield_scan.add_argument("text", help="Text to scan")
     p_shield_scan.add_argument("--json", action="store_true", help="Machine-readable verdict")
+
+    p_vault = sub.add_parser("vault", help="Encrypted blind-access browser session vault for authorized testing")
+    sp_vault = p_vault.add_subparsers(dest="vault_action", required=True)
+    p_vault_status = sp_vault.add_parser("status", help="Vault enablement state and counts")
+    p_vault_status.add_argument("--json", action="store_true")
+    p_vault_list = sp_vault.add_parser("list", help="List session metadata — never credential values")
+    p_vault_list.add_argument("--json", action="store_true")
+    p_vault_put = sp_vault.add_parser("put", help="Store session material from a JSON file or stdin — never argv")
+    p_vault_put.add_argument("label")
+    p_vault_put.add_argument("--host", required=True)
+    p_vault_put.add_argument("--file", default="", help="JSON file with cookies/headers/note; stdin when omitted")
+    p_vault_import = sp_vault.add_parser("import", help="Import a browser cookie-export JSON array")
+    p_vault_import.add_argument("label")
+    p_vault_import.add_argument("--file", default="", help="Cookie export file; stdin when omitted")
+    p_vault_import.add_argument("--note", default="")
+    p_vault_delete = sp_vault.add_parser("delete", help="Delete a session or one host within it")
+    p_vault_delete.add_argument("label")
+    p_vault_delete.add_argument("--host", default="")
+
+    p_authmatrix = sub.add_parser("authmatrix", help="Authorization-matrix replay for authorized access-control testing")
+    sp_authmatrix = p_authmatrix.add_subparsers(dest="authmatrix_action", required=True)
+    p_am_status = sp_authmatrix.add_parser("status", help="Gate states and the authorized-host boundary")
+    p_am_status.add_argument("--json", action="store_true")
+    p_am_run = sp_authmatrix.add_parser("run", help="Run a replay plan — blind output, leads not verdicts")
+    p_am_run.add_argument("--file", default="", help="Plan JSON file; stdin when omitted")
+    p_am_run.add_argument("--json", action="store_true")
 
     p_trust = sub.add_parser("trust", help="Trusted-folder registry: gate project-local instruction files (FreeHand)")
     sp_trust = p_trust.add_subparsers(dest="trust_action", required=True)
@@ -5503,6 +5728,8 @@ def main(argv: list[str] | None = None) -> int:
         "profile": cmd_profile,
         "hookify": cmd_hookify,
         "shield": cmd_shield,
+        "vault": cmd_vault,
+        "authmatrix": cmd_authmatrix,
         "trust": cmd_trust,
         "meter": cmd_meter,
         "evidence": cmd_evidence,

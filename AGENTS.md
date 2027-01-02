@@ -129,6 +129,8 @@ Every built-in capability below is installed and verified. Prefer the matching c
 | `aizee experience record\|list\|export\|retract\|select\|render` | Evidence-bound harness-improvement lessons and honest `NO_ENTRY` tombstones; `retract` withdraws reversed evidence, `select`/`render` produce scoped-ranked injection-safe lesson blocks |
 | `aizee shield status\|on\|off\|scan` | Semantic-jailbreak (JB-*) detection toggle + ad-hoc scan — also a Dashboard → Settings → Injection Defense toggle |
 | `aizee trust list\|add\|remove\|check\|enforce` | Trusted-folder registry — project-local AGENTS.md/skills load only from trusted roots when `enforce on` (see `runtime/trusted_folders.py`) |
+| `aizee vault status\|list\|put\|import\|delete` | Encrypted blind-access browser session vault for authorized testing — metadata only, values never leave the store; off by default, secrets enter via file/stdin never argv (see `docs/session-vault.md`) |
+| `aizee authmatrix status\|run` | Authorization-matrix replay — authorized access-control testing across vault-held identities; classes are leads never verdicts, mutations halted at first maybe-applied; off by default behind 5 gates (see `docs/authmatrix.md`) |
 | `aizee meter tick\|show\|reset` | Per-turn context/cost/elapsed meter line (FreeHand-style model self-awareness) |
 | `aizee budget quote\|approve\|charge\|report` | Paid-action spend governance — quote → single-use approve → charge → report (MONEY-01) |
 | `aizee spec derive-checklist <id>` | Deriving a verification checklist from spec requirement rows |
@@ -247,7 +249,7 @@ aiZee follows a layered design:
 
 - **Managers** — `runtime/managers/` (PolicyManager, WorkflowManager, AgentManager, ChatManager).
 
-- **Runtime Modules** — 188 governance modules in `runtime/`.
+- **Runtime Modules** — 195 governance modules in `runtime/`.
 
 - **MCP Server** — `aizee_mcp/` exposes 59 tools via FastMCP (marketing tool modules gated via `disabledToolModules`).
 
@@ -298,13 +300,13 @@ aiZee follows a layered design:
 aizee/                         # Sovereign root (AIZEE_ROOT)
 ├── aizee_cli.py               # CLI entry point
 ├── config.py                  # Root discovery + version
-├── runtime/                   # Kernel + 188 governance modules
+├── runtime/                   # Kernel + 195 governance modules
 │   ├── kernel.py              # Facade
 │   ├── managers/              # Policy/Workflow/Agent/Chat managers
 │   ├── storage_backend.py     # StorageBackend protocol + factory
 │   ├── service_catalog.py     # ServiceDescriptor + multi-index catalog
 │   ├── schemas.py             # Pydantic + exceptions + pagination
-│   └── ...                    # 188 governance modules
+│   └── ...                    # 195 governance modules
 ├── aizee_mcp/                 # MCP server (59 tools enabled)
 ├── memory/                    # SQLite + FTS5 + vector
 ├── skills/                    # 384 persona + lord skills

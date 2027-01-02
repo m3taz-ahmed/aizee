@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from runtime.strict_json import strict_json_loads
+
 LOCK_VERSION = 1
 DEFAULT_LOCK = "aizee_mcp/tool-lock.json"
 
@@ -48,10 +50,10 @@ def write_lock(path: Path, server: str, tools: list[dict[str, Any]]) -> Path:
     data: dict[str, Any] = {"version": LOCK_VERSION, "servers": {}}
     if path.exists():
         try:
-            existing = json.loads(path.read_text(encoding="utf-8"))
+            existing = strict_json_loads(path.read_text(encoding="utf-8"))
             if isinstance(existing, dict) and existing.get("version") == LOCK_VERSION:
                 data = existing
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError):
             pass
     data.setdefault("servers", {})[server] = {
         "frozen": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -66,8 +68,8 @@ def read_lock(path: Path, server: str) -> dict[str, str]:
     if not path.exists():
         return {}
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        data = strict_json_loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return {}
     entry = data.get("servers", {}).get(server, {})
     tools = entry.get("tools", {})

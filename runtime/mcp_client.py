@@ -22,6 +22,7 @@ from typing import Any, Protocol, cast
 
 import config
 from runtime.secrets_broker import default_broker
+from runtime.strict_json import StrictJsonError, strict_json_loads
 
 _logger = logging.getLogger(__name__)
 
@@ -387,8 +388,8 @@ class McpClient:
 
                 stripped, _ = strip_frames(out)
                 try:
-                    decoded = json.loads(stripped.strip())
-                except (TypeError, ValueError):
+                    decoded = strict_json_loads(stripped.strip())
+                except (TypeError, ValueError, StrictJsonError):
                     return {"ok": False, "error": "Result blocked by agent_gateway: structured payload could not be safely sanitized", "gated": True}
                 result = dict(result)
                 result["result"] = decoded
@@ -400,7 +401,7 @@ class McpClient:
             try:
                 if not settings_path.exists():
                     continue
-                data = cast(dict[str, Any], json.loads(settings_path.read_text(encoding="utf-8")))
+                data = cast(dict[str, Any], strict_json_loads(settings_path.read_text(encoding="utf-8")))
             except (OSError, ValueError, UnicodeDecodeError):
                 continue
             if not isinstance(data, dict):
@@ -527,7 +528,9 @@ class McpClient:
             if not result or not result.strip():
                 raise RuntimeError("MCP server closed stdout")
             try:
-                return cast(dict[str, Any], json.loads(result))
+                return cast(dict[str, Any], strict_json_loads(result))
+            except StrictJsonError as exc:
+                raise RuntimeError(f"MCP server sent ambiguous JSON keys: {exc.message}") from exc
             except (ValueError, UnicodeDecodeError) as exc:
                 last_error = f"MCP server sent non-JSON stdout: {exc}"
                 _logger.debug("Skipping non-JSON MCP stdout line: %.100r", result)
@@ -787,7 +790,10 @@ class McpClient:
         init_line = await asyncio.wait_for(proc.stdout.readline(), timeout=_DEFAULT_TIMEOUT)
         if not init_line:
             return {"ok": False, "error": "MCP server closed stdout during init"}
-        init_resp = json.loads(init_line.decode())
+        try:
+            init_resp = strict_json_loads(init_line.decode())
+        except (UnicodeDecodeError, ValueError) as exc:
+            return {"ok": False, "error": f"MCP server sent invalid initialize JSON: {exc}"}
         if "error" in init_resp:
             return {"ok": False, "error": init_resp["error"]}
         try:
@@ -815,7 +821,10 @@ class McpClient:
         resp_line = await asyncio.wait_for(proc.stdout.readline(), timeout=_DEFAULT_TIMEOUT)
         if not resp_line:
             return {"ok": False, "error": "MCP server closed stdout"}
-        return cast(dict[str, Any], json.loads(resp_line.decode()))
+        try:
+            return cast(dict[str, Any], strict_json_loads(resp_line.decode()))
+        except (UnicodeDecodeError, ValueError) as exc:
+            return {"ok": False, "error": f"MCP server sent invalid response JSON: {exc}"}
 
     async def _async_terminate(self, proc: asyncio.subprocess.Process) -> None:
         """Terminate the async process."""
@@ -847,7 +856,7 @@ def parse_mcp_command(text: str) -> tuple[str, str, dict[str, Any]] | None:
     if not args_text:
         return server, tool, {}
     try:
-        args = json.loads(args_text)
-    except json.JSONDecodeError:
+        args = strict_json_loads(args_text)
+    except ValueError:
         return None
     return server, tool, args if isinstance(args, dict) else {}

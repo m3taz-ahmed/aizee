@@ -167,17 +167,17 @@ def test_live_request_and_run(scen_root: Path, monkeypatch: pytest.MonkeyPatch) 
         def __enter__(self) -> _Resp: return self
         def __exit__(self, *a: object) -> None: return None
 
-    monkeypatch.setattr("urllib.request.urlopen",
-                        lambda req, timeout=0: _Resp({"choices": [{"message": {"content": "hi artifact-first"}}]}))
+    monkeypatch.setattr("eval.skill_scenarios._eval_open",
+                        lambda req, ep, timeout=0: _Resp({"choices": [{"message": {"content": "hi artifact-first"}}]}))
     from eval.skill_scenarios import _live_request
 
     assert _live_request("http://e", "m", "sys", "u") == "hi artifact-first"
-    monkeypatch.setattr("urllib.request.urlopen",
-                        lambda req, timeout=0: _Resp({"choices": []}))
+    monkeypatch.setattr("eval.skill_scenarios._eval_open",
+                        lambda req, ep, timeout=0: _Resp({"choices": []}))
     assert _live_request("http://e", "m", "s", "u") == ""
 
-    monkeypatch.setattr("urllib.request.urlopen",
-                        lambda req, timeout=0: _Resp({"choices": [{"message": {"content": "artifact-first reply"}}]}))
+    monkeypatch.setattr("eval.skill_scenarios._eval_open",
+                        lambda req, ep, timeout=0: _Resp({"choices": [{"message": {"content": "artifact-first reply"}}]}))
     f = _write(scen_root / "live.yaml", {"scenarios": [{
         "scenario_id": "lv", "eval_type": "live",
         "system_prompt": {"skill_file": "workflows/65-goldfish-review.md"},
@@ -191,9 +191,9 @@ def test_live_request_and_run(scen_root: Path, monkeypatch: pytest.MonkeyPatch) 
 def test_run_live_unreachable(scen_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from eval.skill_scenarios import run_live
 
-    def boom(req: object, timeout: float = 0) -> object:
+    def boom(req: object, ep: str, timeout: float = 0) -> object:
         raise OSError("conn refused")
-    monkeypatch.setattr("urllib.request.urlopen", boom)
+    monkeypatch.setattr("eval.skill_scenarios._eval_open", boom)
     sc = load_scenarios(_write(scen_root / "l.yaml", {"scenarios": [{
         "scenario_id": "l", "eval_type": "live",
         "system_prompt": {"skill_file": "workflows/65-goldfish-review.md"},
@@ -241,7 +241,7 @@ def test_run_file_live_flag_forces_live(scen_root: Path, monkeypatch: pytest.Mon
         def read(self) -> bytes: return _json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
         def __enter__(self) -> _Resp: return self
         def __exit__(self, *a: object) -> None: return None
-    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=0: _Resp())
+    monkeypatch.setattr("eval.skill_scenarios._eval_open", lambda req, ep, timeout=0: _Resp())
     f = _write(scen_root / "s.yaml", {"scenarios": [{
         "scenario_id": "s", "eval_type": "static",
         "system_prompt": {"skill_file": "workflows/65-goldfish-review.md"},
@@ -265,3 +265,27 @@ def test_format_results_exposes_skipped_detail() -> None:
         {"id": "sec-1", "reason": "needs --live"},
         {"id": "sec-2", "reason": "needs --live"},
     ]
+
+def test_eval_egress_gate_scoped_to_endpoint() -> None:
+    from eval.skill_scenarios import _eval_egress_gate
+
+    gate = _eval_egress_gate("http://127.0.0.1:8080")
+    assert gate.policy.default_allow is False
+    assert len(gate.policy.rules) == 1
+    rule = gate.policy.rules[0]
+    assert (rule.scheme, rule.host, rule.port) == ("http", "127.0.0.1", 8080)
+    assert rule.allow_non_global is True
+
+
+def test_eval_open_delegates_through_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.request as _ur
+    from unittest.mock import MagicMock
+
+    import eval.skill_scenarios as ss
+
+    factory = MagicMock()
+    monkeypatch.setattr(ss, "_eval_egress_gate", factory)
+    req = _ur.Request("http://e/chat/completions", data=b"{}")
+    ss._eval_open(req, "http://e", 5.0)
+    factory.assert_called_once_with("http://e")
+    factory.return_value.open.assert_called_once_with(req, timeout=5.0)

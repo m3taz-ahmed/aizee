@@ -287,6 +287,7 @@ class AuditSigner:
         payload: bytes,
         signature: bytes,
         public_key: bytes | None,
+        scheme: SignatureScheme | None = None,
     ) -> bool:
         """Verify a signature against *payload*.
 
@@ -294,13 +295,19 @@ class AuditSigner:
         For HMAC-SHA512, *public_key* is ignored (the internal key is
         used). Returns ``False`` if verification fails or the scheme is
         NONE.
+
+        *scheme* overrides the signer's active scheme — required when
+        verifying documents signed under a different scheme era (e.g.
+        HMAC-era audit entries or evidence packs on an Ed25519-active
+        machine).
         """
         if not signature:
             return False
 
-        if self._scheme is SignatureScheme.ED25519:
+        active = scheme if scheme is not None else self._scheme
+        if active is SignatureScheme.ED25519:
             return self._verify_ed25519(payload, signature, public_key)
-        if self._scheme is SignatureScheme.HMAC_SHA512:
+        if active is SignatureScheme.HMAC_SHA512:
             return self._verify_hmac(payload, signature)
         return False
 

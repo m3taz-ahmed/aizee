@@ -1,4 +1,4 @@
-"""Third gap pass for aizee_mcp/tools/seo_tools.py — remaining branches."""
+"""Third gap pass for aizee_mcp/tools/seo_tools.py â€” remaining branches."""
 from __future__ import annotations
 
 import json
@@ -114,7 +114,7 @@ class TestCwvNoneValue:
         resp.read.return_value = json.dumps(data).encode()
         resp.__enter__ = lambda s: s
         resp.__exit__ = MagicMock(return_value=False)
-        with patch("urllib.request.urlopen", return_value=resp):
+        with patch.object(seo, "_google_api_open", return_value=resp):
             out = json.loads(t("https://ex.com"))
         assert out["metrics"]["lcp"]["value"] is None
 

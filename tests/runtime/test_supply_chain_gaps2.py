@@ -243,6 +243,27 @@ class TestFirstPartyAndAliases:
         assert any(f.module == "App\\Service\\Thing" for f in findings)
 
 
+class _OsvGateStub:
+    """Test seam for the egress-gated OSV transport."""
+
+    def __init__(self, response=None, error=None):
+        self._response = response
+        self._error = error
+
+    def open(self, *_args, **_kwargs):
+        if self._error is not None:
+            raise self._error
+        return self._response
+
+
+def _osv_gate_patch(**kwargs):
+    """Patch OsvDevClient._egress_gate the way urlopen used to be patched."""
+    response = kwargs.get("return_value")
+    error = kwargs.get("side_effect")
+    stub = _OsvGateStub(response=response, error=error)
+    return patch.object(OsvDevClient, "_egress_gate", staticmethod(lambda: stub))
+
+
 class TestOsvFetch:
     def test_severity_arcs(self):
         client = OsvDevClient()
@@ -260,7 +281,7 @@ class TestOsvFetch:
         resp.read.return_value = json.dumps(payload).encode()
         ctx = MagicMock()
         ctx.__enter__.return_value = resp
-        with patch("urllib.request.urlopen", return_value=ctx):
+        with _osv_gate_patch(return_value=ctx):
             advisories = client._fetch("k", "pkg", "PyPI", "1.0")
         sevs = {a.advisory_id: a.severity for a in advisories}
         assert sevs["GHSA-1"] == "MEDIUM"
