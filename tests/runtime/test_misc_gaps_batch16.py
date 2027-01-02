@@ -198,8 +198,16 @@ class TestBlastRadiusResidual:
 
 class TestAuditSigningFallback:
     def test_import_error_fallback(self) -> None:
+        # The fallback branch only executes at module-import time, but
+        # importlib.reload() on the live module is process-destructive: it
+        # creates a new SignatureScheme enum generation, and every module
+        # holding pre-reload bindings (e.g. evidence_pack) then fails the
+        # `is` dispatch in verify(). Exercise the fallback on an isolated
+        # module object instead — coverage still counts (same file), and
+        # the live module is never touched.
         import builtins
-        import importlib
+        import importlib.util
+        import sys
 
         import runtime.audit_signing as m
 
@@ -210,12 +218,18 @@ class TestAuditSigningFallback:
                 raise ImportError("blocked")
             return real_import(name, *a, **k)
 
+        spec = importlib.util.spec_from_file_location("audit_signing_isolated", Path(m.__file__))
+        assert spec is not None and spec.loader is not None
+        isolated = importlib.util.module_from_spec(spec)
+        # dataclasses resolve cls.__module__ through sys.modules — register
+        # the isolated copy for the duration of the exec only.
+        sys.modules["audit_signing_isolated"] = isolated
         try:
             with patch.object(builtins, "__import__", side_effect=fake_import):
-                importlib.reload(m)
-            assert m._HAS_CRYPTOGRAPHY is False
+                spec.loader.exec_module(isolated)
         finally:
-            importlib.reload(m)
+            sys.modules.pop("audit_signing_isolated", None)
+        assert isolated._HAS_CRYPTOGRAPHY is False
         assert m._HAS_CRYPTOGRAPHY is True
 
 class TestDesignSlopSvg:
@@ -476,6 +490,7 @@ class TestSpecEngineRemovedDelta:
 
 class TestTaintListScalar:
     def _fn(self):
+        import runtime.taint  # noqa: F401 — registers the guardrail on import
         from runtime.policy import default_guardrail_registry
 
         return default_guardrail_registry._guardrails["input"]["taint_flow_check"]
