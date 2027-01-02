@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [6.29.0] - 2027-01-02 (ARTEX-mechanism adoption — governed egress, evidence integrity, authorized-testing controls)
 
 - **ARTEX-mechanism adoption program** — ten governed capabilities distilled clean-room from the study of the ARTEX pentest-agent repository (mechanisms and engineering discipline only; no code copied, no offensive tooling adopted):
   - **Migration checksum integrity activated** (`runtime/migrations.py`) — the checksum-verification path existed but shipped with empty expected hashes, making it inert; the registry now carries real hashes and migrations fail closed on drift.
